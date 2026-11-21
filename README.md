@@ -1,24 +1,26 @@
 # Kadran Mobile
 
-A native iOS and Android OSC controller for the Pixel Stereo ecosystem. Built with Expo and React Native, with local OSCQuery discovery, tactile controls, and saved control surfaces.
+A native iOS and Android OSC controller for the Pixel Stereo ecosystem. Kadran Mobile discovers OSCQuery devices on the local network, browses their parameters, and builds a pocket-sized control surface.
 
-## Status
+## First slice
 
-Early development. The repository is being set up around a first mobile controller slice: network discovery, device browsing, OSC output, and a responsive control surface.
+- Bonjour discovery for OSCQuery services, with manual host and port entry
+- OSCQuery namespace browsing
+- Saved faders and switches, persisted on the phone
+- OSC messages sent directly to the selected device over UDP
+- A dark, high-contrast control surface designed for quick use on a phone
 
 ## Stack
 
-- Expo + React Native + TypeScript
-- Native development builds for Bonjour/mDNS and UDP
-- OSCQuery for device discovery and parameter browsing
-- OSC over UDP for control
+- Expo SDK 58, React Native 0.88, TypeScript
+- Expo Modules API for the native UDP transport
+- react-native-zeroconf for Bonjour/mDNS discovery
+- OSCQuery for discovery and parameter browsing; OSC over UDP for control
+
+The networking modules require a development or production build. Expo Go cannot load them.
 
 ## Development
 
-```sh
-npm install
-npx expo run:ios
-npx expo run:android
-```
+Run npm install, then npx expo prebuild, npx expo run:ios, or npx expo run:android.
 
-Expo Go is not sufficient: this app uses native local-network modules and needs a development build.
+On iOS, allow local-network access when prompted. The phone and OSCQuery device need to be on the same local network. If a device does not advertise OSCQuery, add its host and OSCQuery port manually.

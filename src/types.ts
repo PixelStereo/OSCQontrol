@@ -1,22 +1,7 @@
-export type Device = {
-  id: string;
-  name: string;
-  host: string;
-  port: number;
-  status: "online" | "manual";
-};
-
+export type Device = { id: string; name: string; host: string; port: number; status: "online" | "manual" };
 export type ControlKind = "fader" | "toggle" | "trigger";
-
 export type SurfaceControl = {
-  id: string;
-  deviceId: string;
-  address: string;
-  label: string;
-  kind: ControlKind;
-  value: number;
-  min: number;
-  max: number;
+  id: string; deviceId: string; address: string; label: string; kind: ControlKind;
+  value: number; min: number; max: number; oscType: "f" | "i" | "T" | "F";
 };
-
 export type SavedState = { devices: Device[]; controls: SurfaceControl[] };

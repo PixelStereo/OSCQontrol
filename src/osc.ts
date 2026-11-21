@@ -1,8 +1,5 @@
-import dgram from "react-native-udp";
 import { Buffer } from "buffer";
-import type { Device } from "./types";
-
-let socket: ReturnType<typeof dgram.createSocket> | undefined;
+import OscTransport from "../modules/osc-transport";
 
 function oscString(value: string) {
   const raw = Buffer.from(value + String.fromCharCode(0), "utf8");
@@ -12,27 +9,21 @@ function oscString(value: string) {
   return out;
 }
 
-function packet(address: string, value: number, kind: "fader" | "toggle" | "trigger") {
-  const tag = kind === "fader" ? ",f" : value > 0 ? ",T" : ",F";
+function packet(address: string, value: number, kind: "fader" | "toggle" | "trigger", oscType: string) {
+  const numeric = kind !== "toggle";
+  const tag = numeric ? (oscType === "i" ? ",i" : ",f") : value > 0 ? ",T" : ",F";
   const head = oscString(address);
   const type = oscString(tag);
-  if (kind !== "fader") return Buffer.concat([head, type]);
+  if (!numeric) return Buffer.concat([head, type]);
   const body = Buffer.alloc(4);
-  body.writeFloatBE(value, 0);
+  if (oscType === "i") body.writeInt32BE(Math.round(value), 0);
+  else body.writeFloatBE(value, 0);
   return Buffer.concat([head, type, body]);
 }
 
-export function sendOsc(device: Device, address: string, value: number, kind: "fader" | "toggle" | "trigger") {
+export function sendOsc(host: string, port: number, address: string, value: number, kind: "fader" | "toggle" | "trigger", oscType = "f") {
   try {
-    if (!socket) {
-      socket = dgram.createSocket("udp4");
-      socket.bind(0);
-    }
-    const data = packet(address, value, kind);
-    socket.send(data, 0, data.length, device.port, device.host, (error) => {
-      if (error) console.warn("OSC send failed", error.message);
-    });
-  } catch (error) {
-    console.warn("OSC transport unavailable", error);
-  }
+    const data = packet(address, value, kind, oscType);
+    OscTransport.send(host, port, Array.from(data));
+  } catch (error) { console.warn("OSC transport unavailable", error); }
 }
