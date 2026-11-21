@@ -11,14 +11,26 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Kadran finds and controls OSC devices on your local network.",
-        "NSBonjourServices": ["_oscjson._tcp"],
-        "NSAppTransportSecurity": { "NSAllowsArbitraryLoadsLocalNetworking": true }
+        "NSBonjourServices": [
+          "_oscjson._tcp"
+        ],
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoadsLocalNetworking": true
+        }
       }
     },
     "android": {
       "package": "com.pixelstereo.kadran",
-      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE", "CHANGE_WIFI_MULTICAST_STATE"]
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+      ]
     },
-    "plugins": ["expo-router", "expo-dev-client", "./plugins/with-local-network"]
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      "./plugins/with-local-network"
+    ]
   }
 }
