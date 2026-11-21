@@ -6,7 +6,7 @@ A native iOS and Android OSC controller for the Pixel Stereo ecosystem. Kadran M
 
 - Bonjour discovery for OSCQuery services, with manual host and HTTP-port entry
 - OSCQuery host information and namespace browsing
-- Multiple saved control pages with controls from different devices
+- Multiple saved control pages, reusable controls across pages, and page rename/delete
 - Float/integer faders, boolean switches, and string-choice selectors
 - OSC messages sent directly to each device over UDP
 - Readable value sync using OSCQuery WebSocket LISTEN, with HTTP polling fallback
