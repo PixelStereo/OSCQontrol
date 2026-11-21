@@ -9,30 +9,42 @@ import type { SurfaceControl } from "../../src/types";
 
 export default function DeviceScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  const { devices, addControl, controls } = useKadran();
+  const { devices, addControl, controls, updateDeviceInfo } = useKadran();
   const id = decodeURIComponent(String(params.id || ""));
   const device = devices.find((item) => item.id === id);
   const [items, setItems] = useState<Parameter[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
-  useEffect(() => {
-    if (!device) { setLoading(false); return; }
+
+  const refresh = async () => {
+    if (!device) return;
     setLoading(true); setError("");
-    loadNamespace(device.host, device.port).then(setItems).catch((e) => setError(String(e.message || e))).finally(() => setLoading(false));
-  }, [device?.id]);
+    try {
+      const result = await loadNamespace(device.host, device.port);
+      setItems(result.parameters);
+      updateDeviceInfo(id, result.name, result.oscPort);
+    } catch (e) {
+      setError(String((e as Error).message || e));
+    } finally { setLoading(false); }
+  };
+  useEffect(() => { if (device) void refresh(); else setLoading(false); }, [device?.id]);
+
   const visible = items.filter((item) => item.address.toLowerCase().includes(filter.toLowerCase()) || item.name.toLowerCase().includes(filter.toLowerCase()));
   const add = (item: Parameter, kind: SurfaceControl["kind"]) => {
-    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max);
+    const raw = typeof item.value === "number" ? item.value : item.value === true ? 1 : item.value === false ? 0 : item.min;
+    const initial = (raw - item.min) / (item.max - item.min);
+    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial);
   };
+
   return (
     <View style={styles.root}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={20} color={colors.text} /></Pressable>
         <View style={styles.headInfo}><Text style={styles.kicker}>OSCQUERY DEVICE</Text><Text style={styles.title} numberOfLines={1}>{device?.name || "Device"}</Text></View>
-        {!!device && <Pressable onPress={() => { setLoading(true); loadNamespace(device.host, device.port).then(setItems).catch((e) => setError(String(e.message || e))).finally(() => setLoading(false)); }} style={styles.refresh}><Ionicons name="refresh" size={18} color={colors.lime} /></Pressable>}
+        {!!device && <Pressable onPress={() => void refresh()} style={styles.refresh}><Ionicons name="refresh" size={18} color={colors.lime} /></Pressable>}
       </View>
-      <Text style={styles.host}>{device?.host}:{device?.port}</Text>
+      <Text style={styles.host}>{device?.host}:{device?.port} HTTP · OSC {device?.oscPort || "—"}</Text>
       <TextInput value={filter} onChangeText={setFilter} placeholder="Search addresses" placeholderTextColor={colors.muted} autoCapitalize="none" style={styles.search} />
       <ScrollView contentContainerStyle={styles.list}>
         {loading && <ActivityIndicator color={colors.lime} style={{ marginTop: 40 }} />}
@@ -62,7 +74,7 @@ const styles = StyleSheet.create({
   kicker: { color: colors.lime, fontSize: 8, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: colors.text, fontSize: 19, fontWeight: "800", marginTop: 3 },
   refresh: { padding: 10 },
-  host: { color: colors.muted, fontSize: 11, paddingHorizontal: 73, marginTop: 3, marginBottom: 13 },
+  host: { color: colors.muted, fontSize: 10, paddingHorizontal: 73, marginTop: 3, marginBottom: 13 },
   search: { marginHorizontal: 18, backgroundColor: colors.panel, color: colors.text, borderColor: colors.line, borderWidth: 1, borderRadius: 13, height: 44, paddingHorizontal: 13, fontSize: 12, marginBottom: 13 },
   list: { paddingHorizontal: 18, paddingBottom: 25 },
   parameter: { flexDirection: "row", alignItems: "center", backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line, borderRadius: 14, marginBottom: 8, padding: 11 },

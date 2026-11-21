@@ -10,7 +10,8 @@ type Store = {
   setActiveDevice: (id: string) => void;
   addManualDevice: (name: string, host: string, port: number) => void;
   addDiscoveredDevice: (service: any) => void;
-  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number) => void;
+  updateDeviceInfo: (id: string, name: string, oscPort: number) => void;
+  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number) => void;
   setControlValue: (id: string, value: number) => void;
   removeControl: (id: string) => void;
 };
@@ -53,10 +54,15 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       setState((s) => ({ ...s, devices: [device, ...s.devices.filter((d) => d.id !== id)] }));
       setActiveId((current) => current || id);
     },
-    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number) => {
+    updateDeviceInfo: (id: string, name: string, oscPort: number) => setState((s) => ({
+      ...s, devices: s.devices.map((d) => d.id === id ? { ...d, name: name || d.name, oscPort } : d)
+    })),
+    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number) => {
+      const safeMin = Number.isFinite(min) ? min : 0;
+      const safeMax = Number.isFinite(max) && max > safeMin ? max : safeMin + 1;
       const control: SurfaceControl = {
-        id: deviceId + address, deviceId, address, label: name, kind, value: 0,
-        min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) && max > min ? max : min + 1, oscType
+        id: deviceId + address, deviceId, address, label: name, kind,
+        value: Math.max(0, Math.min(1, initialValue)), min: safeMin, max: safeMax, oscType
       };
       setState((s) => ({ ...s, controls: [control, ...s.controls.filter((c) => c.id !== control.id)] }));
     },

@@ -17,7 +17,7 @@ export function SurfaceTile({ control, device, onValue, onRemove }: {
     onValue(next);
     if (device) {
       const wireValue = control.min + next * (control.max - control.min);
-      sendOsc(device.host, device.port, control.address, wireValue, "fader", control.oscType);
+      sendOsc(device.host, device.oscPort || device.port, control.address, wireValue, "fader", control.oscType);
     }
   };
   const pan = useMemo(() => PanResponder.create({
@@ -29,7 +29,7 @@ export function SurfaceTile({ control, device, onValue, onRemove }: {
   const toggle = () => {
     const next = value > 0 ? 0 : 1;
     onValue(next);
-    if (device) sendOsc(device.host, device.port, control.address, next, control.kind === "trigger" ? "trigger" : "toggle", control.oscType);
+    if (device) sendOsc(device.host, device.oscPort || device.port, control.address, next, control.kind === "trigger" ? "trigger" : "toggle", control.oscType);
     Haptics.selectionAsync().catch(() => undefined);
   };
 

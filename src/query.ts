@@ -1,7 +1,10 @@
 export type Parameter = { address: string; name: string; type: string; value?: unknown; min: number; max: number };
+export type NamespaceResult = { name: string; oscPort: number; parameters: Parameter[] };
+
 function labelFor(address: string, node: any) {
   return String(node?.DESCRIPTION || node?.name || address.split("/").filter(Boolean).pop() || address);
 }
+
 export function flattenOscQuery(root: any): Parameter[] {
   const found: Parameter[] = [];
   const visit = (node: any, fallback: string) => {
@@ -9,10 +12,11 @@ export function flattenOscQuery(root: any): Parameter[] {
     const address = String(node.FULL_PATH || fallback || "/");
     const type = String(node.TYPE || "");
     if ((type === "f" || type === "i" || type === "T" || type === "F") && !node.CONTENTS) {
-      const range = node.RANGE || {};
-      const min = Number(range.MIN ?? 0);
-      const max = Number(range.MAX ?? 1);
-      found.push({ address, name: labelFor(address, node), type, value: node.VALUE, min, max: Number.isFinite(max) && max > min ? max : min + 1 });
+      const range = Array.isArray(node.RANGE) ? node.RANGE[0] : node.RANGE;
+      const value = Array.isArray(node.VALUE) ? node.VALUE[0] : node.VALUE;
+      const min = Number(range?.MIN ?? 0);
+      const max = Number(range?.MAX ?? 1);
+      found.push({ address, name: labelFor(address, node), type, value, min, max: Number.isFinite(max) && max > min ? max : min + 1 });
     }
     if (node.CONTENTS && typeof node.CONTENTS === "object") {
       Object.entries(node.CONTENTS).forEach(([key, child]) => {
@@ -23,8 +27,20 @@ export function flattenOscQuery(root: any): Parameter[] {
   visit(root, "/");
   return found;
 }
-export async function loadNamespace(host: string, port: number): Promise<Parameter[]> {
-  const response = await fetch("http://" + host + ":" + port + "/?OSCQUERY", { headers: { Accept: "application/json" } });
+
+async function getJson(url: string) {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("The device returned HTTP " + response.status);
-  return flattenOscQuery(await response.json());
+  return response.json();
+}
+
+export async function loadNamespace(host: string, httpPort: number): Promise<NamespaceResult> {
+  const base = "http://" + host + ":" + httpPort;
+  const info = await getJson(base + "/?HOST_INFO");
+  const root = await getJson(base + "/");
+  return {
+    name: String(info.NAME || ""),
+    oscPort: Number(info.OSC_PORT) || httpPort,
+    parameters: flattenOscQuery(root)
+  };
 }

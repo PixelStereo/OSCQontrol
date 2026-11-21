@@ -8,7 +8,6 @@ function oscString(value: string) {
   raw.copy(out);
   return out;
 }
-
 function packet(address: string, value: number, kind: "fader" | "toggle" | "trigger", oscType: string) {
   const numeric = kind !== "toggle";
   const tag = numeric ? (oscType === "i" ? ",i" : ",f") : value > 0 ? ",T" : ",F";
@@ -20,10 +19,9 @@ function packet(address: string, value: number, kind: "fader" | "toggle" | "trig
   else body.writeFloatBE(value, 0);
   return Buffer.concat([head, type, body]);
 }
-
 export function sendOsc(host: string, port: number, address: string, value: number, kind: "fader" | "toggle" | "trigger", oscType = "f") {
   try {
     const data = packet(address, value, kind, oscType);
-    OscTransport.send(host, port, Array.from(data));
+    OscTransport.send(host, port, Array.from(data)).catch((error) => console.warn("OSC send failed", error));
   } catch (error) { console.warn("OSC transport unavailable", error); }
 }
