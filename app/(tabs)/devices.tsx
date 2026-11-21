@@ -10,13 +10,13 @@ export default function DevicesScreen() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [host, setHost] = useState("");
-  const [port, setPort] = useState("8000");
+  const [port, setPort] = useState("47802");
   const [error, setError] = useState("");
   const submit = () => {
     const n = Number(port);
     if (!host.trim() || !Number.isInteger(n) || n < 1 || n > 65535) { setError("Enter a host and a valid port."); return; }
     addManualDevice(name, host.trim(), n);
-    setName(""); setHost(""); setPort("8000"); setError(""); setAdding(false);
+    setName(""); setHost(""); setPort("47802"); setError(""); setAdding(false);
     router.push("/device/" + encodeURIComponent(host.trim() + ":" + n));
   };
   return (
