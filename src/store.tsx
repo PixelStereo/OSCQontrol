@@ -5,7 +5,7 @@ import type { Device, SavedState, SurfaceControl } from "./types";
 
 type Store = {
   devices: Device[]; controls: SurfaceControl[]; pages: string[]; activePage: string; activeDevice?: Device;
-  setActiveDevice: (id: string) => void; setActivePage: (name: string) => void; addPage: (name: string) => void;
+  setActiveDevice: (id: string) => void; setActivePage: (name: string) => void; addPage: (name: string) => void; renamePage: (oldName: string, newName: string) => void; removePage: (name: string) => void;
   addManualDevice: (name: string, host: string, port: number) => void; addDiscoveredDevice: (service: any) => void;
   updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => void;
   addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string, choices: string[]) => void;
@@ -43,6 +43,29 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
         return { ...s, pages: [...s.pages, unique], activePage: unique };
       });
     },
+    renamePage: (oldName: string, newName: string) => {
+      const clean = newName.trim();
+      if (!clean) return;
+      setState((s) => {
+        if (!s.pages.includes(oldName) || s.pages.some((page) => page !== oldName && page.toLowerCase() === clean.toLowerCase())) return s;
+        return {
+          ...s,
+          pages: s.pages.map((page) => page === oldName ? clean : page),
+          controls: s.controls.map((control) => control.page === oldName ? { ...control, page: clean } : control),
+          activePage: s.activePage === oldName ? clean : s.activePage
+        };
+      });
+    },
+    removePage: (name: string) => setState((s) => {
+      if (s.pages.length <= 1 || !s.pages.includes(name)) return s;
+      const pages = s.pages.filter((page) => page !== name);
+      return {
+        ...s,
+        pages,
+        controls: s.controls.filter((control) => control.page !== name),
+        activePage: s.activePage === name ? pages[0] : s.activePage
+      };
+    }),
     addManualDevice: (name: string, host: string, port: number) => {
       const cleanHost = host.trim();
       const device = { id: cleanHost + ":" + port, name: name.trim() || cleanHost, host: cleanHost, port, status: "manual" as const };
