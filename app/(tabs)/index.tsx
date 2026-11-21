@@ -105,7 +105,7 @@ export default function SurfaceScreen() {
       <View style={styles.deviceCard}>
         <View style={styles.deviceIcon}><Ionicons name="radio" size={20} color={colors.lime} /></View>
         <View style={styles.deviceInfo}>
-          <Text style={styles.overline}>ACTIVE DEVICE</Text>
+          <Text style={styles.overline}>SELECTED DEVICE</Text>
           <Text style={styles.deviceName} numberOfLines={1}>{activeDevice?.name || "No device connected"}</Text>
           <Text style={styles.deviceMeta}>{activeDevice ? activeDevice.host + "  ·  OSC " + (activeDevice.oscPort || activeDevice.port) : "Find an OSCQuery device on your network"}</Text>
         </View>
@@ -116,7 +116,7 @@ export default function SurfaceScreen() {
         <Pressable onPress={() => setAddingPage((visible) => !visible)} style={styles.addPage}><Ionicons name="add" size={17} color={colors.lime} /></Pressable>
       </ScrollView>
       {addingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="New page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={createPage} /><Pressable onPress={createPage} style={styles.pageSave}><Text style={styles.pageSaveText}>CREATE</Text></Pressable></View>}
-      {!!editingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="Page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={savePageName} /><Pressable onPress={savePageName} style={styles.pageSave}><Text style={styles.pageSaveText}>SAVE</Text></Pressable><Pressable accessibilityLabel="Delete page" onPress={confirmDeletePage} style={styles.deletePage}><Ionicons name="trash-outline" size={17} color={colors.coral} /></Pressable><Pressable onPress={() => { setEditingPage(""); setPageName(""); }} style={styles.cancelPage}><Ionicons name="close" size={18} color={colors.muted} /></Pressable></View>}
+      {!!editingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="Page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={savePageName} /><Pressable onPress={savePageName} style={styles.pageSave}><Text style={styles.pageSaveText}>SAVE</Text></Pressable>{pages.length > 1 && <Pressable accessibilityLabel="Delete page" onPress={confirmDeletePage} style={styles.deletePage}><Ionicons name="trash-outline" size={17} color={colors.coral} /></Pressable>}<Pressable onPress={() => { setEditingPage(""); setPageName(""); }} style={styles.cancelPage}><Ionicons name="close" size={18} color={colors.muted} /></Pressable></View>}
 
       <View style={styles.sectionHeading}>
         <View><Text style={styles.sectionTitle}>{activePage}</Text><Text style={styles.sectionSub}>{selected.length} controls · saved on this phone</Text></View>
