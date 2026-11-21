@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SurfaceTile } from "../../src/components/SurfaceTile";
 import { decodeOsc } from "../../src/osc";
 import { loadValue } from "../../src/query";
@@ -9,10 +9,10 @@ import { useKadran } from "../../src/store";
 import { colors, radius } from "../../src/theme";
 
 export default function SurfaceScreen() {
-  const { devices, controls, activeDevice, activePage, pages, addPage, setActivePage, setControlValue, removeControl } = useKadran();
+  const { devices, controls, activeDevice, activePage, pages, addPage, renamePage, removePage, setActivePage, setControlValue, removeControl } = useKadran();
   const selected = controls.filter((item) => item.page === activePage);
   const controlsRef = useRef(selected);
-  const [addingPage, setAddingPage] = useState(false);
+  const [addingPage, setAddingPage] = useState(false);\n  const [editingPage, setEditingPage] = useState("");
   const [pageName, setPageName] = useState("");
   controlsRef.current = selected;
   const selectedSignature = selected.map((control) => control.deviceId + "|" + control.address).join(",");
@@ -97,10 +97,12 @@ export default function SurfaceScreen() {
         <View style={[styles.signal, activeDevice && styles.signalOn]}><View style={[styles.signalDot, activeDevice && styles.signalDotOn]} /></View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pages} contentContainerStyle={styles.pagesContent}>
-        {pages.map((page) => <Pressable key={page} onPress={() => setActivePage(page)} style={[styles.pageChip, page === activePage && styles.pageChipActive]}><Text style={[styles.pageText, page === activePage && styles.pageTextActive]}>{page.toUpperCase()}</Text></Pressable>)}
+        {pages.map((page) => <Pressable key={page} onPress={() => setActivePage(page)} onLongPress={() => { setEditingPage(page); setPageName(page); setAddingPage(false); }} style={[styles.pageChip, page === activePage && styles.pageChipActive]} accessibilityHint="Long press to rename or delete this page"><Text style={[styles.pageText, page === activePage && styles.pageTextActive]}>{page.toUpperCase()}</Text></Pressable>)}
         <Pressable onPress={() => setAddingPage((visible) => !visible)} style={styles.addPage}><Ionicons name="add" size={17} color={colors.lime} /></Pressable>
       </ScrollView>
       {addingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="New page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={createPage} /><Pressable onPress={createPage} style={styles.pageSave}><Text style={styles.pageSaveText}>CREATE</Text></Pressable></View>}
+      {!!editingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="Page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={savePageName} /><Pressable onPress={savePageName} style={styles.pageSave}><Text style={styles.pageSaveText}>SAVE</Text></Pressable><Pressable accessibilityLabel="Delete page" onPress={confirmDeletePage} style={styles.deletePage}><Ionicons name="trash-outline" size={17} color={colors.coral} /></Pressable><Pressable onPress={() => { setEditingPage(""); setPageName(""); }} style={styles.cancelPage}><Ionicons name="close" size={18} color={colors.muted} /></Pressable></View>}
+
       <View style={styles.sectionHeading}>
         <View><Text style={styles.sectionTitle}>{activePage}</Text><Text style={styles.sectionSub}>{selected.length} controls · saved on this phone</Text></View>
         <Pressable onPress={() => router.push("/(tabs)/devices")}><Text style={styles.addText}>+ ADD</Text></Pressable>
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
   addPage: { width: 34, height: 34, borderWidth: 1, borderColor: colors.line, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   newPage: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 11 },
   pageInput: { flex: 1, height: 42, backgroundColor: colors.panel, borderColor: colors.line, borderWidth: 1, borderRadius: 12, color: colors.text, paddingHorizontal: 12, fontSize: 12 },
-  pageSave: { height: 42, borderRadius: 12, backgroundColor: colors.lime, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" }, pageSaveText: { color: colors.bg, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  pageSave: { height: 42, borderRadius: 12, backgroundColor: colors.lime, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" }, deletePage: { height: 42, width: 42, borderRadius: 12, backgroundColor: colors.panel, borderColor: colors.line, borderWidth: 1, alignItems: "center", justifyContent: "center" }, cancelPage: { height: 42, width: 34, alignItems: "center", justifyContent: "center" }, pageSaveText: { color: colors.bg, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   sectionHeading: { marginTop: 26, marginBottom: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
   sectionSub: { color: colors.muted, fontSize: 11, marginTop: 4 }, addText: { color: colors.lime, fontSize: 11, fontWeight: "800", letterSpacing: 1 },
   empty: { minHeight: 350, padding: 25, borderWidth: 1, borderStyle: "dashed", borderColor: "#343D3E", borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: "#0E1214" },
