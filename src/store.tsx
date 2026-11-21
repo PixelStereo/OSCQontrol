@@ -39,7 +39,7 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       const clean = name.trim();
       if (!clean) return;
       setState((s) => {
-        const unique = s.pages.includes(clean) ? clean + " " + (s.pages.length + 1) : clean;
+        let unique = clean;\n        let suffix = 2;\n        while (s.pages.some((page) => page.toLowerCase() === unique.toLowerCase())) unique = clean + " " + suffix++;
         return { ...s, pages: [...s.pages, unique], activePage: unique };
       });
     },
@@ -88,7 +88,7 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       const safeMin = Number.isFinite(min) ? min : 0;
       const safeMax = Number.isFinite(max) && max > safeMin ? max : safeMin + 1;
       const control: SurfaceControl = {
-        id: deviceId + address, deviceId, address, label: name, kind, page,
+        id: deviceId + "|" + address + "|" + page, deviceId, address, label: name, kind, page,
         value: Math.max(0, Math.min(1, initialValue)), min: safeMin, max: safeMax, oscType, canRead, choices
       };
       setState((s) => ({ ...s, controls: [control, ...s.controls.filter((c) => c.id !== control.id)] }));
