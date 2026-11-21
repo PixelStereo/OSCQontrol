@@ -4,11 +4,13 @@ A native iOS and Android OSC controller for the Pixel Stereo ecosystem. Kadran M
 
 ## First slice
 
-- Bonjour discovery for OSCQuery services, with manual host and port entry
-- OSCQuery namespace browsing
-- Saved faders and switches, persisted on the phone
-- OSC messages sent directly to the selected device over UDP
-- A dark, high-contrast control surface designed for quick use on a phone
+- Bonjour discovery for OSCQuery services, with manual host and HTTP-port entry
+- OSCQuery host information and namespace browsing
+- Multiple saved control pages with controls from different devices
+- Faders for float/integer parameters and tactile switches for booleans
+- OSC messages sent directly to each device over UDP
+- Readable value sync using OSCQuery WebSocket LISTEN, with HTTP polling fallback
+- Devices and surfaces persisted locally on the phone
 
 ## Stack
 
@@ -24,3 +26,5 @@ The networking modules require a development or production build. Expo Go cannot
 Run npm install, then npx expo prebuild, npx expo run:ios, or npx expo run:android.
 
 On iOS, allow local-network access when prompted. The phone and OSCQuery device need to be on the same local network. If a device does not advertise OSCQuery, add its host and OSCQuery port manually.
+
+This is an early build. It has not been compiled or exercised with physical hardware. The first slice handles scalar float, integer, and boolean OSCQuery parameters.
