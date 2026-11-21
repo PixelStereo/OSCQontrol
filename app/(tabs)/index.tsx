@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SurfaceTile } from "../../src/components/SurfaceTile";
-import { decodeOsc, loadValue } from "../../src/osc";
+import { decodeOsc } from "../../src/osc";
+import { loadValue } from "../../src/query";
 import { useKadran } from "../../src/store";
 import { colors, radius } from "../../src/theme";
 
