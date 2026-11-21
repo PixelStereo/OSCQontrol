@@ -4,28 +4,33 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import type { Device, SavedState, SurfaceControl } from "./types";
 
 type Store = {
-  devices: Device[]; controls: SurfaceControl[]; activeDevice?: Device;
+  devices: Device[]; controls: SurfaceControl[]; pages: string[]; activePage: string; activeDevice?: Device;
   setActiveDevice: (id: string) => void;
+  setActivePage: (name: string) => void;
+  addPage: (name: string) => void;
   addManualDevice: (name: string, host: string, port: number) => void;
   addDiscoveredDevice: (service: any) => void;
   updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => void;
-  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean) => void;
+  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string) => void;
   setControlValue: (id: string, value: number) => void;
   removeControl: (id: string) => void;
 };
 const StoreContext = createContext<Store | null>(null);
 const STORAGE_KEY = "kadran.mobile.v1";
+const initialState: SavedState = { devices: [], controls: [], pages: ["Main"], activePage: "Main" };
 
 export function StoreProvider({ children }: React.PropsWithChildren) {
-  const [state, setState] = useState<SavedState>({ devices: [], controls: [] });
+  const [state, setState] = useState<SavedState>(initialState);
   const [activeId, setActiveId] = useState("");
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
       if (raw) {
-        const parsed = JSON.parse(raw) as SavedState;
-        setState(parsed);
-        setActiveId(parsed.devices[0]?.id || "");
+        const parsed = JSON.parse(raw) as Partial<SavedState>;
+        const pages = parsed.pages?.length ? parsed.pages : ["Main"];
+        const controls = (parsed.controls || []).map((control) => ({ ...control, page: control.page || "Main", canRead: control.canRead ?? true }));
+        setState({ devices: parsed.devices || [], controls, pages, activePage: parsed.activePage || pages[0] });
+        setActiveId(parsed.devices?.[0]?.id || "");
       }
     }).catch(() => undefined).finally(() => setLoaded(true));
   }, []);
@@ -35,6 +40,15 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
 
   const actions = useMemo(() => ({
     setActiveDevice: (id: string) => setActiveId(id),
+    setActivePage: (name: string) => setState((s) => s.pages.includes(name) ? { ...s, activePage: name } : s),
+    addPage: (name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      setState((s) => {
+        const unique = s.pages.includes(clean) ? clean + " " + (s.pages.length + 1) : clean;
+        return { ...s, pages: [...s.pages, unique], activePage: unique };
+      });
+    },
     addManualDevice: (name: string, host: string, port: number) => {
       const cleanHost = host.trim();
       const device = { id: cleanHost + ":" + port, name: name.trim() || cleanHost, host: cleanHost, port, status: "manual" as const };
@@ -53,11 +67,11 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
     updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => setState((s) => ({
       ...s, devices: s.devices.map((d) => d.id === id ? { ...d, name: name || d.name, oscPort, wsPort, supportsListen } : d)
     })),
-    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean) => {
+    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string) => {
       const safeMin = Number.isFinite(min) ? min : 0;
       const safeMax = Number.isFinite(max) && max > safeMin ? max : safeMin + 1;
       const control: SurfaceControl = {
-        id: deviceId + address, deviceId, address, label: name, kind,
+        id: deviceId + address, deviceId, address, label: name, kind, page,
         value: Math.max(0, Math.min(1, initialValue)), min: safeMin, max: safeMax, oscType, canRead
       };
       setState((s) => ({ ...s, controls: [control, ...s.controls.filter((c) => c.id !== control.id)] }));

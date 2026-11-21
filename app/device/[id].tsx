@@ -9,7 +9,7 @@ import type { SurfaceControl } from "../../src/types";
 
 export default function DeviceScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  const { devices, addControl, controls, updateDeviceInfo } = useKadran();
+  const { devices, addControl, controls, updateDeviceInfo, activePage } = useKadran();
   const id = decodeURIComponent(String(params.id || ""));
   const device = devices.find((item) => item.id === id);
   const [items, setItems] = useState<Parameter[]>([]);
@@ -31,7 +31,7 @@ export default function DeviceScreen() {
   const add = (item: Parameter, kind: SurfaceControl["kind"]) => {
     const raw = typeof item.value === "number" ? item.value : item.value === true ? 1 : item.value === false ? 0 : item.min;
     const initial = (raw - item.min) / (item.max - item.min);
-    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial, (item.access & 1) !== 0);
+    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial, (item.access & 1) !== 0, activePage);
   };
   return (
     <View style={styles.root}>

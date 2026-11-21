@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useEffect, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SurfaceTile } from "../../src/components/SurfaceTile";
 import { decodeOsc } from "../../src/osc";
 import { loadValue } from "../../src/query";
@@ -9,15 +9,17 @@ import { useKadran } from "../../src/store";
 import { colors, radius } from "../../src/theme";
 
 export default function SurfaceScreen() {
-  const { devices, controls, activeDevice, setControlValue, removeControl } = useKadran();
-  const selected = controls.filter((item) => item.deviceId === activeDevice?.id);
+  const { devices, controls, activeDevice, activePage, pages, addPage, setActivePage, setControlValue, removeControl } = useKadran();
+  const selected = controls.filter((item) => item.deviceId === activeDevice?.id && item.page === activePage);
   const controlsRef = useRef(selected);
+  const [addingPage, setAddingPage] = useState(false);
+  const [pageName, setPageName] = useState("");
   controlsRef.current = selected;
 
   useEffect(() => {
     if (!activeDevice) return;
     const device = activeDevice;
-    const addresses = selected.filter((control) => control.canRead).map((control) => control.address).join(",");
+    const addressList = selected.filter((control) => control.canRead).map((control) => control.address).join(",");
     let socket: WebSocket | undefined;
     let pushing = false;
     const applyValue = (address: string, raw: number | boolean) => {
@@ -32,7 +34,7 @@ export default function SurfaceScreen() {
         socket.binaryType = "arraybuffer";
         socket.onopen = () => {
           pushing = true;
-          controlsRef.current.filter((control) => control.deviceId === device.id && control.canRead).forEach((control) => {
+          controlsRef.current.filter((control) => control.deviceId === device.id && control.page === activePage && control.canRead).forEach((control) => {
             socket?.send(JSON.stringify({ COMMAND: "LISTEN", DATA: control.address }));
           });
         };
@@ -53,17 +55,23 @@ export default function SurfaceScreen() {
     }
     const timer = setInterval(() => {
       if (pushing) return;
-      controlsRef.current.filter((control) => control.deviceId === device.id && control.canRead).forEach((control) => {
+      controlsRef.current.filter((control) => control.deviceId === device.id && control.page === activePage && control.canRead).forEach((control) => {
         loadValue(device.host, device.port, control.address).then((raw) => {
           if (typeof raw === "number" || typeof raw === "boolean") applyValue(control.address, raw);
         }).catch(() => undefined);
       });
     }, 1800);
     return () => { clearInterval(timer); socket?.close(); };
-  }, [activeDevice?.id, selected.map((control) => control.address).join(","), activeDevice?.supportsListen]);
+  }, [activeDevice?.id, activePage, selected.map((control) => control.address).join(","), activeDevice?.supportsListen]);
+
+  const createPage = () => {
+    if (!pageName.trim()) return;
+    addPage(pageName);
+    setPageName(""); setAddingPage(false);
+  };
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <View><Text style={styles.kicker}>PIXEL STEREO · LIVE CONTROL</Text><Text style={styles.title}>Kadran</Text></View>
         <Pressable onPress={() => router.push("/(tabs)/devices")} style={styles.iconButton}><Ionicons name="add" size={24} color={colors.bg} /></Pressable>
@@ -77,8 +85,13 @@ export default function SurfaceScreen() {
         </View>
         <View style={[styles.signal, activeDevice && styles.signalOn]}><View style={[styles.signalDot, activeDevice && styles.signalDotOn]} /></View>
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pages} contentContainerStyle={styles.pagesContent}>
+        {pages.map((page) => <Pressable key={page} onPress={() => setActivePage(page)} style={[styles.pageChip, page === activePage && styles.pageChipActive]}><Text style={[styles.pageText, page === activePage && styles.pageTextActive]}>{page.toUpperCase()}</Text></Pressable>)}
+        <Pressable onPress={() => setAddingPage((visible) => !visible)} style={styles.addPage}><Ionicons name="add" size={17} color={colors.lime} /></Pressable>
+      </ScrollView>
+      {addingPage && <View style={styles.newPage}><TextInput value={pageName} onChangeText={setPageName} placeholder="New page name" placeholderTextColor={colors.muted} autoFocus style={styles.pageInput} onSubmitEditing={createPage} /><Pressable onPress={createPage} style={styles.pageSave}><Text style={styles.pageSaveText}>CREATE</Text></Pressable></View>}
       <View style={styles.sectionHeading}>
-        <View><Text style={styles.sectionTitle}>Your surface</Text><Text style={styles.sectionSub}>{selected.length} controls · saved on this phone</Text></View>
+        <View><Text style={styles.sectionTitle}>{activePage}</Text><Text style={styles.sectionSub}>{selected.length} controls · saved on this phone</Text></View>
         <Pressable onPress={() => router.push("/(tabs)/devices")}><Text style={styles.addText}>+ ADD</Text></Pressable>
       </View>
       {selected.length ? selected.map((control) => (
@@ -86,7 +99,7 @@ export default function SurfaceScreen() {
       )) : (
         <View style={styles.empty}>
           <View style={styles.orbit}><View style={styles.orbitInner}><Ionicons name="options" size={27} color={colors.lime} /></View></View>
-          <Text style={styles.emptyTitle}>{devices.length ? "Build your first surface" : "Bring your rig to life"}</Text>
+          <Text style={styles.emptyTitle}>{devices.length ? "Build this surface" : "Bring your rig to life"}</Text>
           <Text style={styles.emptyCopy}>Discover a device, pick the parameters you need, and keep them one tap away.</Text>
           <Pressable onPress={() => router.push("/(tabs)/devices")} style={styles.primary}>
             <Text style={styles.primaryText}>{devices.length ? "BROWSE PARAMETERS" : "FIND DEVICES"}</Text><Ionicons name="arrow-forward" size={16} color={colors.bg} />
@@ -99,10 +112,8 @@ export default function SurfaceScreen() {
     </ScrollView>
   );
 }
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 22, paddingTop: 64 },
+  root: { flex: 1, backgroundColor: colors.bg }, content: { padding: 22, paddingTop: 64 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 24 },
   kicker: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 2 },
   title: { color: colors.text, fontSize: 32, fontWeight: "800", letterSpacing: -1.5, marginTop: 5 },
@@ -117,11 +128,22 @@ const styles = StyleSheet.create({
   signalOn: { backgroundColor: "#263B26" },
   signalDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.muted, alignSelf: "center", marginTop: 3 },
   signalDotOn: { backgroundColor: colors.lime },
-  sectionHeading: { marginTop: 30, marginBottom: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  pages: { marginTop: 18, flexGrow: 0 },
+  pagesContent: { alignItems: "center", gap: 8 },
+  pageChip: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: colors.panel },
+  pageChipActive: { backgroundColor: colors.lime, borderColor: colors.lime },
+  pageText: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  pageTextActive: { color: colors.bg },
+  addPage: { width: 34, height: 34, borderWidth: 1, borderColor: colors.line, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  newPage: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 11 },
+  pageInput: { flex: 1, height: 42, backgroundColor: colors.panel, borderColor: colors.line, borderWidth: 1, borderRadius: 12, color: colors.text, paddingHorizontal: 12, fontSize: 12 },
+  pageSave: { height: 42, borderRadius: 12, backgroundColor: colors.lime, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
+  pageSaveText: { color: colors.bg, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  sectionHeading: { marginTop: 26, marginBottom: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
   sectionSub: { color: colors.muted, fontSize: 11, marginTop: 4 },
   addText: { color: colors.lime, fontSize: 11, fontWeight: "800", letterSpacing: 1 },
-  empty: { minHeight: 390, padding: 25, borderWidth: 1, borderStyle: "dashed", borderColor: "#343D3E", borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: "#0E1214" },
+  empty: { minHeight: 350, padding: 25, borderWidth: 1, borderStyle: "dashed", borderColor: "#343D3E", borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: "#0E1214" },
   orbit: { width: 74, height: 74, borderWidth: 1, borderColor: "#343D3E", borderRadius: 37, alignItems: "center", justifyContent: "center", marginBottom: 22 },
   orbitInner: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#252D23", alignItems: "center", justifyContent: "center" },
   emptyTitle: { color: colors.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.5 },
