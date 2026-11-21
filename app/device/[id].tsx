@@ -47,7 +47,7 @@ export default function DeviceScreen() {
         {loading && <ActivityIndicator color={colors.lime} style={{ marginTop: 40 }} />}
         {!!error && <View style={styles.error}><Text style={styles.errorTitle}>Could not read namespace</Text><Text style={styles.errorText}>{error}</Text><Text style={styles.hint}>Check that this is the device’s OSCQuery HTTP port.</Text></View>}
         {!loading && !error && visible.map((item) => {
-          const added = controls.some((c) => c.deviceId === id && c.address === item.address);
+          const added = controls.some((c) => c.deviceId === id && c.address === item.address && c.page === activePage);
           const bool = item.type === "T" || item.type === "F";
           const choice = item.type === "s";
           return (
