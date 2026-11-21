@@ -10,7 +10,7 @@ type Store = {
   setActiveDevice: (id: string) => void;
   addManualDevice: (name: string, host: string, port: number) => void;
   addDiscoveredDevice: (service: any) => void;
-  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"]) => void;
+  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number) => void;
   setControlValue: (id: string, value: number) => void;
   removeControl: (id: string) => void;
 };
@@ -36,22 +36,11 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, loaded]);
 
-  useEffect(() => {
-    let discovery: any;
-    try {
-      discovery = new Zeroconf();
-      discovery.on("resolved", (service: any) => actions.addDiscoveredDevice(service));
-      discovery.scan({ type: "oscjson", protocol: "tcp" });
-    } catch (error) {
-      console.warn("Bonjour discovery unavailable", error);
-    }
-    return () => { try { discovery?.stop(); discovery?.removeAllListeners(); } catch {} };
-  }, []);
-
   const actions = useMemo(() => ({
     setActiveDevice: (id: string) => setActiveId(id),
     addManualDevice: (name: string, host: string, port: number) => {
-      const device = { id: host + ":" + port, name: name.trim() || host, host: host.trim(), port, status: "manual" as const };
+      const cleanHost = host.trim();
+      const device = { id: cleanHost + ":" + port, name: name.trim() || cleanHost, host: cleanHost, port, status: "manual" as const };
       setState((s) => ({ ...s, devices: [device, ...s.devices.filter((d) => d.id !== device.id)] }));
       setActiveId(device.id);
     },
@@ -64,10 +53,10 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       setState((s) => ({ ...s, devices: [device, ...s.devices.filter((d) => d.id !== id)] }));
       setActiveId((current) => current || id);
     },
-    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"]) => {
+    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number) => {
       const control: SurfaceControl = {
-        id: deviceId + address,
-        deviceId, address, label: name, kind, value: 0, min: 0, max: 1
+        id: deviceId + address, deviceId, address, label: name, kind, value: 0,
+        min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) && max > min ? max : min + 1, oscType
       };
       setState((s) => ({ ...s, controls: [control, ...s.controls.filter((c) => c.id !== control.id)] }));
     },
@@ -76,6 +65,19 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
     })),
     removeControl: (id: string) => setState((s) => ({ ...s, controls: s.controls.filter((c) => c.id !== id) }))
   }), []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    let discovery: any;
+    try {
+      discovery = new Zeroconf();
+      discovery.on("resolved", (service: any) => actions.addDiscoveredDevice(service));
+      discovery.scan({ type: "oscjson", protocol: "tcp" });
+    } catch (error) {
+      console.warn("Bonjour discovery unavailable", error);
+    }
+    return () => { try { discovery?.stop(); discovery?.removeAllListeners(); } catch {} };
+  }, [loaded, actions]);
 
   const value = useMemo(() => ({
     ...actions, ...state, activeDevice: state.devices.find((d) => d.id === activeId)

@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { loadNamespace, Parameter } from "../../src/query";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { loadNamespace, type Parameter } from "../../src/query";
 import { useKadran } from "../../src/store";
 import { colors } from "../../src/theme";
 import type { SurfaceControl } from "../../src/types";
@@ -23,22 +23,23 @@ export default function DeviceScreen() {
   }, [device?.id]);
   const visible = items.filter((item) => item.address.toLowerCase().includes(filter.toLowerCase()) || item.name.toLowerCase().includes(filter.toLowerCase()));
   const add = (item: Parameter, kind: SurfaceControl["kind"]) => {
-    addControl(id, item.address, item.name, kind);
+    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max);
   };
   return (
     <View style={styles.root}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={20} color={colors.text} /></Pressable>
         <View style={styles.headInfo}><Text style={styles.kicker}>OSCQUERY DEVICE</Text><Text style={styles.title} numberOfLines={1}>{device?.name || "Device"}</Text></View>
-        <Pressable onPress={() => { setLoading(true); loadNamespace(device!.host, device!.port).then(setItems).catch((e) => setError(String(e.message || e))).finally(() => setLoading(false)); }} style={styles.refresh}><Ionicons name="refresh" size={18} color={colors.lime} /></Pressable>
+        {!!device && <Pressable onPress={() => { setLoading(true); loadNamespace(device.host, device.port).then(setItems).catch((e) => setError(String(e.message || e))).finally(() => setLoading(false)); }} style={styles.refresh}><Ionicons name="refresh" size={18} color={colors.lime} /></Pressable>}
       </View>
       <Text style={styles.host}>{device?.host}:{device?.port}</Text>
+      <TextInput value={filter} onChangeText={setFilter} placeholder="Search addresses" placeholderTextColor={colors.muted} autoCapitalize="none" style={styles.search} />
       <ScrollView contentContainerStyle={styles.list}>
         {loading && <ActivityIndicator color={colors.lime} style={{ marginTop: 40 }} />}
         {!!error && <View style={styles.error}><Text style={styles.errorTitle}>Could not read namespace</Text><Text style={styles.errorText}>{error}</Text><Text style={styles.hint}>Check that this is the device’s OSCQuery HTTP port.</Text></View>}
         {!loading && !error && visible.map((item) => {
           const added = controls.some((c) => c.deviceId === id && c.address === item.address);
-          const bool = item.type.includes("T") || item.type.includes("F");
+          const bool = item.type === "T" || item.type === "F";
           return (
             <View key={item.address} style={styles.parameter}>
               <View style={styles.paramText}><Text style={styles.paramName} numberOfLines={1}>{item.name}</Text><Text style={styles.address} numberOfLines={1}>{item.address}</Text></View>
@@ -61,7 +62,8 @@ const styles = StyleSheet.create({
   kicker: { color: colors.lime, fontSize: 8, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: colors.text, fontSize: 19, fontWeight: "800", marginTop: 3 },
   refresh: { padding: 10 },
-  host: { color: colors.muted, fontSize: 11, paddingHorizontal: 73, marginTop: 3, marginBottom: 14 },
+  host: { color: colors.muted, fontSize: 11, paddingHorizontal: 73, marginTop: 3, marginBottom: 13 },
+  search: { marginHorizontal: 18, backgroundColor: colors.panel, color: colors.text, borderColor: colors.line, borderWidth: 1, borderRadius: 13, height: 44, paddingHorizontal: 13, fontSize: 12, marginBottom: 13 },
   list: { paddingHorizontal: 18, paddingBottom: 25 },
   parameter: { flexDirection: "row", alignItems: "center", backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line, borderRadius: 14, marginBottom: 8, padding: 11 },
   paramText: { flex: 1, paddingRight: 7 },

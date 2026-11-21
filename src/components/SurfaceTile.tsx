@@ -12,21 +12,24 @@ export function SurfaceTile({ control, device, onValue, onRemove }: {
   const [width, setWidth] = useState(1);
   const value = control.value;
   const pct = Math.max(0, Math.min(1, value));
+  const update = (x: number) => {
+    const next = Math.max(0, Math.min(1, x / Math.max(width, 1)));
+    onValue(next);
+    if (device) {
+      const wireValue = control.min + next * (control.max - control.min);
+      sendOsc(device.host, device.port, control.address, wireValue, "fader", control.oscType);
+    }
+  };
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => control.kind === "fader",
     onMoveShouldSetPanResponder: () => control.kind === "fader",
     onPanResponderGrant: (event) => update(event.nativeEvent.locationX),
     onPanResponderMove: (event) => update(event.nativeEvent.locationX)
-  }), [width, control.id]);
-  const update = (x: number) => {
-    const next = Math.max(0, Math.min(1, x / Math.max(width, 1)));
-    onValue(next);
-    if (device) sendOsc(device, control.address, next, "fader");
-  };
+  }), [width, control.id, device?.id]);
   const toggle = () => {
     const next = value > 0 ? 0 : 1;
     onValue(next);
-    if (device) sendOsc(device, control.address, next, control.kind === "trigger" ? "trigger" : "toggle");
+    if (device) sendOsc(device.host, device.port, control.address, next, control.kind === "trigger" ? "trigger" : "toggle", control.oscType);
     Haptics.selectionAsync().catch(() => undefined);
   };
 
@@ -51,7 +54,7 @@ export function SurfaceTile({ control, device, onValue, onRemove }: {
             <View style={styles.track}><View style={[styles.fill, { width: (pct * 100) + "%" }]} /></View>
             <View style={[styles.thumb, { left: Math.max(0, Math.min(width - 28, pct * width - 14)) }]} />
           </View>
-          <View style={styles.range}><Text>0</Text><Text>100</Text></View>
+          <View style={styles.range}><Text style={styles.rangeLabel}>{control.min}</Text><Text style={styles.rangeLabel}>{control.max}</Text></View>
         </>
       ) : (
         <Pressable onPress={toggle} style={[styles.action, value > 0 && styles.actionActive]}>
@@ -81,7 +84,8 @@ const styles = StyleSheet.create({
   track: { height: 5, borderRadius: 4, backgroundColor: colors.line, overflow: "hidden" },
   fill: { height: "100%", backgroundColor: colors.lime, borderRadius: 4 },
   thumb: { position: "absolute", top: 5, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.lime, borderColor: colors.bg, borderWidth: 4 },
-  range: { flexDirection: "row", justifyContent: "space-between", color: colors.muted, fontSize: 10 },
+  range: { flexDirection: "row", justifyContent: "space-between" },
+  rangeLabel: { color: colors.muted, fontSize: 10 },
   action: { height: 62, borderRadius: 16, backgroundColor: colors.panelRaised, flexDirection: "row", alignItems: "center", paddingHorizontal: 15, gap: 10, marginTop: 18 },
   actionActive: { backgroundColor: colors.lime },
   actionText: { color: colors.lime, fontWeight: "800", fontSize: 11, letterSpacing: 1.1, flex: 1 },
