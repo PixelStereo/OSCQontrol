@@ -25,7 +25,7 @@ export function SurfaceTile({ control, device, onValue, onRemove }: {
     onMoveShouldSetPanResponder: () => control.kind === "fader",
     onPanResponderGrant: (event) => update(event.nativeEvent.locationX),
     onPanResponderMove: (event) => update(event.nativeEvent.locationX)
-  }), [width, control.id, device?.id]);
+  }), [width, control.id, device?.id, device?.host, device?.port, device?.oscPort]);
   const toggle = () => {
     const next = value > 0 ? 0 : 1;
     onValue(next);
