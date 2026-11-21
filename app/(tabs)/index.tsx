@@ -1,14 +1,32 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SurfaceTile } from "../../src/components/SurfaceTile";
+import { loadValue } from "../../src/query";
 import { useKadran } from "../../src/store";
 import { colors, radius } from "../../src/theme";
 
 export default function SurfaceScreen() {
   const { devices, controls, activeDevice, setControlValue, removeControl } = useKadran();
   const selected = controls.filter((item) => item.deviceId === activeDevice?.id);
+  const controlsRef = useRef(selected);
+  controlsRef.current = selected;
+
+  useEffect(() => {
+    if (!activeDevice) return;
+    const device = activeDevice;
+    const timer = setInterval(() => {
+      controlsRef.current.filter((c) => c.canRead).forEach((control) => {
+        loadValue(device.host, device.port, control.address).then((raw) => {
+          const value = typeof raw === "boolean" ? (raw ? 1 : 0) : Number(raw);
+          if (Number.isFinite(value)) setControlValue(control.id, (value - control.min) / (control.max - control.min));
+        }).catch(() => undefined);
+      });
+    }, 1200);
+    return () => clearInterval(timer);
+  }, [activeDevice?.id]);
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.header}>
@@ -20,7 +38,7 @@ export default function SurfaceScreen() {
         <View style={styles.deviceInfo}>
           <Text style={styles.overline}>ACTIVE DEVICE</Text>
           <Text style={styles.deviceName} numberOfLines={1}>{activeDevice?.name || "No device connected"}</Text>
-          <Text style={styles.deviceMeta}>{activeDevice ? activeDevice.host + "  ·  " + activeDevice.port : "Find an OSCQuery device on your network"}</Text>
+          <Text style={styles.deviceMeta}>{activeDevice ? activeDevice.host + "  ·  " + (activeDevice.oscPort || activeDevice.port) : "Find an OSCQuery device on your network"}</Text>
         </View>
         <View style={[styles.signal, activeDevice && styles.signalOn]}><View style={[styles.signalDot, activeDevice && styles.signalDotOn]} /></View>
       </View>

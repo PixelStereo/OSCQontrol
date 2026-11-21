@@ -16,7 +16,6 @@ export default function DeviceScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
-
   const refresh = async () => {
     if (!device) return;
     setLoading(true); setError("");
@@ -24,19 +23,16 @@ export default function DeviceScreen() {
       const result = await loadNamespace(device.host, device.port);
       setItems(result.parameters);
       updateDeviceInfo(id, result.name, result.oscPort);
-    } catch (e) {
-      setError(String((e as Error).message || e));
-    } finally { setLoading(false); }
+    } catch (e) { setError(String((e as Error).message || e)); }
+    finally { setLoading(false); }
   };
   useEffect(() => { if (device) void refresh(); else setLoading(false); }, [device?.id]);
-
   const visible = items.filter((item) => item.address.toLowerCase().includes(filter.toLowerCase()) || item.name.toLowerCase().includes(filter.toLowerCase()));
   const add = (item: Parameter, kind: SurfaceControl["kind"]) => {
     const raw = typeof item.value === "number" ? item.value : item.value === true ? 1 : item.value === false ? 0 : item.min;
     const initial = (raw - item.min) / (item.max - item.min);
-    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial);
+    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial, (item.access & 1) !== 0);
   };
-
   return (
     <View style={styles.root}>
       <View style={styles.header}>
