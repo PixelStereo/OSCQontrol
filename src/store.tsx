@@ -5,15 +5,11 @@ import type { Device, SavedState, SurfaceControl } from "./types";
 
 type Store = {
   devices: Device[]; controls: SurfaceControl[]; pages: string[]; activePage: string; activeDevice?: Device;
-  setActiveDevice: (id: string) => void;
-  setActivePage: (name: string) => void;
-  addPage: (name: string) => void;
-  addManualDevice: (name: string, host: string, port: number) => void;
-  addDiscoveredDevice: (service: any) => void;
+  setActiveDevice: (id: string) => void; setActivePage: (name: string) => void; addPage: (name: string) => void;
+  addManualDevice: (name: string, host: string, port: number) => void; addDiscoveredDevice: (service: any) => void;
   updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => void;
-  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string) => void;
-  setControlValue: (id: string, value: number) => void;
-  removeControl: (id: string) => void;
+  addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string, choices: string[]) => void;
+  setControlValue: (id: string, value: number) => void; removeControl: (id: string) => void;
 };
 const StoreContext = createContext<Store | null>(null);
 const STORAGE_KEY = "kadran.mobile.v1";
@@ -28,15 +24,13 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SavedState>;
         const pages = parsed.pages?.length ? parsed.pages : ["Main"];
-        const controls = (parsed.controls || []).map((control) => ({ ...control, page: control.page || "Main", canRead: control.canRead ?? true }));
+        const controls = (parsed.controls || []).map((control) => ({ ...control, page: control.page || "Main", canRead: control.canRead ?? true, choices: control.choices || [] }));
         setState({ devices: parsed.devices || [], controls, pages, activePage: parsed.activePage || pages[0] });
         setActiveId(parsed.devices?.[0]?.id || "");
       }
     }).catch(() => undefined).finally(() => setLoaded(true));
   }, []);
-  useEffect(() => {
-    if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
-  }, [state, loaded]);
+  useEffect(() => { if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined); }, [state, loaded]);
 
   const actions = useMemo(() => ({
     setActiveDevice: (id: string) => setActiveId(id),
@@ -67,12 +61,12 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
     updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => setState((s) => ({
       ...s, devices: s.devices.map((d) => d.id === id ? { ...d, name: name || d.name, oscPort, wsPort, supportsListen } : d)
     })),
-    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string) => {
+    addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean, page: string, choices: string[]) => {
       const safeMin = Number.isFinite(min) ? min : 0;
       const safeMax = Number.isFinite(max) && max > safeMin ? max : safeMin + 1;
       const control: SurfaceControl = {
         id: deviceId + address, deviceId, address, label: name, kind, page,
-        value: Math.max(0, Math.min(1, initialValue)), min: safeMin, max: safeMax, oscType, canRead
+        value: Math.max(0, Math.min(1, initialValue)), min: safeMin, max: safeMax, oscType, canRead, choices
       };
       setState((s) => ({ ...s, controls: [control, ...s.controls.filter((c) => c.id !== control.id)] }));
     },

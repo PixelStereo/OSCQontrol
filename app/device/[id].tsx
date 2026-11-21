@@ -29,9 +29,10 @@ export default function DeviceScreen() {
   useEffect(() => { if (device) void refresh(); else setLoading(false); }, [device?.id]);
   const visible = items.filter((item) => item.address.toLowerCase().includes(filter.toLowerCase()) || item.name.toLowerCase().includes(filter.toLowerCase()));
   const add = (item: Parameter, kind: SurfaceControl["kind"]) => {
-    const raw = typeof item.value === "number" ? item.value : item.value === true ? 1 : item.value === false ? 0 : item.min;
-    const initial = (raw - item.min) / (item.max - item.min);
-    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial, (item.access & 1) !== 0, activePage);
+    const raw = typeof item.value === "number" ? item.value : item.value === true ? 1 : item.value === false ? 0 : item.value;
+    const initialIndex = kind === "choice" ? Math.max(0, item.choices.indexOf(String(raw))) : 0;
+    const initial = kind === "choice" ? initialIndex / Math.max(1, item.choices.length - 1) : typeof raw === "number" ? (raw - item.min) / (item.max - item.min) : 0;
+    addControl(id, item.address, item.name, kind, item.type as SurfaceControl["oscType"], item.min, item.max, initial, (item.access & 1) !== 0, activePage, item.choices);
   };
   return (
     <View style={styles.root}>
@@ -48,11 +49,12 @@ export default function DeviceScreen() {
         {!loading && !error && visible.map((item) => {
           const added = controls.some((c) => c.deviceId === id && c.address === item.address);
           const bool = item.type === "T" || item.type === "F";
+          const choice = item.type === "s";
           return (
             <View key={item.address} style={styles.parameter}>
               <View style={styles.paramText}><Text style={styles.paramName} numberOfLines={1}>{item.name}</Text><Text style={styles.address} numberOfLines={1}>{item.address}</Text></View>
-              <Text style={styles.type}>{item.type}</Text>
-              <Pressable disabled={added} onPress={() => add(item, bool ? "toggle" : "fader")} style={[styles.add, added && styles.added]}><Ionicons name={added ? "checkmark" : "add"} size={17} color={added ? colors.muted : colors.bg} /></Pressable>
+              <Text style={styles.type}>{choice ? "CHOICE" : item.type}</Text>
+              <Pressable disabled={added} onPress={() => add(item, choice ? "choice" : bool ? "toggle" : "fader")} style={[styles.add, added && styles.added]}><Ionicons name={added ? "checkmark" : "add"} size={17} color={added ? colors.muted : colors.bg} /></Pressable>
             </View>
           );
         })}
@@ -63,26 +65,19 @@ export default function DeviceScreen() {
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, paddingTop: 58 },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20 },
+  root: { flex: 1, backgroundColor: colors.bg, paddingTop: 58 }, header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.panel, alignItems: "center", justifyContent: "center" },
-  headInfo: { flex: 1, marginLeft: 12 },
-  kicker: { color: colors.lime, fontSize: 8, fontWeight: "800", letterSpacing: 1.5 },
-  title: { color: colors.text, fontSize: 19, fontWeight: "800", marginTop: 3 },
-  refresh: { padding: 10 },
+  headInfo: { flex: 1, marginLeft: 12 }, kicker: { color: colors.lime, fontSize: 8, fontWeight: "800", letterSpacing: 1.5 },
+  title: { color: colors.text, fontSize: 19, fontWeight: "800", marginTop: 3 }, refresh: { padding: 10 },
   host: { color: colors.muted, fontSize: 10, paddingHorizontal: 73, marginTop: 3, marginBottom: 13 },
   search: { marginHorizontal: 18, backgroundColor: colors.panel, color: colors.text, borderColor: colors.line, borderWidth: 1, borderRadius: 13, height: 44, paddingHorizontal: 13, fontSize: 12, marginBottom: 13 },
-  list: { paddingHorizontal: 18, paddingBottom: 25 },
-  parameter: { flexDirection: "row", alignItems: "center", backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line, borderRadius: 14, marginBottom: 8, padding: 11 },
-  paramText: { flex: 1, paddingRight: 7 },
-  paramName: { color: colors.text, fontSize: 12, fontWeight: "700" },
+  list: { paddingHorizontal: 18, paddingBottom: 25 }, parameter: { flexDirection: "row", alignItems: "center", backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line, borderRadius: 14, marginBottom: 8, padding: 11 },
+  paramText: { flex: 1, paddingRight: 7 }, paramName: { color: colors.text, fontSize: 12, fontWeight: "700" },
   address: { color: colors.muted, fontSize: 9, marginTop: 4, fontFamily: "monospace" },
   type: { color: colors.muted, fontFamily: "monospace", fontSize: 10, marginHorizontal: 8 },
   add: { width: 32, height: 32, backgroundColor: colors.lime, borderRadius: 11, alignItems: "center", justifyContent: "center" },
-  added: { backgroundColor: colors.panelRaised },
-  error: { backgroundColor: colors.panel, padding: 18, borderRadius: 16, marginTop: 12 },
-  errorTitle: { color: colors.text, fontWeight: "700", fontSize: 14 },
-  errorText: { color: colors.coral, fontSize: 12, marginTop: 7 },
+  added: { backgroundColor: colors.panelRaised }, error: { backgroundColor: colors.panel, padding: 18, borderRadius: 16, marginTop: 12 },
+  errorTitle: { color: colors.text, fontWeight: "700", fontSize: 14 }, errorText: { color: colors.coral, fontSize: 12, marginTop: 7 },
   hint: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 10 },
   footer: { margin: 18, height: 52, backgroundColor: colors.lime, borderRadius: 26, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   footerText: { color: colors.bg, fontSize: 10, fontWeight: "900", letterSpacing: 1 }
