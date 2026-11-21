@@ -22,6 +22,7 @@ export default function SurfaceScreen() {
   useEffect(() => {
     const sockets = new Map<string, WebSocket>();
     const pushing = new Map<string, boolean>();
+    const lastPoll = new Map<string, number>();
     const applyValue = (deviceId: string, address: string, raw: number | string | boolean) => {
       const control = controlsRef.current.find((item) => item.deviceId === deviceId && item.address === address);
       if (!control) return;
@@ -39,6 +40,7 @@ export default function SurfaceScreen() {
         sockets.set(device.id, socket);
         socket.onopen = () => {
           pushing.set(device.id, true);
+          lastPoll.set(device.id, Date.now());
           controlsRef.current.filter((control) => control.deviceId === device.id && control.page === activePage && control.canRead).forEach((control) => {
             socket.send(JSON.stringify({ COMMAND: "LISTEN", DATA: control.address }));
           });
@@ -61,7 +63,8 @@ export default function SurfaceScreen() {
 
     const timer = setInterval(() => {
       deviceTargets.forEach((device) => {
-        if (pushing.get(device.id)) return;
+        if (pushing.get(device.id) && Date.now() - (lastPoll.get(device.id) || 0) < 6000) return;
+        lastPoll.set(device.id, Date.now());
         controlsRef.current.filter((control) => control.deviceId === device.id && control.page === activePage && control.canRead).forEach((control) => {
           loadValue(device.host, device.port, control.address).then((raw) => {
             if (typeof raw === "number" || typeof raw === "boolean" || typeof raw === "string") applyValue(device.id, control.address, raw);
