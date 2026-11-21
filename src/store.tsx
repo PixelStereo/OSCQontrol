@@ -30,7 +30,11 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       }
     }).catch(() => undefined).finally(() => setLoaded(true));
   }, []);
-  useEffect(() => { if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined); }, [state, loaded]);
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setTimeout(() => AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined), 250);
+    return () => clearTimeout(timer);
+  }, [state, loaded]);
 
   const actions = useMemo(() => ({
     setActiveDevice: (id: string) => setActiveId(id),
