@@ -47,6 +47,7 @@ export async function loadNamespace(host: string, httpPort: number): Promise<Nam
   };
 }
 export async function loadValue(host: string, httpPort: number, address: string): Promise<unknown> {
-  const result = await getJson("http://" + host + ":" + httpPort + encodeURI(address) + "?VALUE");
+  const encodedPath = encodeURIComponent(address).replace(/%2F/gi, "/");
+  const result = await getJson("http://" + host + ":" + httpPort + encodedPath + "?VALUE");
   return Array.isArray(result.VALUE) ? result.VALUE[0] : result.VALUE;
 }
