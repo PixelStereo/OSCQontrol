@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SurfaceTile } from "../../src/components/SurfaceTile";
-import { loadValue } from "../../src/query";
+import { decodeOsc, loadValue } from "../../src/osc";
 import { useKadran } from "../../src/store";
 import { colors, radius } from "../../src/theme";
 
@@ -16,16 +16,50 @@ export default function SurfaceScreen() {
   useEffect(() => {
     if (!activeDevice) return;
     const device = activeDevice;
+    const addresses = selected.filter((control) => control.canRead).map((control) => control.address).join(",");
+    let socket: WebSocket | undefined;
+    let pushing = false;
+    const applyValue = (address: string, raw: number | boolean) => {
+      const control = controlsRef.current.find((item) => item.address === address);
+      if (!control) return;
+      const value = typeof raw === "boolean" ? (raw ? 1 : 0) : (raw - control.min) / (control.max - control.min);
+      if (Number.isFinite(value)) setControlValue(control.id, Math.max(0, Math.min(1, value)));
+    };
+    if (device.supportsListen) {
+      try {
+        socket = new WebSocket("ws://" + device.host + ":" + (device.wsPort || device.port) + "/");
+        socket.binaryType = "arraybuffer";
+        socket.onopen = () => {
+          pushing = true;
+          controlsRef.current.filter((control) => control.deviceId === device.id && control.canRead).forEach((control) => {
+            socket?.send(JSON.stringify({ COMMAND: "LISTEN", DATA: control.address }));
+          });
+        };
+        socket.onmessage = (event) => {
+          if (event.data instanceof ArrayBuffer) {
+            const decoded = decodeOsc(event.data);
+            if (decoded) applyValue(decoded.address, decoded.value);
+          } else if (typeof event.data === "string") {
+            try {
+              const packet = JSON.parse(event.data);
+              if (packet.address && packet.value !== undefined) applyValue(packet.address, packet.value);
+            } catch {}
+          }
+        };
+        socket.onclose = () => { pushing = false; };
+        socket.onerror = () => { pushing = false; };
+      } catch { pushing = false; }
+    }
     const timer = setInterval(() => {
-      controlsRef.current.filter((c) => c.canRead).forEach((control) => {
+      if (pushing) return;
+      controlsRef.current.filter((control) => control.deviceId === device.id && control.canRead).forEach((control) => {
         loadValue(device.host, device.port, control.address).then((raw) => {
-          const value = typeof raw === "boolean" ? (raw ? 1 : 0) : Number(raw);
-          if (Number.isFinite(value)) setControlValue(control.id, (value - control.min) / (control.max - control.min));
+          if (typeof raw === "number" || typeof raw === "boolean") applyValue(control.address, raw);
         }).catch(() => undefined);
       });
-    }, 1200);
-    return () => clearInterval(timer);
-  }, [activeDevice?.id]);
+    }, 1800);
+    return () => { clearInterval(timer); socket?.close(); };
+  }, [activeDevice?.id, selected.map((control) => control.address).join(","), activeDevice?.supportsListen]);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>

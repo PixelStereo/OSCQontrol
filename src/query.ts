@@ -1,5 +1,5 @@
 export type Parameter = { address: string; name: string; type: string; value?: unknown; min: number; max: number; access: number };
-export type NamespaceResult = { name: string; oscPort: number; parameters: Parameter[] };
+export type NamespaceResult = { name: string; oscPort: number; wsPort: number; supportsListen: boolean; parameters: Parameter[] };
 
 function labelFor(address: string, node: any) {
   return String(node?.DESCRIPTION || node?.name || address.split("/").filter(Boolean).pop() || address);
@@ -34,7 +34,13 @@ export async function loadNamespace(host: string, httpPort: number): Promise<Nam
   const base = "http://" + host + ":" + httpPort;
   const info = await getJson(base + "/?HOST_INFO");
   const root = await getJson(base + "/");
-  return { name: String(info.NAME || ""), oscPort: Number(info.OSC_PORT) || httpPort, parameters: flattenOscQuery(root) };
+  return {
+    name: String(info.NAME || ""),
+    oscPort: Number(info.OSC_PORT) || httpPort,
+    wsPort: Number(info.WS_PORT) || httpPort,
+    supportsListen: Boolean(info.EXTENSIONS?.LISTEN),
+    parameters: flattenOscQuery(root)
+  };
 }
 export async function loadValue(host: string, httpPort: number, address: string): Promise<unknown> {
   const url = "http://" + host + ":" + httpPort + encodeURI(address) + "?VALUE";

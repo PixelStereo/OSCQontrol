@@ -4,13 +4,11 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import type { Device, SavedState, SurfaceControl } from "./types";
 
 type Store = {
-  devices: Device[];
-  controls: SurfaceControl[];
-  activeDevice?: Device;
+  devices: Device[]; controls: SurfaceControl[]; activeDevice?: Device;
   setActiveDevice: (id: string) => void;
   addManualDevice: (name: string, host: string, port: number) => void;
   addDiscoveredDevice: (service: any) => void;
-  updateDeviceInfo: (id: string, name: string, oscPort: number) => void;
+  updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => void;
   addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean) => void;
   setControlValue: (id: string, value: number) => void;
   removeControl: (id: string) => void;
@@ -52,8 +50,8 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       setState((s) => ({ ...s, devices: [device, ...s.devices.filter((d) => d.id !== id)] }));
       setActiveId((current) => current || id);
     },
-    updateDeviceInfo: (id: string, name: string, oscPort: number) => setState((s) => ({
-      ...s, devices: s.devices.map((d) => d.id === id ? { ...d, name: name || d.name, oscPort } : d)
+    updateDeviceInfo: (id: string, name: string, oscPort: number, wsPort: number, supportsListen: boolean) => setState((s) => ({
+      ...s, devices: s.devices.map((d) => d.id === id ? { ...d, name: name || d.name, oscPort, wsPort, supportsListen } : d)
     })),
     addControl: (deviceId: string, address: string, name: string, kind: SurfaceControl["kind"], oscType: SurfaceControl["oscType"], min: number, max: number, initialValue: number, canRead: boolean) => {
       const safeMin = Number.isFinite(min) ? min : 0;

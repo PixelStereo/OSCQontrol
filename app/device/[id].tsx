@@ -22,7 +22,7 @@ export default function DeviceScreen() {
     try {
       const result = await loadNamespace(device.host, device.port);
       setItems(result.parameters);
-      updateDeviceInfo(id, result.name, result.oscPort);
+      updateDeviceInfo(id, result.name, result.oscPort, result.wsPort, result.supportsListen);
     } catch (e) { setError(String((e as Error).message || e)); }
     finally { setLoading(false); }
   };
