@@ -39,7 +39,9 @@ export function StoreProvider({ children }: React.PropsWithChildren) {
       const clean = name.trim();
       if (!clean) return;
       setState((s) => {
-        let unique = clean;\n        let suffix = 2;\n        while (s.pages.some((page) => page.toLowerCase() === unique.toLowerCase())) unique = clean + " " + suffix++;
+        let unique = clean;
+        let suffix = 2;
+        while (s.pages.some((page) => page.toLowerCase() === unique.toLowerCase())) unique = clean + " " + suffix++;
         return { ...s, pages: [...s.pages, unique], activePage: unique };
       });
     },
