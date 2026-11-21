@@ -12,7 +12,8 @@ export default function SurfaceScreen() {
   const { devices, controls, activeDevice, activePage, pages, addPage, renamePage, removePage, setActivePage, setControlValue, removeControl } = useKadran();
   const selected = controls.filter((item) => item.page === activePage);
   const controlsRef = useRef(selected);
-  const [addingPage, setAddingPage] = useState(false);\n  const [editingPage, setEditingPage] = useState("");
+  const [addingPage, setAddingPage] = useState(false);
+  const [editingPage, setEditingPage] = useState("");
   const [pageName, setPageName] = useState("");
   controlsRef.current = selected;
   const selectedSignature = selected.map((control) => control.deviceId + "|" + control.address).join(",");
@@ -79,6 +80,20 @@ export default function SurfaceScreen() {
     if (!pageName.trim()) return;
     addPage(pageName);
     setPageName(""); setAddingPage(false);
+  };
+  const savePageName = () => {
+    if (!editingPage || !pageName.trim()) return;
+    const duplicate = pages.some((page) => page !== editingPage && page.toLowerCase() === pageName.trim().toLowerCase());
+    if (duplicate) { Alert.alert("Page name already used", "Choose a different name for this page."); return; }
+    renamePage(editingPage, pageName);
+    setEditingPage(""); setPageName("");
+  };
+  const confirmDeletePage = () => {
+    if (!editingPage) return;
+    Alert.alert("Delete page?", "This will also remove every control saved on " + editingPage + ".", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete page", style: "destructive", onPress: () => { removePage(editingPage); setEditingPage(""); setPageName(""); } }
+    ]);
   };
 
   return (
