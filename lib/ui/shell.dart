@@ -28,6 +28,8 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _sidebar = true;
   bool? _awake;
+  final _scaffold = GlobalKey<ScaffoldState>();
+  PersistentBottomSheetController? _sheet;
 
   @override
   void initState() {
@@ -43,7 +45,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _openExplorer(context, app, wide: false);
           case 'inspector':
             if (app.selected.isNotEmpty) {
-              showInspector(context, app, app.selected.first);
+              _inspect(context, app, app.selected.first, wide: false);
             }
           case 'menu':
             showMainMenu(context, app);
@@ -105,14 +107,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
-  void _inspect(
-    BuildContext context,
-    AppState app,
-    int id, {
-    required bool wide,
-  }) {
+  /// On a phone the settings come in a sheet that leaves the tile in view above it (it is not modal: the page stays reachable).
+  void _inspect(BuildContext context, AppState app, int id, {required bool wide}) {
     app.select(id);
-    if (!wide) showInspector(context, app, id);
+    if (wide || _sheet != null) return;
+    final ctl = _scaffold.currentState?.showBottomSheet(
+      (ctx) => AppScope(
+        app: app,
+        child: _InspectorSheet(onClose: () => _sheet?.close()),
+      ),
+      backgroundColor: const Color(0x00000000),
+      enableDrag: false,
+      constraints: BoxConstraints(maxWidth: 640, maxHeight: MediaQuery.of(context).size.height),
+    );
+    _sheet = ctl;
+    ctl?.closed.then((_) {
+      if (_sheet == ctl) _sheet = null;
+    });
   }
 
   @override
@@ -129,7 +140,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _syncAwake(app);
             final showInspector =
                 wide && app.editing && app.selected.isNotEmpty;
+            if (!app.editing && _sheet != null) {
+              final s = _sheet;
+              _sheet = null;
+              WidgetsBinding.instance.addPostFrameCallback((_) => s?.close());
+            }
             return Scaffold(
+              key: _scaffold,
               backgroundColor: K.bg,
               body: Stack(
                 children: [
@@ -258,6 +275,40 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           },
         );
       },
+    );
+  }
+}
+
+class _InspectorSheet extends StatelessWidget {
+  const _InspectorSheet({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      expand: true,
+      initialChildSize: 0.46,
+      minChildSize: 0.16,
+      maxChildSize: 0.94,
+      snap: true,
+      snapSizes: const [0.16, 0.46, 0.94],
+      builder: (context, scroll) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: K.panel,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          border: Border.all(color: K.line, width: 0.8),
+          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30)],
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 8),
+            Container(width: 38, height: 5, decoration: BoxDecoration(color: K.dim2, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(height: 6),
+            Expanded(child: InspectorPanel(id: 0, scroll: scroll, onClose: onClose)),
+          ],
+        ),
+      ),
     );
   }
 }

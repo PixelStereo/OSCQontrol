@@ -51,11 +51,12 @@ Future<void> showInspector(BuildContext context, AppState app, int id) {
 }
 
 class InspectorPanel extends StatelessWidget {
-  const InspectorPanel({super.key, required this.id, this.onClose});
+  const InspectorPanel({super.key, required this.id, this.onClose, this.scroll});
 
   /// The control shown; 0: what is selected.
   final int id;
   final VoidCallback? onClose;
+  final ScrollController? scroll;
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +67,11 @@ class InspectorPanel extends StatelessWidget {
         final ids = id != 0 ? [id] : app.selected.toList();
         if (ids.isEmpty) return const _Nothing();
         if (ids.length > 1) {
-          return _Several(app: app, ids: ids, onClose: onClose);
+          return _Several(app: app, ids: ids, onClose: onClose, scroll: scroll);
         }
         final c = app.store.byId(ids.first);
         if (c == null) return const _Nothing();
-        return _One(app: app, c: c, onClose: onClose);
+        return _One(app: app, c: c, onClose: onClose, scroll: scroll);
       },
     );
   }
@@ -93,16 +94,18 @@ class _Nothing extends StatelessWidget {
 }
 
 class _Several extends StatelessWidget {
-  const _Several({required this.app, required this.ids, this.onClose});
+  const _Several({required this.app, required this.ids, this.onClose, this.scroll});
 
   final AppState app;
   final List<int> ids;
   final VoidCallback? onClose;
+  final ScrollController? scroll;
 
   @override
   Widget build(BuildContext context) {
     final cs = [for (final i in ids) ?app.store.byId(i)];
     return ListView(
+      controller: scroll,
       padding: const EdgeInsets.only(bottom: 30),
       children: [
         _Header(
@@ -203,11 +206,12 @@ class _Header extends StatelessWidget {
 }
 
 class _One extends StatelessWidget {
-  const _One({required this.app, required this.c, this.onClose});
+  const _One({required this.app, required this.c, this.onClose, this.scroll});
 
   final AppState app;
   final Control c;
   final VoidCallback? onClose;
+  final ScrollController? scroll;
 
   void _set(void Function(Control c) f, {String key = ''}) =>
       app.update(c.id, f, coalesce: key);
@@ -222,6 +226,7 @@ class _One extends StatelessWidget {
         c.kind == ControlKind.points;
     final widgets = Control.widgetChoices[c.kind] ?? const [];
     return ListView(
+      controller: scroll,
       padding: const EdgeInsets.only(bottom: 40),
       children: [
         _Header(title: c.name, subtitle: c.kind.title, onClose: onClose),
