@@ -137,6 +137,9 @@ class OscQueryClient {
       state = ClientState.ready;
       _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
       unawaited(UdpSender.shared.ensure());
+      for (final p in List.of(_listening)) {
+        unawaited(_fetchValue(p, gen));
+      }
       onReady?.call();
     } on Object catch (e) {
       if (gen != _generation) return;

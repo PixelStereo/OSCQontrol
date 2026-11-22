@@ -55,6 +55,8 @@ class _ExplorerState extends State<Explorer> {
   final Map<String, (int, String)> _picked = {};
   bool _selecting = false;
   bool _autoOpened = false;
+  int _added = 0; // what was put on the page since the explorer opened (the page is under it on a phone)
+  String _lastAdded = '';
 
   AppState get app => AppScope.of(context);
 
@@ -126,9 +128,19 @@ class _ExplorerState extends State<Explorer> {
     final id = app.addParam(d.id, n.path, widget: i >= 0 ? widgets[i] : '');
     if (id != 0) {
       K.bump();
-      app.say('Added ${n.name}');
-      widget.onDone?.call();
+      _noted(n.name);
     }
+  }
+
+  void _noted(String name) {
+    if (widget.onDone == null) {
+      app.say('Added $name');
+      return;
+    }
+    setState(() {
+      _added++;
+      _lastAdded = name;
+    });
   }
 
   void _quickAdd(Device d, RemoteNode n) {
@@ -139,8 +151,7 @@ class _ExplorerState extends State<Explorer> {
     final id = app.addParam(d.id, n.path);
     if (id != 0) {
       K.bump();
-      app.say('Added ${n.name}');
-      widget.onDone?.call();
+      _noted(n.name);
     } else {
       app.say('Nothing on the page can show this one');
     }
@@ -190,14 +201,18 @@ class _ExplorerState extends State<Explorer> {
 
   bool get _canBalls {
     final t = _targets;
-    if (t.length < 4 || t.length.isOdd || t.any((e) => e.$1 != t.first.$1)) return false;
+    if (t.length < 4 || t.length.isOdd || t.any((e) => e.$1 != t.first.$1)) {
+      return false;
+    }
     return t.every((e) => app.devices.info(e.$1, e.$2)?.isNumber ?? false);
   }
 
   void _addBalls() {
     final t = _targets;
     final id = app.addBalls(t.first.$1, [for (final e in t) e.$2]);
-    _finishSelect(id != 0 ? 'Added a pad of ${t.length ~/ 2} balls' : 'Not possible');
+    _finishSelect(
+      id != 0 ? 'Added a pad of ${t.length ~/ 2} balls' : 'Not possible',
+    );
   }
 
   Future<void> _addMacro() async {
@@ -385,7 +400,10 @@ class _ExplorerState extends State<Explorer> {
                       ],
                     ),
             ),
-            if (_selecting) _selectionBar(),
+            if (_selecting)
+              _selectionBar()
+            else if (_added > 0 && widget.onDone != null)
+              _addedBar(),
           ],
         );
       },
@@ -661,6 +679,34 @@ class _ExplorerState extends State<Explorer> {
     };
   }
 
+  Widget _addedBar() {
+    return Frosted(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: K.ok, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _added == 1
+                      ? 'Added $_lastAdded'
+                      : '$_added added, the last: $_lastAdded',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: K.label(size: 15),
+                ),
+              ),
+              KButton(label: 'Done', on: true, size: 40, onTap: widget.onDone),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _selectionBar() {
     final n = _picked.length;
     return Frosted(
@@ -676,12 +722,22 @@ class _ExplorerState extends State<Explorer> {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 110),
-                child: Text(n == 0 ? 'Select parameters' : '$n selected', style: K.label(size: 15)),
+                child: Text(
+                  n == 0 ? 'Select parameters' : '$n selected',
+                  style: K.label(size: 15),
+                ),
               ),
-              if (n >= 2) KButton(label: 'One control', size: 38, onTap: _addMacro),
+              if (n >= 2)
+                KButton(label: 'One control', size: 38, onTap: _addMacro),
               if (_canPad) KButton(label: 'XY pad', size: 38, onTap: _addPad),
-              if (_canBalls) KButton(label: 'Balls', size: 38, onTap: _addBalls),
-              KButton(label: n == 0 ? 'Add' : 'Add $n', on: n > 0, size: 38, onTap: n == 0 ? null : _addSelected),
+              if (_canBalls)
+                KButton(label: 'Balls', size: 38, onTap: _addBalls),
+              KButton(
+                label: n == 0 ? 'Add' : 'Add $n',
+                on: n > 0,
+                size: 38,
+                onTap: n == 0 ? null : _addSelected,
+              ),
             ],
           ),
         ),
