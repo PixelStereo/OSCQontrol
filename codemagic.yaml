@@ -17,10 +17,12 @@ workflows:
       cocoapods: default
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.pixelstereo.kadran
+        bundle_identifier: com.pixelstereo.osckadran
     scripts:
       - name: Generate native projects
         script: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+      - name: Set iOS bundle identifier
+        script: sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com.pixelstereo.kadran;/PRODUCT_BUNDLE_IDENTIFIER = com.pixelstereo.osckadran;/g' ios/Runner.xcodeproj/project.pbxproj
       - name: Configure local network access
         script: bash scripts/prepare_ios.sh
       - name: Install Flutter packages
