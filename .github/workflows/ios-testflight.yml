@@ -25,7 +25,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     env:
-      BUNDLE_ID: com.pixelstereo.kadran
+      BUNDLE_ID: com.pixelstereo.osckadran
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
@@ -48,6 +48,9 @@ jobs:
 
       - name: Generate native projects
         run: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+
+      - name: Set iOS bundle identifier
+        run: sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com.pixelstereo.kadran;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;/g" ios/Runner.xcodeproj/project.pbxproj
 
       - name: Configure iOS permissions
         run: bash scripts/prepare_ios.sh
