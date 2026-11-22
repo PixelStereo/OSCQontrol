@@ -1,0 +1,40 @@
+name: iOS build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - codex/mobile-foundation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator:
+    name: Build iOS simulator app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate native projects
+        run: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+      - name: Configure iOS local network access
+        run: bash scripts/prepare_ios.sh
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart code
+        run: flutter analyze
+      - name: Build iOS simulator app
+        run: flutter build ios --simulator --no-codesign
+      - name: Upload simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: kadran-ios-simulator
+          path: build/ios/iphonesimulator/Runner.app
+          if-no-files-found: error
+          retention-days: 7

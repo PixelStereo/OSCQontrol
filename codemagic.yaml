@@ -1,0 +1,38 @@
+workflows:
+  ios-testflight:
+    name: Kadran iOS TestFlight
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: codex/mobile-foundation
+          include: true
+    integrations:
+      app_store_connect: kadran-app-store-connect
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.pixelstereo.kadran
+    scripts:
+      - name: Generate native projects
+        script: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+      - name: Configure local network access
+        script: bash scripts/prepare_ios.sh
+      - name: Install Flutter packages
+        script: flutter pub get
+      - name: Apply signing profile
+        script: xcode-project use-profiles
+      - name: Build signed iOS app
+        script: flutter build ipa --release --build-number="$CM_BUILD_NUMBER" --export-options-plist="$HOME/export_options.plist"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/**/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

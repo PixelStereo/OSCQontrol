@@ -1,18 +1,15 @@
 name: kadran_mobile
-description: A polished mobile control surface for OSC devices.
+description: A Flutter OSC controller for Pixel Stereo devices.
 publish_to: none
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.5.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
+  bonsoir: ^7.1.6
 
 flutter:
   uses-material-design: true
