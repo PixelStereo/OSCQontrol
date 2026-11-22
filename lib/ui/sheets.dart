@@ -293,6 +293,17 @@ class _PrefsSheetState extends State<_PrefsSheet> {
           },
         ),
         SwitchListTile(
+          title: const Text('Be an OSCQuery device'),
+          subtitle: Text(widget.app.selfHttp == 0
+              ? 'Other software can find Kadran and drive its pages and controls'
+              : '${widget.app.selfName} · UDP ${widget.app.selfOsc} · HTTP ${widget.app.selfHttp}'),
+          value: p.deviceOn,
+          onChanged: (v) {
+            p.deviceOn = v;
+            _save();
+          },
+        ),
+        SwitchListTile(
           title: const Text('Haptic feedback'),
           subtitle: const Text('A tick at the ends of a fader, a tap on a button'),
           value: p.haptics,

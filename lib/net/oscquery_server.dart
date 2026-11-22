@@ -32,8 +32,9 @@ class ServerNode {
       o['TYPE'] = type;
       o['ACCESS'] = access;
       if (min != null && max != null) {
+        final n = type.length.clamp(1, 8);
         o['RANGE'] = [
-          {'MIN': min, 'MAX': max}
+          for (var i = 0; i < n; i++) {'MIN': min, 'MAX': max}
         ];
       } else if (vals != null) {
         o['RANGE'] = [

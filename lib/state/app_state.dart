@@ -19,13 +19,13 @@ import 'store.dart';
 
 /// What a new control is by default: the widget of each type, and the size of each widget.
 class Prefs {
-  Prefs({Map<String, String>? widgets, Map<String, List<int>>? sizes, this.keepAwake = true, this.haptics = true, this.sharedPages = true})
+  Prefs({Map<String, String>? widgets, Map<String, List<int>>? sizes, this.keepAwake = true, this.haptics = true, this.sharedPages = true, this.deviceOn = true})
       : widgets = widgets ?? {'float': 'slim', 'int': 'slim', 'bool': 'switch', 'choice': 'buttons', 'trigger': 'hold'},
         sizes = sizes ?? {};
 
   Map<String, String> widgets;
   Map<String, List<int>> sizes;
-  bool keepAwake, haptics, sharedPages;
+  bool keepAwake, haptics, sharedPages, deviceOn;
 
   static const typeWidgets = <String, List<String>>{
     'float': ['vfader', 'fader', 'knob', 'number', 'slim', 'vslim', 'meter', 'hmeter', 'readout', 'graph'],
@@ -41,7 +41,7 @@ class Prefs {
     return Control.defaultSize(widget, kind);
   }
 
-  Json toJson() => {'widgets': widgets, 'sizes': sizes, 'keepAwake': keepAwake, 'haptics': haptics, 'sharedPages': sharedPages};
+  Json toJson() => {'widgets': widgets, 'sizes': sizes, 'keepAwake': keepAwake, 'haptics': haptics, 'sharedPages': sharedPages, 'deviceOn': deviceOn};
 
   static Prefs fromJson(Json o) {
     final p = Prefs();
@@ -58,6 +58,7 @@ class Prefs {
     p.keepAwake = boolOf(o['keepAwake'], true);
     p.haptics = boolOf(o['haptics'], true);
     p.sharedPages = boolOf(o['sharedPages'], true);
+    p.deviceOn = boolOf(o['deviceOn'], true);
     return p;
   }
 }
@@ -85,6 +86,9 @@ class AppState extends ChangeNotifier {
   int pageId = 0; // the page shown (a top-level group's id; 0: the controls that are on no page)
   final Set<int> selected = {};
   List<Control> clipboard = [];
+  // Kadran's own OSCQuery device (kadran_device.dart tells)
+  String selfName = '';
+  int selfHttp = 0, selfOsc = 0;
   String notice = '';
   int noticeSerial = 0;
 

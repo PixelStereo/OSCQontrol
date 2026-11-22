@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'debug.dart';
 import 'state/app_state.dart';
+import 'state/kadran_device.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -19,6 +20,18 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   final app = AppState();
   await app.load();
+  final self = KadranDevice(app);
+  app.devices.isSelf = self.isSelf;
+  void syncSelf() {
+    if (app.prefs.deviceOn && !self.running) {
+      unawaited(self.start());
+    } else if (!app.prefs.deviceOn && self.running) {
+      unawaited(self.stop());
+    }
+  }
+
+  app.addListener(syncSelf);
+  syncSelf();
   unawaited(app.devices.startSearch());
   runApp(KadranApp(app: app));
   unawaited(debugSetup(app));
