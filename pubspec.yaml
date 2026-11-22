@@ -1,0 +1,17 @@
+name: kadran_mobile
+description: Send device roll, pitch and yaw over OSC.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  motion_core: ^0.2.1
+  material_ui: ^1.0.0
+
+flutter:
+  uses-material-design: true

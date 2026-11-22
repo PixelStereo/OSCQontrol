@@ -1,24 +1,24 @@
-# Kadran Mobile
+# Kadran Motion
 
-A native iOS and Android OSC controller for the Pixel Stereo ecosystem. Built with Expo and React Native, with local OSCQuery discovery, tactile controls, and saved control surfaces.
+Une petite app Flutter iOS / Android qui lit l’orientation du téléphone et envoie trois valeurs OSC par UDP à l’adresse et au port saisis :
 
-## Status
+- `/roll` en degrés ;
+- `/pitch` en degrés ;
+- `/yaw` en degrés.
 
-Early development. The repository is being set up around a first mobile controller slice: network discovery, device browsing, OSC output, and a responsive control surface.
+Les valeurs viennent de la fusion native des capteurs (Core Motion sur iOS, rotation vector sur Android). Le gyroscope brut mesure une vitesse de rotation ; l’intégrer directement pour obtenir des angles ferait dériver les valeurs. Le yaw est référencé au nord magnétique.
 
-## Stack
+## Lancer l’app
 
-- Expo + React Native + TypeScript
-- Native development builds for Bonjour/mDNS and UDP
-- OSCQuery for device discovery and parameter browsing
-- OSC over UDP for control
-
-## Development
+Après installation de Flutter :
 
 ```sh
-npm install
-npx expo run:ios
-npx expo run:android
+flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+flutter pub get
+bash scripts/prepare_ios.sh # macOS/iOS only
+flutter run
 ```
 
-Expo Go is not sufficient: this app uses native local-network modules and needs a development build.
+Sur iPhone, autorise l’accès au réseau local quand iOS le demande. Le téléphone et le récepteur OSC doivent pouvoir communiquer sur le réseau ; le récepteur doit écouter en OSC sur UDP au port indiqué.
+
+La CI GitHub analyse le code et construit des artefacts iOS simulateur et Android debug. Codemagic peut générer une IPA signée et la déposer sur TestFlight après configuration de l’intégration App Store Connect et de la signature Apple.
