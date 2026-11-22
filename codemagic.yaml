@@ -9,9 +9,9 @@ workflows:
       branch_patterns:
         - pattern: codex/mobile-foundation
           include: true
-    integrations:
-      app_store_connect: kadran-app-store-connect
     environment:
+      groups:
+        - appstore_credentials
       flutter: stable
       xcode: latest
       cocoapods: default
@@ -36,5 +36,7 @@ workflows:
       - /tmp/xcodebuild_logs/**/*.log
     publishing:
       app_store_connect:
-        auth: integration
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true
