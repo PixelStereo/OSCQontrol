@@ -186,7 +186,7 @@ class _One extends StatelessWidget {
         if (c.kind == ControlKind.points) BallsSection(app: app, c: c),
         if (c.physical) PhysicsSection(app: app, c: c),
         if (c.kind == ControlKind.slider || c.kind == ControlKind.toggle) FiltersSection(app: app, c: c),
-        SectionCard(title: 'Tile', children: [
+        SectionCard(title: 'Actions', children: [
           Wrap(spacing: 8, runSpacing: 8, children: [
             KButton(icon: Icons.copy_all_rounded, label: 'Duplicate', size: 42, onTap: () {
               app.select(c.id);

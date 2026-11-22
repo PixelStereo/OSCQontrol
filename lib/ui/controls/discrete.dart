@@ -36,20 +36,25 @@ class SwitchTile extends StatelessWidget {
           boxShadow: on ? [BoxShadow(color: a.withValues(alpha: 0.25), blurRadius: 12)] : null,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 110),
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? a : K.panel3, boxShadow: on ? K.glow(a, blur: 10) : null),
+        child: LayoutBuilder(builder: (context, box) {
+          final d = math.max(6.0, math.min(14.0, box.maxHeight - 4));
+          return ClipRect(
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 110),
+                  width: d,
+                  height: d,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: on ? a : K.panel3, boxShadow: on ? K.glow(a, blur: 10) : null),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(on ? 'On' : 'Off', style: K.label(size: box.maxHeight < 26 ? 12 : 15, color: on ? a : K.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(on ? 'On' : 'Off', style: K.label(size: 15, color: on ? a : K.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
+          );
+        }),
       ),
     );
   }

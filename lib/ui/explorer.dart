@@ -48,6 +48,7 @@ class _ExplorerState extends State<Explorer> {
   final Set<int> _devicesOpen = {};
   final Map<String, (int, String)> _picked = {};
   bool _selecting = false;
+  bool _autoOpened = false;
 
   AppState get app => AppScope.of(context);
 
@@ -200,6 +201,10 @@ class _ExplorerState extends State<Explorer> {
       listenable: app.devices,
       builder: (context, _) {
         final devices = app.devices.devices;
+        if (!_autoOpened && devices.length == 1 && devices.first.ready) {
+          _autoOpened = true;
+          _devicesOpen.add(devices.first.id);
+        }
         final f = _find.text.trim();
         final rows = <Widget>[];
         for (final d in devices) {

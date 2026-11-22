@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -238,7 +239,10 @@ class AppState extends ChangeNotifier {
 
   int _sized(Control c) {
     var (w, h) = prefs.sizeFor(c.widgetName, c.kind);
-    if (phoneLayout && c.kind != ControlKind.group && !prefs.sizes.containsKey(c.widgetName)) (w, h) = Control.phoneSize(c.widgetName, w, h);
+    if (c.kind != ControlKind.group && !prefs.sizes.containsKey(c.widgetName)) {
+      (w, h) = Control.phoneSize(c.widgetName, w, h);
+      if (!phoneLayout) w = math.max(2, (w / 2).ceil()); // a tablet: the same touch sizes, half as wide in cells
+    }
     c
       ..gw = w
       ..gh = h;
