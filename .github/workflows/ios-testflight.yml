@@ -51,17 +51,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate native projects
-        run: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
-
-      - name: Set iOS bundle identifier
-        run: sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com.pixelstereo.kadran;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;/g" ios/Runner.xcodeproj/project.pbxproj
-
-      - name: Configure iOS permissions
-        run: bash scripts/prepare_ios.sh
-
       - name: Install Flutter packages
         run: flutter pub get
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
 
       - name: Set up code signing
         run: |

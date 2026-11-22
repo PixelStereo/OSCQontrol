@@ -1,0 +1,65 @@
+{
+  "controls": [
+    {
+      "bind": {
+        "label": "MadMapper:8010:/modules/Oscillator/Timing",
+        "param": "/modules/Oscillator/Timing",
+        "scope": "1"
+      },
+      "choices": [
+        "BPM",
+        "Relative"
+      ],
+      "id": "1",
+      "key": "timing",
+      "kind": "choice",
+      "name": "Timing",
+      "value": 1
+    },
+    {
+      "bind": {
+        "label": "MadMapper:8010:/modules/Oscillator/Phase",
+        "param": "/modules/Oscillator/Phase",
+        "scope": "1"
+      },
+      "default": 0,
+      "id": "2",
+      "key": "phase",
+      "kind": "slider",
+      "max": 1,
+      "min": 0,
+      "name": "Phase",
+      "step": 0.01,
+      "value": 0
+    },
+    {
+      "bind": {
+        "label": "MadMapper:8010:/modules/Oscillator/Signal",
+        "param": "/modules/Oscillator/Signal",
+        "scope": "1"
+      },
+      "choices": [
+        "Sin",
+        "Triangular",
+        "Saw",
+        "Square",
+        "Noise"
+      ],
+      "id": "3",
+      "key": "signal",
+      "kind": "choice",
+      "name": "Signal",
+      "value": 0
+    }
+  ],
+  "devices": [
+    {
+      "host": "192.168.1.20",
+      "id": "1",
+      "name": "MadMapper:8010",
+      "port": 8010
+    }
+  ],
+  "format": "kadran",
+  "version": 1
+}
