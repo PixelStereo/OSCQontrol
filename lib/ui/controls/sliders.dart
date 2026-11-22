@@ -15,13 +15,14 @@ import '../touch.dart';
 import 'painting.dart';
 
 class ControlBodyArgs {
-  const ControlBodyArgs(this.c, this.engine, this.accent, this.nums, {this.haptics = true});
+  const ControlBodyArgs(this.c, this.engine, this.accent, this.nums, {this.haptics = true, this.narrow = false});
 
   final Control c;
   final Engine engine;
   final Color accent;
   final List<double> nums;
   final bool haptics;
+  final bool narrow; // a tile too narrow for a header: the value is drawn on the widget
 
   bool get locked => c.readOnly || c.signal;
   bool get physical => c.moving;
@@ -94,7 +95,7 @@ class _SlabFaderState extends State<SlabFader> {
         setState(() {});
       },
       child: CustomPaint(
-        painter: _SlabPainter(shown, a.accent, widget.vertical, a.locked, _pointer != null),
+        painter: _SlabPainter(shown, a.accent, widget.vertical, a.locked, _pointer != null, a.narrow ? fmtValue(a.c, _pointer != null && !a.physical ? fromPos(a.c, _pos) : a.v) : null),
         child: const SizedBox.expand(),
       ),
     );
@@ -102,8 +103,9 @@ class _SlabFaderState extends State<SlabFader> {
 }
 
 class _SlabPainter extends CustomPainter {
-  _SlabPainter(this.pos, this.accent, this.vertical, this.locked, this.active);
+  _SlabPainter(this.pos, this.accent, this.vertical, this.locked, this.active, this.text);
 
+  final String? text;
   final double pos;
   final Color accent;
   final bool vertical, locked, active;
@@ -127,10 +129,11 @@ class _SlabPainter extends CustomPainter {
       canvas.drawLine(edge[0], edge[1], strokePaint(accent, 3, cap: StrokeCap.butt));
     }
     canvas.restore();
+    if (text != null) drawText(canvas, text!, Offset(size.width / 2, vertical ? size.height - 14 : size.height / 2), K.value(size: 11, color: const Color(0xCCFFFFFF)), maxWidth: size.width - 4);
   }
 
   @override
-  bool shouldRepaint(_SlabPainter o) => o.pos != pos || o.accent != accent || o.vertical != vertical || o.active != active;
+  bool shouldRepaint(_SlabPainter o) => o.pos != pos || o.accent != accent || o.vertical != vertical || o.active != active || o.text != text;
 }
 
 // ---- the slim fader: a track and a cap
@@ -436,13 +439,20 @@ class Meter extends StatefulWidget {
 
 class _MeterState extends State<Meter> with SingleTickerProviderStateMixin {
   double _peak = 0, _p = 0;
-  Ticker? _ticker;
+  late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
 
   double _level() {
     final c = widget.args.c;
     final span = c.max - c.min;
     return span == 0 ? 0 : clamp01((widget.args.v - c.min) / span);
+  }
+
+  void _tick(Duration t) {
+    final dt = math.min(0.25, (t - _last).inMicroseconds / 1e6);
+    _last = t;
+    setState(() => _peak = math.max(_p, _peak - 0.6 * dt));
+    if (_peak <= _p) _ticker.stop();
   }
 
   @override
@@ -457,27 +467,15 @@ class _MeterState extends State<Meter> with SingleTickerProviderStateMixin {
     _p = _level();
     if (_p >= _peak) {
       _peak = _p;
-    } else {
-      _ticker ??= createTicker((t) {
-        final dt = math.min(0.25, (t - _last).inMicroseconds / 1e6);
-        _last = t;
-        setState(() => _peak = math.max(_p, _peak - 0.6 * dt));
-        if (_peak <= _p) {
-          _ticker?.stop();
-          _ticker?.dispose();
-          _ticker = null;
-        }
-      });
-      if (!_ticker!.isActive) {
-        _last = Duration.zero;
-        _ticker!.start();
-      }
+    } else if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
     }
   }
 
   @override
   void dispose() {
-    _ticker?.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
@@ -541,11 +539,13 @@ class LedLamp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = args.v >= 0.5;
-    return Center(
+    return LayoutBuilder(builder: (context, box) {
+      final d = math.max(10.0, math.min(34.0, math.min(box.maxWidth, box.maxHeight)));
+      return Center(
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 90),
-        width: 34,
-        height: 34,
+        width: d,
+        height: d,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: on ? args.accent : K.panel2,
@@ -554,6 +554,7 @@ class LedLamp extends StatelessWidget {
         ),
       ),
     );
+    });
   }
 }
 

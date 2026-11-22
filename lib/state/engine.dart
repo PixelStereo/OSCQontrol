@@ -314,13 +314,11 @@ class Engine {
     }
   }
 
+  /// The device has an address of its own to put this parameter back to its default (the tile shows a reset button).
   bool canReset(Control c) {
-    if (c.signal || c.readOnly) return false;
-    if (c.boundParam.isNotEmpty) {
-      final info = devices.info(c.boundScope, c.boundParam);
-      return info != null && (info.resetPath.isNotEmpty || info.defaultValue != null);
-    }
-    return false;
+    if (c.signal || c.readOnly || c.boundParam.isEmpty) return false;
+    final info = devices.info(c.boundScope, c.boundParam);
+    return info != null && info.resetPath.isNotEmpty;
   }
 
   // ---- through the filters, then out

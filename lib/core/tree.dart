@@ -67,12 +67,7 @@ class RemoteNode {
     final label = name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
     final acc = isSignal ? 1 : (access != 0 ? access : 3);
     final readable = acc & 1 != 0, writable = acc & 2 != 0;
-    Object? def;
-    if (defaultValue.isNotEmpty) {
-      def = defaultValue[0];
-    } else if (value.isNotEmpty) {
-      def = value[0];
-    }
+    final Object? def = defaultValue.isNotEmpty ? defaultValue[0] : null;
     final u = unit.isNotEmpty ? unit[0] : '';
     final t = type;
     if (t == 'f' || t == 'd' || t == 'i' || t == 'h') {

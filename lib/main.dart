@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'debug.dart';
 import 'state/app_state.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   await app.load();
   unawaited(app.devices.startSearch());
   runApp(KadranApp(app: app));
+  unawaited(debugSetup(app));
 }
 
 class KadranApp extends StatelessWidget {

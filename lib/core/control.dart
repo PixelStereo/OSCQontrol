@@ -251,6 +251,30 @@ class Control {
     }
   }
 
+  /// The size a new control takes on a narrow screen (a phone): wider and taller, so that a finger can play it.
+  static (int, int) phoneSize(String widget, int w, int h) => switch (widget) {
+        'slim' => (6, 1),
+        'fader' => (12, 2),
+        'vfader' => (3, 5),
+        'vslim' => (2, 4),
+        'knob' => (4, 3),
+        'number' => (6, 2),
+        'meter' => (2, 4),
+        'hmeter' => (6, 1),
+        'readout' => (6, 2),
+        'graph' => (6, 2),
+        'switch' => (6, 2),
+        'led' => (2, 2),
+        'buttons' => (12, 2),
+        'menu' => (6, 1),
+        'hold' || 'tap' => (4, 2),
+        'picker' => (4, 2),
+        'pad' => (8, 6),
+        'adsr' => (12, 4),
+        'multi' || 'hmulti' => (12, 4),
+        _ => (math.min(12, w * 2), h),
+      };
+
   /// The smallest a tile of this widget can be.
   (int, int) get minSize {
     if (isViewWidget) return (1, 1);

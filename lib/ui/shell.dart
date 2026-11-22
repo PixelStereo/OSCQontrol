@@ -1,7 +1,9 @@
 // The screen: on an iPad the explorer sits beside the page (and the inspector on its other side while editing); on
 // an iPhone the page has the screen, with a bar of the main actions under the thumb and the rest in sheets.
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -31,6 +33,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final sheet = kDebugMode ? Platform.environment['KADRAN_SHEET'] : null;
+    if (sheet != null) {
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (!mounted) return;
+        final app = AppScope.of(context);
+        switch (sheet) {
+          case 'explorer':
+            _openExplorer(context, app, wide: false);
+          case 'inspector':
+            if (app.selected.isNotEmpty) showInspector(context, app, app.selected.first);
+          case 'menu':
+            showMainMenu(context, app);
+          case 'views':
+            showViews(context, app);
+          case 'prefs':
+            showPrefs(context, app);
+        }
+      });
+    }
   }
 
   @override
@@ -84,6 +105,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
       final phone = box.maxWidth < 600;
+      app.phoneLayout = phone;
       return ListenableBuilder(
         listenable: app,
         builder: (context, _) {

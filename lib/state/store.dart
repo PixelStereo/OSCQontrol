@@ -110,28 +110,27 @@ class Store extends ChangeNotifier {
   int add(Control c, {int page = 0, (int, int)? at}) {
     c.id = nextId++;
     if (page != 0 && c.group == 0) c.group = page;
-    if (c.gw <= 0 || c.gh <= 0) {
-      final (w, h) = Control.defaultSize(c.widgetName, c.kind);
-      final items = layoutOf(pageItems(controls, page), sizeOf);
+    final (dw, dh) = Control.defaultSize(c.widgetName, c.kind);
+    final w = c.gw > 0 ? c.gw : dw, h = c.gh > 0 ? c.gh : dh;
+    final items = layoutOf(pageItems(controls, page), sizeOf);
+    c
+      ..gw = w
+      ..gh = h;
+    if (at != null) {
       c
-        ..gw = w
-        ..gh = h;
-      if (at != null) {
-        c
-          ..gx = at.$1.clamp(0, Control.gridColumns - w)
-          ..gy = at.$2 < 0 ? 0 : at.$2;
-        final mine = Placed(c, c.gx, c.gy, c.gw, c.gh);
-        resolveLayout([...items, mine], [mine]);
-        _write(items);
-        c
-          ..gx = mine.x
-          ..gy = mine.y;
-      } else {
-        final (x, y) = freeSpot(items, w, h);
-        c
-          ..gx = x
-          ..gy = y;
-      }
+        ..gx = at.$1.clamp(0, Control.gridColumns - w)
+        ..gy = at.$2 < 0 ? 0 : at.$2;
+      final mine = Placed(c, c.gx, c.gy, c.gw, c.gh);
+      resolveLayout([...items, mine], [mine]);
+      _write(items);
+      c
+        ..gx = mine.x
+        ..gy = mine.y;
+    } else {
+      final (x, y) = freeSpot(items, w, h);
+      c
+        ..gx = x
+        ..gy = y;
     }
     controls.add(c);
     keyAll(controls);

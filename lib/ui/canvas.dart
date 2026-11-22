@@ -205,9 +205,9 @@ class _PageCanvasState extends State<PageCanvas> {
           const hpad = 6.0;
           final w = box.maxWidth - 2 * hpad;
           _cell = w / Control.gridColumns;
-          _rowH = clampD(_cell, 46, 84);
+          _rowH = _cell < 40 ? 64 : clampD(_cell, 46, 84);
           final rows = rowsOf(shown);
-          final contentH = math.max(box.maxHeight, (rows + (editing ? 3 : 1)) * _rowH + 24);
+          final contentH = math.max(box.maxHeight, (rows + (editing ? 3 : 1)) * _rowH + 100);
           final children = <Widget>[];
           if (editing) {
             children.add(Positioned.fill(child: CustomPaint(painter: _GridDots(_cell, _rowH))));

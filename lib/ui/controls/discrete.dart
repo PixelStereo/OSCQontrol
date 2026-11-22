@@ -66,8 +66,9 @@ class ChoiceButtons extends StatelessWidget {
     final sel = args.v.round();
     return LayoutBuilder(builder: (context, box) {
       final n = c.choices.length;
-      // as many on a row as fit: at least 74 points each
-      final perRow = math.max(1, math.min(n, (box.maxWidth / 74).floor()));
+      // all on one row when each gets 46 points or more, else as many as fit with 74 points each
+      final single = n > 0 && box.maxWidth / n >= 46;
+      final perRow = single ? n : math.max(1, math.min(n, (box.maxWidth / 74).floor()));
       final rows = (n / perRow).ceil();
       final gap = 6.0;
       final rowH = math.min(54.0, math.max(34.0, (box.maxHeight - gap * (rows - 1)) / rows));
@@ -99,7 +100,7 @@ class ChoiceButtons extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(c.choices[i], style: K.label(size: 14, color: i == sel ? args.accent : K.text, weight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(c.choices[i], style: K.label(size: 14, color: i == sel ? args.accent : K.text, weight: FontWeight.w500), maxLines: 1)),
                   ),
                 ),
               ),

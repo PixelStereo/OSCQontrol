@@ -124,15 +124,16 @@ class _Face extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = control;
     final nums = app.engine.numbers(c);
-    final args = ControlBodyArgs(c, app.engine, accent, nums, haptics: app.prefs.haptics);
     final value = headerValue(c, nums);
     final canReset = !editing && app.engine.canReset(c);
-    final body = controlBody(args);
     final viewOnly = c.isViewWidget && c.kind == ControlKind.slider;
     return LayoutBuilder(builder: (context, box) {
       final compact = box.maxHeight < 74;
       final tiny = box.maxHeight < 46;
+      final narrow = box.maxWidth < 92;
       final showName = !tiny || box.maxWidth > 70;
+      final args = ControlBodyArgs(c, app.engine, accent, nums, haptics: app.prefs.haptics, narrow: narrow);
+      final body = controlBody(args);
       return Padding(
         padding: EdgeInsets.fromLTRB(compact ? 10 : 12, compact ? 6 : 9, compact ? 10 : 12, compact ? 6 : 10),
         child: Column(
@@ -146,25 +147,38 @@ class _Face extends StatelessWidget {
                     Expanded(
                       child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: K.label(size: compact ? 12 : 14.5, color: compact ? K.dim : K.text)),
                     ),
-                    if (c.signal)
-                      Container(
-                        margin: const EdgeInsets.only(left: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(border: Border.all(color: accent), borderRadius: BorderRadius.circular(4)),
-                        child: Text('SIGNAL', style: TextStyle(fontSize: 7.5, letterSpacing: 0.8, color: accent, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
-                      ),
-                    if (value != null) ...[
-                      const SizedBox(width: 8),
-                      Text(value, style: K.value(size: compact ? 11 : 13, color: compact ? K.dim : K.text)),
-                    ],
-                    if (canReset)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          K.bump();
-                          app.engine.reset(c);
-                        },
-                        child: const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.restart_alt_rounded, size: 18, color: K.dim)),
+                    if ((value != null || c.signal || canReset) && !narrow)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.58),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (c.signal)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(border: Border.all(color: accent), borderRadius: BorderRadius.circular(4)),
+                                  child: Text('SIGNAL', style: TextStyle(fontSize: 7.5, letterSpacing: 0.8, color: accent, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+                                ),
+                              if (value != null) ...[
+                                const SizedBox(width: 8),
+                                Text(value, maxLines: 1, style: K.value(size: compact ? 11 : 13, color: compact ? K.dim : K.text)),
+                              ],
+                              if (canReset)
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    K.bump();
+                                    app.engine.reset(c);
+                                  },
+                                  child: const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.restart_alt_rounded, size: 18, color: K.dim)),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                   ],
                 ),

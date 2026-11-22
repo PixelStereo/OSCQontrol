@@ -79,6 +79,7 @@ class AppState extends ChangeNotifier {
 
   // what the operator is doing
   bool editing = false;
+  bool phoneLayout = false; // a narrow screen: new tiles are wider so that a finger can play them
   bool multiSelect = false; // a tap adds to the selection instead of replacing it
   int pageId = 0; // the page shown (a top-level group's id; 0: the controls that are on no page)
   final Set<int> selected = {};
@@ -236,7 +237,8 @@ class AppState extends ChangeNotifier {
   }
 
   int _sized(Control c) {
-    final (w, h) = prefs.sizeFor(c.widgetName, c.kind);
+    var (w, h) = prefs.sizeFor(c.widgetName, c.kind);
+    if (phoneLayout && c.kind != ControlKind.group && !prefs.sizes.containsKey(c.widgetName)) (w, h) = Control.phoneSize(c.widgetName, w, h);
     c
       ..gw = w
       ..gh = h;
