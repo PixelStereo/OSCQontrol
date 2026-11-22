@@ -1,5 +1,6 @@
 // The page: tiles on a grid of 12 columns. Played with the fingers; in edit mode a tile is selected by a tap, moved by
 // a long press (or by a drag once selected) and resized by its corner, and the others make room.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -43,8 +44,35 @@ class _PageCanvasState extends State<PageCanvas> {
 
   double _cell = 30, _rowH = 46;
 
+  // the page scrolls by itself while a tile is dragged near its top or bottom edge
+  Timer? _autoScroll;
+  Offset _lastGlobal = Offset.zero;
+  List<Placed> _dragBase = const [];
+
+  void _startAutoScroll(AppState app, List<Placed> items) {
+    _dragBase = items;
+    _autoScroll?.cancel();
+    _autoScroll = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (_moving.isEmpty || !_scroll.hasClients || !mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      final top = box.localToGlobal(Offset.zero).dy, bottom = top + box.size.height;
+      var dir = 0.0;
+      if (_lastGlobal.dy < top + 70) {
+        dir = -1;
+      } else if (_lastGlobal.dy > bottom - 110) {
+        dir = 1;
+      }
+      if (dir == 0) return;
+      final next = clampD(_scroll.offset + dir * 9, 0, _scroll.position.maxScrollExtent);
+      if (next == _scroll.offset) return;
+      _scroll.jumpTo(next);
+      _updateMove(app, _dragBase, _lastGlobal);
+    });
+  }
+
   @override
   void dispose() {
+    _autoScroll?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -73,11 +101,14 @@ class _PageCanvasState extends State<PageCanvas> {
     _startScroll = _scroll.hasClients ? _scroll.offset : 0;
     _delta = Offset.zero;
     K.bump();
+    _lastGlobal = global;
+    _startAutoScroll(app, items);
     setState(() => _preview = items);
   }
 
   void _updateMove(AppState app, List<Placed> items, Offset global) {
     if (_moving.isEmpty) return;
+    _lastGlobal = global;
     final scrolled = (_scroll.hasClients ? _scroll.offset : 0) - _startScroll;
     _delta = global - _startGlobal + Offset(0, scrolled);
     final dx = (_delta.dx / _cell).round(), dy = (_delta.dy / _rowH).round();
@@ -96,6 +127,8 @@ class _PageCanvasState extends State<PageCanvas> {
   }
 
   void _endMove(AppState app) {
+    _autoScroll?.cancel();
+    _autoScroll = null;
     final prev = _preview;
     if (prev != null && _moving.isNotEmpty) {
       var changed = false;

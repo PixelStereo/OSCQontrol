@@ -397,6 +397,40 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
+  /// A pad of balls over numeric parameters of one device: each pair (X, Y) is a ball.
+  int addBalls(int scope, List<String> paths, {int? page, (int, int)? at}) {
+    final nums = [for (final p in paths) ?devices.info(scope, p)];
+    if (nums.length != paths.length || paths.length < 2 || nums.any((i) => !i.isNumber)) return 0;
+    final count = (paths.length ~/ 2).clamp(1, Control.pointsMax);
+    final c = Control(kind: ControlKind.points, name: 'Balls')
+      ..boundScope = scope
+      ..count = count
+      ..min = 0
+      ..max = 1
+      ..step = 0.001
+      ..def = 0.5
+      ..gw = phoneLayout ? 8 : 4
+      ..gh = phoneLayout ? 6 : 4;
+    for (var i = 0; i < count; i++) {
+      final ix = nums[2 * i], iy = nums[2 * i + 1];
+      c.balls.add(Ball(
+        name: '${ix.label} / ${iy.label}',
+        px: paths[2 * i],
+        py: paths[2 * i + 1],
+        minX: ix.min,
+        maxX: ix.max,
+        minY: iy.min,
+        maxY: iy.max,
+      ));
+      c.points.add([(ix.min + ix.max) / 2, (iy.min + iy.max) / 2]);
+    }
+    c.readOnly = nums.any((i) => !i.canWrite);
+    store.checkpoint();
+    final id = store.add(c, page: page ?? pageId, at: at);
+    store.changed();
+    return id;
+  }
+
   /// One control that sends its value to several parameters, each in its own range: kind slider, switch, button (a scene) or hold.
   int addMacro(
     List<(int, String)> targets,
@@ -574,20 +608,20 @@ class AppState extends ChangeNotifier {
     if (leaves.isEmpty) return 0;
     store.checkpoint();
     var parent = pageId;
+    int? section;
     final title = n.name.isEmpty ? d.name : n.name;
     if (asPage) {
       parent = store.addPage(title);
     } else {
-      final sec = store.addSection(pageId, title);
-      parent = pageId;
-      store.byId(sec)?.group = pageId;
+      section = store.addSection(pageId, title);
     }
     var count = 0;
     for (final l in leaves.take(300)) {
       final c = controlFor(scope, l.path);
       if (c == null) continue;
       _sized(c);
-      store.add(c, page: parent);
+      // in a section the tiles belong to it: they move, copy and go with it
+      store.add(c, page: parent, group: section);
       count++;
     }
     store.changed();

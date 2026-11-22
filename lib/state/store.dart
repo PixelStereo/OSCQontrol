@@ -110,9 +110,13 @@ class Store extends ChangeNotifier {
   }
 
   /// Adds a control: placed on [page] at [at], else in the first free place there. Returns its id.
-  int add(Control c, {int page = 0, (int, int)? at}) {
+  int add(Control c, {int page = 0, int? group, (int, int)? at}) {
     c.id = nextId++;
-    if (page != 0 && c.group == 0) c.group = page;
+    if (group != null) {
+      c.group = group;
+    } else if (page != 0 && c.group == 0) {
+      c.group = page;
+    }
     final (dw, dh) = Control.defaultSize(c.widgetName, c.kind);
     final w = c.gw > 0 ? c.gw : dw, h = c.gh > 0 ? c.gh : dh;
     final items = layoutOf(pageItems(controls, page), sizeOf);

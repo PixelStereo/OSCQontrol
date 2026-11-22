@@ -188,6 +188,18 @@ class _ExplorerState extends State<Explorer> {
     _finishSelect(id != 0 ? 'Added an XY pad' : 'Not possible');
   }
 
+  bool get _canBalls {
+    final t = _targets;
+    if (t.length < 4 || t.length.isOdd || t.any((e) => e.$1 != t.first.$1)) return false;
+    return t.every((e) => app.devices.info(e.$1, e.$2)?.isNumber ?? false);
+  }
+
+  void _addBalls() {
+    final t = _targets;
+    final id = app.addBalls(t.first.$1, [for (final e in t) e.$2]);
+    _finishSelect(id != 0 ? 'Added a pad of ${t.length ~/ 2} balls' : 'Not possible');
+  }
+
   Future<void> _addMacro() async {
     final i = await choose(
       context,
@@ -656,27 +668,20 @@ class _ExplorerState extends State<Explorer> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(10),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  n == 0 ? 'Select parameters' : '$n selected',
-                  style: K.label(size: 15),
-                ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 110),
+                child: Text(n == 0 ? 'Select parameters' : '$n selected', style: K.label(size: 15)),
               ),
-              if (n >= 2)
-                KButton(label: 'One control', size: 38, onTap: _addMacro),
-              if (_canPad) ...[
-                const SizedBox(width: 8),
-                KButton(label: 'XY pad', size: 38, onTap: _addPad),
-              ],
-              const SizedBox(width: 8),
-              KButton(
-                label: n == 0 ? 'Add' : 'Add $n',
-                on: n > 0,
-                size: 38,
-                onTap: n == 0 ? null : _addSelected,
-              ),
+              if (n >= 2) KButton(label: 'One control', size: 38, onTap: _addMacro),
+              if (_canPad) KButton(label: 'XY pad', size: 38, onTap: _addPad),
+              if (_canBalls) KButton(label: 'Balls', size: 38, onTap: _addBalls),
+              KButton(label: n == 0 ? 'Add' : 'Add $n', on: n > 0, size: 38, onTap: n == 0 ? null : _addSelected),
             ],
           ),
         ),

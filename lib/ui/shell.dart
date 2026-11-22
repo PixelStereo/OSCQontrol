@@ -108,7 +108,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   /// On a phone the settings come in a sheet that leaves the tile in view above it (it is not modal: the page stays reachable).
-  void _inspect(BuildContext context, AppState app, int id, {required bool wide}) {
+  void _inspect(
+    BuildContext context,
+    AppState app,
+    int id, {
+    required bool wide,
+  }) {
     app.select(id);
     if (wide || _sheet != null) return;
     final ctl = _scaffold.currentState?.showBottomSheet(
@@ -118,7 +123,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
       backgroundColor: const Color(0x00000000),
       enableDrag: false,
-      constraints: BoxConstraints(maxWidth: 640, maxHeight: MediaQuery.of(context).size.height),
+      constraints: BoxConstraints(
+        maxWidth: 640,
+        maxHeight: MediaQuery.of(context).size.height,
+      ),
     );
     _sheet = ctl;
     ctl?.closed.then((_) {
@@ -133,6 +141,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       builder: (context, box) {
         final wide = box.maxWidth >= 900;
         final phone = box.maxWidth < 600;
+        final short = box.maxHeight < 520;
         app.phoneLayout = phone;
         return ListenableBuilder(
           listenable: app,
@@ -176,11 +185,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 app: app,
                                 wide: wide,
                                 phone: phone,
+                                short: short,
                                 sidebarOpen: _sidebar,
                                 onExplorer: () =>
                                     _openExplorer(context, app, wide: wide),
                               ),
-                              _PageTabs(app: app),
+                              if (!short) _PageTabs(app: app),
                               Expanded(
                                 child: Stack(
                                   children: [
@@ -221,7 +231,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                                         wide: wide,
                                                       ),
                                                   onInspect: () {
-                                                    if (app.selected.isNotEmpty) {
+                                                    if (app
+                                                        .selected
+                                                        .isNotEmpty) {
                                                       _inspect(
                                                         context,
                                                         app,
@@ -298,14 +310,25 @@ class _InspectorSheet extends StatelessWidget {
           color: K.panel,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           border: Border.all(color: K.line, width: 0.8),
-          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30)],
+          boxShadow: const [
+            BoxShadow(color: Color(0x99000000), blurRadius: 30),
+          ],
         ),
         child: Column(
           children: [
             const SizedBox(height: 8),
-            Container(width: 38, height: 5, decoration: BoxDecoration(color: K.dim2, borderRadius: BorderRadius.circular(3))),
+            Container(
+              width: 38,
+              height: 5,
+              decoration: BoxDecoration(
+                color: K.dim2,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
             const SizedBox(height: 6),
-            Expanded(child: InspectorPanel(id: 0, scroll: scroll, onClose: onClose)),
+            Expanded(
+              child: InspectorPanel(id: 0, scroll: scroll, onClose: onClose),
+            ),
           ],
         ),
       ),
@@ -322,10 +345,14 @@ class _TopBar extends StatelessWidget {
     required this.phone,
     required this.sidebarOpen,
     required this.onExplorer,
+    this.short = false,
   });
 
   final AppState app;
-  final bool wide, phone, sidebarOpen;
+  final bool wide,
+      phone,
+      sidebarOpen,
+      short; // short: a phone held sideways, where height is precious
   final VoidCallback onExplorer;
 
   @override
@@ -341,7 +368,7 @@ class _TopBar extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+          padding: EdgeInsets.fromLTRB(10, short ? 2 : 6, 10, short ? 2 : 6),
           child: Row(
             children: [
               if (!phone) ...[
@@ -355,33 +382,44 @@ class _TopBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
               ],
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => showViews(context, app),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: K.label(size: 20),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (app.store.views.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 2),
-                          child: Icon(
-                            Icons.expand_more_rounded,
-                            color: K.dim,
-                            size: 20,
-                          ),
-                        ),
-                    ],
+              if (short)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showViews(context, app),
+                    child: Text(title, style: K.label(size: 17), maxLines: 1),
                   ),
                 ),
-              ),
+              if (short) Expanded(child: _PageTabs(app: app, inline: true)),
+              if (!short)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showViews(context, app),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: K.label(size: 20),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (app.store.views.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 2),
+                            child: Icon(
+                              Icons.expand_more_rounded,
+                              color: K.dim,
+                              size: 20,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onExplorer,
@@ -457,19 +495,24 @@ class _TopBar extends StatelessWidget {
 // ---- the tabs of the pages
 
 class _PageTabs extends StatelessWidget {
-  const _PageTabs({required this.app});
+  const _PageTabs({required this.app, this.inline = false});
 
   final AppState app;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final pages = app.pages;
-    if (pages.length <= 1 && !app.editing) return const SizedBox(height: 2);
+    if (pages.length <= 1 && !app.editing) {
+      return SizedBox(height: inline ? 0 : 2);
+    }
     return Container(
-      height: 50,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: K.line, width: 0.5)),
-      ),
+      height: inline ? 40 : 50,
+      decoration: inline
+          ? null
+          : const BoxDecoration(
+              border: Border(bottom: BorderSide(color: K.line, width: 0.5)),
+            ),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
