@@ -1,0 +1,83 @@
+name: iOS TestFlight
+
+# Remplace le workflow Codemagic « ios-testflight » : build IPA signée + envoi sur TestFlight.
+# Secrets requis (Settings › Secrets and variables › Actions) :
+#   APP_STORE_CONNECT_ISSUER_ID       Issuer ID de la clé API App Store Connect
+#   APP_STORE_CONNECT_KEY_IDENTIFIER  Key ID de la clé API (ex. BJP36UTFK2)
+#   APP_STORE_CONNECT_PRIVATE_KEY     contenu du fichier AuthKey_XXXX.p8
+#   CERTIFICATE_PRIVATE_KEY           clé privée RSA (PEM) du certificat Apple Distribution
+
+on:
+  push:
+    branches:
+      - codex/mobile-foundation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: com.pixelstereo.kadran
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Les mêmes outils que Codemagic (keychain, app-store-connect, xcode-project).
+      - name: Install Codemagic CLI tools
+        run: pip install codemagic-cli-tools
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate native projects
+        run: flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+
+      - name: Configure iOS permissions
+        run: bash scripts/prepare_ios.sh
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Set up code signing
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Build signed iOS app
+        run: |
+          flutter build ipa --release \
+            --build-number=$((100 + ${{ github.run_number }})) \
+            --export-options-plist="$HOME/export_options.plist"
+
+      - name: Upload to TestFlight
+        run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -n 1)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kadran-ipa
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Restore login keychain
+        if: always()
+        run: keychain use-login

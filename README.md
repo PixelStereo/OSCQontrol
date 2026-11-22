@@ -21,4 +21,4 @@ flutter run
 
 Sur iPhone, autorise l’accès au réseau local quand iOS le demande. Le téléphone et le récepteur OSC doivent pouvoir communiquer sur le réseau ; le récepteur doit écouter en OSC sur UDP au port indiqué.
 
-La CI GitHub analyse le code et construit des artefacts iOS simulateur et Android debug. Codemagic peut générer une IPA signée et la déposer sur TestFlight après configuration de l’intégration App Store Connect et de la signature Apple.
+La CI GitHub analyse le code et construit des artefacts iOS simulateur et Android debug. Le workflow `iOS TestFlight` (`.github/workflows/ios-testflight.yml`) génère une IPA signée et la dépose sur TestFlight à chaque push sur `codex/mobile-foundation` (ou à la main via *Run workflow*). Il a besoin de quatre secrets GitHub Actions : `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (contenu du `.p8`) et `CERTIFICATE_PRIVATE_KEY` (clé RSA PEM du certificat Apple Distribution).
