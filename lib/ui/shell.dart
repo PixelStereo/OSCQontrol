@@ -194,17 +194,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                               Expanded(
                                 child: Stack(
                                   children: [
-                                    PageCanvas(
-                                      onInspect: (id) => _inspect(
-                                        context,
-                                        app,
-                                        id,
-                                        wide: wide,
+                                    AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 180,
                                       ),
-                                      onAdd: () => _openExplorer(
-                                        context,
-                                        app,
-                                        wide: wide,
+                                      child: KeyedSubtree(
+                                        key: ValueKey(app.pageId),
+                                        child: PageCanvas(
+                                          onInspect: (id) => _inspect(
+                                            context,
+                                            app,
+                                            id,
+                                            wide: wide,
+                                          ),
+                                          onAdd: () => _openExplorer(
+                                            context,
+                                            app,
+                                            wide: wide,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     Positioned(
