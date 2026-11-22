@@ -808,6 +808,24 @@ class _AddSheet extends StatelessWidget {
                   ),
               ],
             ),
+            if (app.devices.device(scope)?.kind == DeviceKind.osc) ...[
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: () {
+                  final ok = app.devices.removePoint(
+                    scope,
+                    node.path,
+                    used: (id, path) => app.store.controls.any(
+                      (c) => (c.boundScope == id && c.boundPaths.contains(path)) || c.targets.any((t) => t.scope == id && t.path == path),
+                    ),
+                  );
+                  Navigator.pop(context);
+                  app.say(ok ? 'Address removed' : 'A control still uses this address');
+                },
+                icon: const Icon(Icons.delete_outline_rounded, color: K.bad, size: 20),
+                label: const Text('Remove this address', style: TextStyle(color: K.bad)),
+              ),
+            ],
           ],
         ),
       ),

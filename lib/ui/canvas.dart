@@ -417,13 +417,18 @@ class _PageCanvasState extends State<PageCanvas> {
               onAcceptWithDetails: (d) => _drop(app, d.data, d.offset),
               builder: (context, candidates, _) => Stack(
                 children: [
-                  SingleChildScrollView(
+                  Scrollbar(
                     controller: _scroll,
-                    physics: const ClampingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: hpad),
-                    child: SizedBox(
-                      height: contentH,
-                      child: Stack(clipBehavior: Clip.none, children: children),
+                    thickness: 4,
+                    radius: const Radius.circular(2),
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      physics: const ClampingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: hpad),
+                      child: SizedBox(
+                        height: contentH,
+                        child: Stack(clipBehavior: Clip.none, children: children),
+                      ),
                     ),
                   ),
                   if (empty)

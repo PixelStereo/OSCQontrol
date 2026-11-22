@@ -164,7 +164,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _devicesChanged() => notifyListeners();
+  int _deviceCount = -1;
+
+  void _devicesChanged() {
+    if (devices.devices.length != _deviceCount) {
+      _deviceCount = devices.devices.length;
+      _scheduleSave(); // the list of devices that are kept changed
+    }
+    notifyListeners();
+  }
 
   void _keepPageValid() {
     final pages = pagesOf(store.controls);
@@ -919,6 +927,10 @@ class AppState extends ChangeNotifier {
       final f = await _store();
       final doc = toDocument()
         ..['prefs'] = prefs.toJson()
+        ..['knownDevices'] = [
+          for (final d in devices.devices)
+            if (d.kind == DeviceKind.osc || d.manual) d.toJson(),
+        ]
         ..['page'] =
             pages.where((p) => p.id == pageId).map((p) => p.name).firstOrNull ??
             '';
@@ -937,6 +949,17 @@ class AppState extends ChangeNotifier {
         final o = mapOf(jsonDecode(await f.readAsString()));
         prefs = Prefs.fromJson(mapOf(o['prefs']));
         loadDocument(o);
+        for (final v in listOf(o['knownDevices'])) {
+          final d = mapOf(v);
+          final id = devices.adopt(d);
+          final dev = devices.device(id);
+          if (dev != null && dev.kind == DeviceKind.query) {
+            dev
+              ..manual = true
+              ..online = true;
+            if (dev.state != DeviceState.ready) devices.open(id);
+          }
+        }
         final last = strOf(o['page']);
         final match = pages.where((p) => p.name == last).firstOrNull;
         if (match != null) pageId = match.id;

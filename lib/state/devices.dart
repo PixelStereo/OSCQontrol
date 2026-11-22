@@ -47,6 +47,7 @@ class Device {
   final DeviceKind kind;
   String name, host;
   int port; // OSCQuery: the HTTP port; OSC: the UDP port
+  bool manual = false; // typed in by the operator: kept between launches even when nothing uses it
   bool online = false; // announced on the network, or typed in and reachable
   OscQueryClient? client;
   final List<OscPoint> points = [];
