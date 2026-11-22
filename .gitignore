@@ -1,14 +1,18 @@
-node_modules
-.expo
-dist
-web-build
-ios
-android
-*.jks
-*.keystore
-*.mobileprovision
-*.p8
-*.p12
-*.key
-*.ipa
-*.aab
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+
+# IDE
+.idea/
+.vscode/
+
+# iOS / Android generated build artifacts
+ios/Flutter/ephemeral/
+ios/Pods/
+android/.gradle/
+android/app/build/
