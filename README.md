@@ -1,25 +1,24 @@
-# Kadran Mobile
+# Kadran Motion
 
-A Flutter app for controlling OSC devices from iOS and Android.
+Une petite app Flutter iOS / Android qui lit l’orientation du téléphone et envoie trois valeurs OSC par UDP à l’adresse et au port saisis :
 
-The first step is a small, responsive app shell with a custom dark Kadran surface. OSCQuery discovery, UDP control, and saved controls will be added incrementally.
+- `/roll` en degrés ;
+- `/pitch` en degrés ;
+- `/yaw` en degrés.
 
-## Stack
+Les valeurs viennent de la fusion native des capteurs (Core Motion sur iOS, rotation vector sur Android). Le gyroscope brut mesure une vitesse de rotation ; l’intégrer directement pour obtenir des angles ferait dériver les valeurs. Le yaw est référencé au nord magnétique.
 
-- Flutter and Dart
-- Native Swift and Kotlin integrations for Bonjour/NSD discovery and OSC over UDP
-- Cloud builds for signed iOS and Android test versions
+## Lancer l’app
 
-## Run locally
-
-Install the Flutter SDK, clone the repository, and check out the working branch:
+Après installation de Flutter :
 
 ```sh
-git clone git@github.com:PixelStereo/Kadran-app.git
-cd Kadran-app
-git switch --track origin/codex/mobile-foundation
-flutter create --platforms=ios,android --project-name kadran_mobile .
+flutter create --project-name kadran --org com.pixelstereo --platforms ios,android .
+flutter pub get
+bash scripts/prepare_ios.sh # macOS/iOS only
 flutter run
 ```
 
-The iOS platform project can also be built by a cloud macOS build service; local Xcode is not required for cloud builds. The native networking layer and device signing setup are the next steps.
+Sur iPhone, autorise l’accès au réseau local quand iOS le demande. Le téléphone et le récepteur OSC doivent pouvoir communiquer sur le réseau ; le récepteur doit écouter en OSC sur UDP au port indiqué.
+
+La CI GitHub analyse le code et construit des artefacts iOS simulateur et Android debug. Codemagic peut générer une IPA signée et la déposer sur TestFlight après configuration de l’intégration App Store Connect et de la signature Apple.
