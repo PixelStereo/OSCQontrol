@@ -17,7 +17,11 @@ Future<void> debugSetup(AppState app) async {
     final id = app.devices.addDevice('Fake Media Server', '127.0.0.1', 5678);
     app.devices.device(id)?.online = true;
     app.devices.open(id);
-    for (var i = 0; i < 100 && app.devices.device(id)?.state != DeviceState.ready; i++) {
+    for (
+      var i = 0;
+      i < 100 && app.devices.device(id)?.state != DeviceState.ready;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     app.store.controls.clear();
@@ -32,7 +36,11 @@ Future<void> debugSetup(AppState app) async {
     app.addParam(id, '/audio/peak', page: p1);
     app.addParam(id, '/audio/bpm', page: p1);
     app.addParam(id, '/show/go', page: p1);
-    app.addMacro([(id, '/layer/1/opacity'), (id, '/layer/2/opacity')], 'slider', page: p1);
+    app.addMacro(
+      [(id, '/layer/1/opacity'), (id, '/layer/2/opacity')],
+      'slider',
+      page: p1,
+    );
     final p2 = app.addPage('Layer 2');
     app.pageId = p2;
     app.addNode(id, '/layer/2', asPage: false);
@@ -43,7 +51,9 @@ Future<void> debugSetup(AppState app) async {
     app.setEditing(true);
     final n = int.tryParse(env['KADRAN_SELECT'] ?? '');
     if (n != null) {
-      final items = app.store.controls.where((c) => c.group == app.pageId && c.kind != ControlKind.group).toList();
+      final items = app.store.controls
+          .where((c) => c.group == app.pageId && c.kind != ControlKind.group)
+          .toList();
       if (n < items.length) app.select(items[n].id);
     }
   }

@@ -11,7 +11,10 @@ class _Icon extends CustomPainter {
     final k = size.width / 512;
     canvas.scale(k);
     final bg = Paint()
-      ..shader = ui.Gradient.linear(Offset.zero, const Offset(0, 512), [const Color(0xFF2A2E3A), const Color(0xFF14161C)]);
+      ..shader = ui.Gradient.linear(Offset.zero, const Offset(0, 512), [
+        const Color(0xFF2A2E3A),
+        const Color(0xFF14161C),
+      ]);
     canvas.drawRect(const Rect.fromLTWH(0, 0, 512, 512), bg);
     const c = Offset(256, 256);
     final rect = Rect.fromCircle(center: c, radius: 160);
@@ -26,7 +29,11 @@ class _Icon extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 30
       ..strokeCap = StrokeCap.round
-      ..shader = ui.Gradient.linear(const Offset(0, 512), const Offset(512, 0), [const Color(0xFF3FA9FF), const Color(0xFF7FF0D4)]);
+      ..shader = ui.Gradient.linear(
+        const Offset(0, 512),
+        const Offset(512, 0),
+        [const Color(0xFF3FA9FF), const Color(0xFF7FF0D4)],
+      );
     canvas.drawArc(rect, start, 170 * math.pi / 180, false, lit);
     final needle = Paint()
       ..style = PaintingStyle.stroke
@@ -47,7 +54,18 @@ void main() {
     tester.view.physicalSize = const Size(1024, 1024);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RepaintBoundary(child: SizedBox(width: 1024, height: 1024, child: CustomPaint(painter: _Icon()))));
-    await expectLater(find.byType(RepaintBoundary).first, matchesGoldenFile('../assets/icon_1024.png'));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        child: SizedBox(
+          width: 1024,
+          height: 1024,
+          child: CustomPaint(painter: _Icon()),
+        ),
+      ),
+    );
+    await expectLater(
+      find.byType(RepaintBoundary).first,
+      matchesGoldenFile('../assets/icon_1024.png'),
+    );
   });
 }

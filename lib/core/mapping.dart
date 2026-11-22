@@ -9,12 +9,16 @@ import 'json.dart';
 double toPos(Control c, double v) {
   final span = c.max - c.min;
   if (span == 0) return 0;
-  return math.pow(clampD((v - c.min) / span, 0, 1), 1 / (c.curve == 0 ? 1 : c.curve)).toDouble();
+  return math
+      .pow(clampD((v - c.min) / span, 0, 1), 1 / (c.curve == 0 ? 1 : c.curve))
+      .toDouble();
 }
 
 /// The value a position on the tile (0..1) gives: through the curve, snapped to the step, within the range.
 double fromPos(Control c, double p) {
-  var v = c.min + (c.max - c.min) * math.pow(clampD(p, 0, 1), c.curve == 0 ? 1 : c.curve);
+  var v =
+      c.min +
+      (c.max - c.min) * math.pow(clampD(p, 0, 1), c.curve == 0 ? 1 : c.curve);
   final st = c.step <= 0 ? 0.01 : c.step;
   v = ((v - c.min) / st).roundToDouble() * st + c.min;
   return clampD(tidy(v), math.min(c.min, c.max), math.max(c.min, c.max));
@@ -38,7 +42,9 @@ String shortNumber(double v) {
 
 /// A macro's value (in the control's own range) as the target takes it: 0..1 through the target's curve, then its own range.
 double targetValue(Target t, double u, {bool integer = false}) {
-  final shaped = math.pow(clampD(u, 0, 1), t.curve <= 0 ? 1 : t.curve).toDouble();
+  final shaped = math
+      .pow(clampD(u, 0, 1), t.curve <= 0 ? 1 : t.curve)
+      .toDouble();
   final v = t.outMin + (t.outMax - t.outMin) * shaped;
   return integer ? v.roundToDouble() : v;
 }
@@ -57,14 +63,19 @@ double unitOf(Control c, double v) {
   return span == 0 ? 0 : clampD((v - c.min) / span, 0, 1);
 }
 
-double fromUnit(Control c, double u) => c.min + clampD(u, 0, 1) * (c.max - c.min);
+double fromUnit(Control c, double u) =>
+    c.min + clampD(u, 0, 1) * (c.max - c.min);
 
 String rgbToHex(List<double> rgb) {
-  String h(double v) => (clampD(v, 0, 1) * 255).round().toRadixString(16).padLeft(2, '0');
+  String h(double v) =>
+      (clampD(v, 0, 1) * 255).round().toRadixString(16).padLeft(2, '0');
   return '#${h(rgb[0])}${h(rgb[1])}${h(rgb[2])}';
 }
 
 List<double>? hexToRgb(String hex) {
   if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)) return null;
-  return [for (var i = 0; i < 3; i++) int.parse(hex.substring(1 + i * 2, 3 + i * 2), radix: 16) / 255.0];
+  return [
+    for (var i = 0; i < 3; i++)
+      int.parse(hex.substring(1 + i * 2, 3 + i * 2), radix: 16) / 255.0,
+  ];
 }

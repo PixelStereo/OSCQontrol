@@ -49,17 +49,26 @@ class _PageCanvasState extends State<PageCanvas> {
     super.dispose();
   }
 
-  List<Placed> _items(AppState app) => layoutOf(pageItems(app.store.controls, app.pageId), app.store.sizeOf);
+  List<Placed> _items(AppState app) =>
+      layoutOf(pageItems(app.store.controls, app.pageId), app.store.sizeOf);
 
   // ---- move
 
   void _beginMove(AppState app, int id, List<Placed> items, Offset global) {
     if (!app.selected.contains(id)) app.select(id, additive: app.multiSelect);
-    final ids = <int>{...(app.selected.contains(id) ? app.selected : {id})};
+    final ids = <int>{
+      ...(app.selected.contains(id) ? app.selected : {id}),
+    };
     // a section moves with what it holds
     final all = app.store.withChildren(ids);
-    _moving = {for (final i in items) if (all.contains(i.c.id)) i.c.id};
-    _origin = {for (final i in items) if (_moving.contains(i.c.id)) i.c.id: Placed(i.c, i.x, i.y, i.w, i.h)};
+    _moving = {
+      for (final i in items)
+        if (all.contains(i.c.id)) i.c.id,
+    };
+    _origin = {
+      for (final i in items)
+        if (_moving.contains(i.c.id)) i.c.id: Placed(i.c, i.x, i.y, i.w, i.h),
+    };
     _startGlobal = global;
     _startScroll = _scroll.hasClients ? _scroll.offset : 0;
     _delta = Offset.zero;
@@ -114,7 +123,12 @@ class _PageCanvasState extends State<PageCanvas> {
 
   // ---- resize
 
-  void _beginResize(AppState app, Placed it, List<Placed> items, Offset global) {
+  void _beginResize(
+    AppState app,
+    Placed it,
+    List<Placed> items,
+    Offset global,
+  ) {
     _resizing = it.c.id;
     _resizeStart = global;
     _resizeOrigin = Placed(it.c, it.x, it.y, it.w, it.h);
@@ -127,7 +141,10 @@ class _PageCanvasState extends State<PageCanvas> {
     if (o == null) return;
     final d = global - _resizeStart;
     final (minW, minH) = o.c.minSize;
-    final w = (o.w + (d.dx / _cell).round()).clamp(minW, Control.gridColumns - o.x);
+    final w = (o.w + (d.dx / _cell).round()).clamp(
+      minW,
+      Control.gridColumns - o.x,
+    );
     final h = math.max(minH, o.h + (d.dy / _rowH).round());
     final copies = [for (final i in items) Placed(i.c, i.x, i.y, i.w, i.h)];
     final me = copies.firstWhere((p) => p.c.id == _resizing);
@@ -162,7 +179,10 @@ class _PageCanvasState extends State<PageCanvas> {
     final box = context.findRenderObject() as RenderBox;
     final local = box.globalToLocal(global);
     final scrollY = _scroll.hasClients ? _scroll.offset : 0.0;
-    final x = ((local.dx - 6) / _cell).floor().clamp(0, Control.gridColumns - 1);
+    final x = ((local.dx - 6) / _cell).floor().clamp(
+      0,
+      Control.gridColumns - 1,
+    );
     final y = math.max(0, ((local.dy + scrollY) / _rowH).floor());
     if (p.node) {
       final n = app.addNode(p.scope, p.path, asPage: false);
@@ -171,7 +191,13 @@ class _PageCanvasState extends State<PageCanvas> {
     }
     Placed? over;
     for (final it in _items(app)) {
-      if (!it.c.isGroup && x >= it.x && x < it.x + it.w && y >= it.y && y < it.y + it.h) over = it;
+      if (!it.c.isGroup &&
+          x >= it.x &&
+          x < it.x + it.w &&
+          y >= it.y &&
+          y < it.y + it.h) {
+        over = it;
+      }
     }
     if (over != null) {
       if (over.c.macro) {
@@ -201,124 +227,209 @@ class _PageCanvasState extends State<PageCanvas> {
         final base = _items(app);
         final shown = _preview ?? base;
         final editing = app.editing;
-        return LayoutBuilder(builder: (context, box) {
-          const hpad = 6.0;
-          final w = box.maxWidth - 2 * hpad;
-          _cell = w / Control.gridColumns;
-          _rowH = _cell < 40 ? 64 : clampD(_cell, 46, 84);
-          final rows = rowsOf(shown);
-          final contentH = math.max(box.maxHeight, (rows + (editing ? 3 : 1)) * _rowH + 100);
-          final children = <Widget>[];
-          if (editing) {
-            children.add(Positioned.fill(child: CustomPaint(painter: _GridDots(_cell, _rowH))));
-          }
-          final dragged = <Widget>[];
-          for (final p in shown) {
-            final c = p.c;
-            final selected = app.selected.contains(c.id);
-            final isMoving = _moving.contains(c.id);
-            final rect = Rect.fromLTWH(p.x * _cell, p.y * _rowH, p.w * _cell, p.h * _rowH);
-            if (isMoving) {
-              // the ghost where it will land, the tile under the finger
-              children.add(Positioned.fromRect(
-                rect: rect.deflate(5),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: K.acc.withValues(alpha: 0.6), width: 1.5),
-                    color: K.acc.withValues(alpha: 0.08),
-                  ),
-                ),
-              ));
-              final o = _origin[c.id]!;
-              final floating = Rect.fromLTWH(o.x * _cell + _delta.dx, o.y * _rowH + _delta.dy, o.w * _cell, o.h * _rowH);
-              dragged.add(Positioned.fromRect(
-                rect: floating,
-                child: IgnorePointer(child: Opacity(opacity: 0.92, child: ControlTile(control: c, editing: true, selected: true, dragging: true))),
-              ));
-              continue;
-            }
-            Widget tile = ControlTile(control: c, editing: editing, selected: selected);
+        return LayoutBuilder(
+          builder: (context, box) {
+            const hpad = 6.0;
+            final w = box.maxWidth - 2 * hpad;
+            _cell = w / Control.gridColumns;
+            _rowH = _cell < 40 ? 64 : clampD(_cell, 46, 84);
+            final rows = rowsOf(shown);
+            final fit = app.prefs.fitPage && !editing && base.isNotEmpty;
+            if (fit) _rowH = clampD((box.maxHeight - 16) / rows, 28, 200);
+            final contentH = fit
+                ? box.maxHeight
+                : math.max(
+                    box.maxHeight,
+                    (rows + (editing ? 3 : 1)) * _rowH + 100,
+                  );
+            final children = <Widget>[];
             if (editing) {
-              tile = _EditGestures(
-                selected: selected,
-                onTap: () {
-                  if (selected && app.selected.length == 1 && !app.multiSelect) {
-                    widget.onInspect(c.id);
-                  } else {
-                    app.select(c.id, additive: app.multiSelect);
-                  }
-                  K.tick();
-                },
-                onMoveStart: (g) => _beginMove(app, c.id, base, g),
-                onMoveUpdate: (g) => _updateMove(app, base, g),
-                onMoveEnd: () => _endMove(app),
-                child: tile,
+              children.add(
+                Positioned.fill(
+                  child: CustomPaint(painter: _GridDots(_cell, _rowH)),
+                ),
               );
             }
-            final isResizing = _resizing == c.id;
-            children.add(AnimatedPositioned(
-              duration: _preview == null ? Duration.zero : const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              left: rect.left,
-              top: rect.top,
-              width: rect.width,
-              height: rect.height,
-              child: tile,
-            ));
-            if (editing && selected && app.selected.length == 1 && !isResizing || (editing && isResizing)) {
-              children.add(Positioned(
-                left: rect.right - 40,
-                top: rect.bottom - 40,
-                width: 40,
-                height: 40,
-                child: GlobalDrag(
-                  onStart: (g) => _beginResize(app, p, base, g),
-                  onUpdate: (g) => _updateResize(app, base, g),
-                  onEnd: (g) => _endResize(app),
-                  child: Center(
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(color: K.acc, shape: BoxShape.circle, boxShadow: K.glow(K.acc, blur: 8, alpha: 0.5)),
-                      child: const Icon(Icons.open_in_full_rounded, size: 13, color: K.onAcc),
+            final dragged = <Widget>[];
+            for (final p in shown) {
+              final c = p.c;
+              final selected = app.selected.contains(c.id);
+              final isMoving = _moving.contains(c.id);
+              final rect = Rect.fromLTWH(
+                p.x * _cell,
+                p.y * _rowH,
+                p.w * _cell,
+                p.h * _rowH,
+              );
+              if (isMoving) {
+                // the ghost where it will land, the tile under the finger
+                children.add(
+                  Positioned.fromRect(
+                    rect: rect.deflate(5),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: K.acc.withValues(alpha: 0.6),
+                          width: 1.5,
+                        ),
+                        color: K.acc.withValues(alpha: 0.08),
+                      ),
                     ),
                   ),
-                ),
-              ));
-            }
-          }
-          children.addAll(dragged);
-          final empty = base.isEmpty;
-          return DragTarget<DropPayload>(
-            onWillAcceptWithDetails: (_) => true,
-            onAcceptWithDetails: (d) => _drop(app, d.data, d.offset),
-            builder: (context, candidates, _) => Stack(
-              children: [
-                SingleChildScrollView(
-                  controller: _scroll,
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: hpad),
-                  child: SizedBox(height: contentH, child: Stack(clipBehavior: Clip.none, children: children)),
-                ),
-                if (empty) Positioned.fill(child: _EmptyPage(editing: editing, onAdd: widget.onAdd)),
-                if (candidates.isNotEmpty)
-                  Positioned.fill(
+                );
+                final o = _origin[c.id]!;
+                final floating = Rect.fromLTWH(
+                  o.x * _cell + _delta.dx,
+                  o.y * _rowH + _delta.dy,
+                  o.w * _cell,
+                  o.h * _rowH,
+                );
+                dragged.add(
+                  Positioned.fromRect(
+                    rect: floating,
                     child: IgnorePointer(
-                      child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: K.acc.withValues(alpha: 0.7), width: 2), color: K.acc.withValues(alpha: 0.05))),
+                      child: Opacity(
+                        opacity: 0.92,
+                        child: ControlTile(
+                          control: c,
+                          editing: true,
+                          selected: true,
+                          dragging: true,
+                        ),
+                      ),
                     ),
                   ),
-              ],
-            ),
-          );
-        });
+                );
+                continue;
+              }
+              Widget tile = ControlTile(
+                control: c,
+                editing: editing,
+                selected: selected,
+              );
+              if (editing) {
+                tile = _EditGestures(
+                  selected: selected,
+                  onTap: () {
+                    if (selected &&
+                        app.selected.length == 1 &&
+                        !app.multiSelect) {
+                      widget.onInspect(c.id);
+                    } else {
+                      app.select(c.id, additive: app.multiSelect);
+                    }
+                    K.tick();
+                  },
+                  onMoveStart: (g) => _beginMove(app, c.id, base, g),
+                  onMoveUpdate: (g) => _updateMove(app, base, g),
+                  onMoveEnd: () => _endMove(app),
+                  child: tile,
+                );
+              }
+              final isResizing = _resizing == c.id;
+              children.add(
+                AnimatedPositioned(
+                  duration: _preview == null
+                      ? Duration.zero
+                      : const Duration(milliseconds: 140),
+                  curve: Curves.easeOutCubic,
+                  left: rect.left,
+                  top: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                  child: tile,
+                ),
+              );
+              if (editing &&
+                      selected &&
+                      app.selected.length == 1 &&
+                      !isResizing ||
+                  (editing && isResizing)) {
+                children.add(
+                  Positioned(
+                    left: rect.right - 40,
+                    top: rect.bottom - 40,
+                    width: 40,
+                    height: 40,
+                    child: GlobalDrag(
+                      onStart: (g) => _beginResize(app, p, base, g),
+                      onUpdate: (g) => _updateResize(app, base, g),
+                      onEnd: (g) => _endResize(app),
+                      child: Center(
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: K.acc,
+                            shape: BoxShape.circle,
+                            boxShadow: K.glow(K.acc, blur: 8, alpha: 0.5),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_full_rounded,
+                            size: 13,
+                            color: K.onAcc,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
+            }
+            children.addAll(dragged);
+            final empty = base.isEmpty;
+            return DragTarget<DropPayload>(
+              onWillAcceptWithDetails: (_) => true,
+              onAcceptWithDetails: (d) => _drop(app, d.data, d.offset),
+              builder: (context, candidates, _) => Stack(
+                children: [
+                  SingleChildScrollView(
+                    controller: _scroll,
+                    physics: const ClampingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: hpad),
+                    child: SizedBox(
+                      height: contentH,
+                      child: Stack(clipBehavior: Clip.none, children: children),
+                    ),
+                  ),
+                  if (empty)
+                    Positioned.fill(
+                      child: _EmptyPage(editing: editing, onAdd: widget.onAdd),
+                    ),
+                  if (candidates.isNotEmpty)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: K.acc.withValues(alpha: 0.7),
+                              width: 2,
+                            ),
+                            color: K.acc.withValues(alpha: 0.05),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
       },
     );
   }
 }
 
 class _EditGestures extends StatelessWidget {
-  const _EditGestures({required this.child, required this.selected, required this.onTap, required this.onMoveStart, required this.onMoveUpdate, required this.onMoveEnd});
+  const _EditGestures({
+    required this.child,
+    required this.selected,
+    required this.onTap,
+    required this.onMoveStart,
+    required this.onMoveUpdate,
+    required this.onMoveEnd,
+  });
 
   final Widget child;
   final bool selected;
@@ -384,7 +495,11 @@ class _EmptyPage extends StatelessWidget {
               Container(
                 width: 72,
                 height: 72,
-                decoration: BoxDecoration(color: K.panel, borderRadius: BorderRadius.circular(22), border: Border.all(color: K.line)),
+                decoration: BoxDecoration(
+                  color: K.panel,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: K.line),
+                ),
                 child: const Icon(Icons.tune_rounded, size: 34, color: K.acc),
               ),
               const SizedBox(height: 18),
@@ -397,7 +512,13 @@ class _EmptyPage extends StatelessWidget {
               ),
               if (onAdd != null) ...[
                 const SizedBox(height: 18),
-                KButton(icon: Icons.add_rounded, label: 'Add controls', on: true, onTap: onAdd, size: 44),
+                KButton(
+                  icon: Icons.add_rounded,
+                  label: 'Add controls',
+                  on: true,
+                  onTap: onAdd,
+                  size: 44,
+                ),
               ],
             ],
           ),

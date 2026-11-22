@@ -13,7 +13,12 @@ import 'udp.dart';
 enum ClientState { idle, connecting, ready, failed }
 
 class OscQueryClient {
-  OscQueryClient({this.onReady, this.onFailed, this.onTreeChanged, this.onValue});
+  OscQueryClient({
+    this.onReady,
+    this.onFailed,
+    this.onTreeChanged,
+    this.onValue,
+  });
 
   void Function()? onReady;
   void Function(String reason)? onFailed;
@@ -70,10 +75,21 @@ class OscQueryClient {
 
   Future<dynamic> _get(String target, {bool tolerateMissing = false}) async {
     final addr = address;
-    final client = _http ??= HttpClient()..connectionTimeout = const Duration(seconds: 4);
-    final q = target.contains('?') ? target.substring(target.indexOf('?') + 1) : null;
-    final path = target.contains('?') ? target.substring(0, target.indexOf('?')) : target;
-    final uri = Uri(scheme: 'http', host: addr?.address ?? host, port: httpPort, path: path, query: q);
+    final client = _http ??= HttpClient()
+      ..connectionTimeout = const Duration(seconds: 4);
+    final q = target.contains('?')
+        ? target.substring(target.indexOf('?') + 1)
+        : null;
+    final path = target.contains('?')
+        ? target.substring(0, target.indexOf('?'))
+        : target;
+    final uri = Uri(
+      scheme: 'http',
+      host: addr?.address ?? host,
+      port: httpPort,
+      path: path,
+      query: q,
+    );
     final req = await client.getUrl(uri).timeout(const Duration(seconds: 5));
     final res = await req.close().timeout(const Duration(seconds: 5));
     if (res.statusCode == 204) {
@@ -89,7 +105,9 @@ class OscQueryClient {
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in res.timeout(const Duration(seconds: 8))) {
       bytes.add(chunk);
-      if (bytes.length > _maxReply) throw const HttpException('reply too large');
+      if (bytes.length > _maxReply) {
+        throw const HttpException('reply too large');
+      }
     }
     return jsonDecode(utf8.decode(bytes.takeBytes(), allowMalformed: true));
   }
@@ -109,7 +127,9 @@ class OscQueryClient {
       hostName = strOf(info['NAME']);
       oscPort = intOf(info['OSC_PORT'], 0);
       final listen = mapOf(info['EXTENSIONS'])['LISTEN'] == true;
-      final wsPort = info.containsKey('WS_PORT') ? intOf(info['WS_PORT'], httpPort) : httpPort;
+      final wsPort = info.containsKey('WS_PORT')
+          ? intOf(info['WS_PORT'], httpPort)
+          : httpPort;
       if (listen) unawaited(_openSocket(wsPort, gen));
       final root = mapOf(await _get('/'));
       if (gen != _generation) return;
@@ -125,7 +145,9 @@ class OscQueryClient {
   }
 
   static String _explain(Object e) {
-    if (e is SocketException) return 'Cannot reach the device (${e.osError?.message ?? e.message})';
+    if (e is SocketException) {
+      return 'Cannot reach the device (${e.osError?.message ?? e.message})';
+    }
     if (e is TimeoutException) return 'The device does not answer';
     if (e is FormatException) return 'Not OSCQuery';
     return '$e';
@@ -133,7 +155,8 @@ class OscQueryClient {
 
   Future<void> _openSocket(int port, int gen) async {
     try {
-      final ws = await WebSocket.connect('ws://${address!.address}:$port/').timeout(const Duration(seconds: 4));
+      final ws = await WebSocket.connect('ws://${address!.address}:$port/')
+          .timeout(const Duration(seconds: 4));
       if (gen != _generation) {
         unawaited(ws.close());
         return;
@@ -152,7 +175,12 @@ class OscQueryClient {
             try {
               final o = mapOf(jsonDecode(data));
               final c = strOf(o['COMMAND']);
-              if (c == 'PATH_ADDED' || c == 'PATH_REMOVED' || c == 'PATH_RENAMED' || c == 'PATH_CHANGED') refresh();
+              if (c == 'PATH_ADDED' ||
+                  c == 'PATH_REMOVED' ||
+                  c == 'PATH_RENAMED' ||
+                  c == 'PATH_CHANGED') {
+                refresh();
+              }
             } on Object {
               // not for us
             }
@@ -264,17 +292,34 @@ class OscQueryClient {
   bool write(String path, List<dynamic> values) {
     final n = tree.find(path);
     final addr = address;
-    if (state != ClientState.ready || n == null || n.type.isEmpty || addr == null || oscPort == 0) return false;
+    if (state != ClientState.ready ||
+        n == null ||
+        n.type.isEmpty ||
+        addr == null ||
+        oscPort == 0) {
+      return false;
+    }
     if (n.access != 0 && n.access & 2 == 0) return false;
-    if (n.type != 'N' && values.length != OscMessage.tagsOf(n.type).length) return false;
-    final sent = UdpSender.shared.sendMessage(toMessage(n, values), addr, oscPort);
-    if (sent && n.access & 1 != 0) tree.setValue(path, values); // what it holds now, as far as this client knows
+    if (n.type != 'N' && values.length != OscMessage.tagsOf(n.type).length) {
+      return false;
+    }
+    final sent = UdpSender.shared.sendMessage(
+      toMessage(n, values),
+      addr,
+      oscPort,
+    );
+    if (sent && n.access & 1 != 0) {
+      tree.setValue(
+        path,
+        values,
+      ); // what it holds now, as far as this client knows
+    }
     return sent;
   }
 
   static List<dynamic> toJsonValues(OscMessage m) => [
-        for (final v in m.args) v is Uint8List ? null : v,
-      ];
+    for (final v in m.args) v is Uint8List ? null : v,
+  ];
 
   static OscMessage toMessage(RemoteNode n, List<dynamic> values) {
     if (n.type == 'N') return OscMessage(n.path, 'N', const [null]);

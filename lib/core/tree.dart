@@ -61,10 +61,14 @@ class RemoteNode {
   /// A parameter a control can show (a one-argument type); null for the rest.
   ParamInfo? toParamInfo() {
     if (type.length != 1) return null;
-    if (kind == 'signal' && type == 'N') return null; // an event with nothing to show
+    if (kind == 'signal' && type == 'N') {
+      return null; // an event with nothing to show
+    }
     final isSignal = kind == 'signal';
     final r = range.isNotEmpty ? mapOf(range[0]) : <String, dynamic>{};
-    final label = name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
+    final label = name.isEmpty
+        ? name
+        : name[0].toUpperCase() + name.substring(1);
     final acc = isSignal ? 1 : (access != 0 ? access : 3);
     final readable = acc & 1 != 0, writable = acc & 2 != 0;
     final Object? def = defaultValue.isNotEmpty ? defaultValue[0] : null;
@@ -72,27 +76,64 @@ class RemoteNode {
     final t = type;
     if (t == 'f' || t == 'd' || t == 'i' || t == 'h') {
       final isInt = t == 'i' || t == 'h';
-      final bounded = r['MIN'] is num && r['MAX'] is num && (r['MAX'] as num) > (r['MIN'] as num);
+      final bounded =
+          r['MIN'] is num &&
+          r['MAX'] is num &&
+          (r['MAX'] as num) > (r['MIN'] as num);
       final lo = bounded ? (r['MIN'] as num).toDouble() : 0.0;
       final hi = bounded ? (r['MAX'] as num).toDouble() : 1.0;
       return ParamInfo(
-        path: path, label: label, type: isInt ? ParamType.int : ParamType.float,
-        canRead: readable, canWrite: writable, signal: isSignal, min: lo, max: hi,
-        step: isInt ? 1 : (hi - lo) / 100.0, unbounded: !bounded, unit: u, defaultValue: def, resetPath: resetPath,
+        path: path,
+        label: label,
+        type: isInt ? ParamType.int : ParamType.float,
+        canRead: readable,
+        canWrite: writable,
+        signal: isSignal,
+        min: lo,
+        max: hi,
+        step: isInt ? 1 : (hi - lo) / 100.0,
+        unbounded: !bounded,
+        unit: u,
+        defaultValue: def,
+        resetPath: resetPath,
       );
     }
     if (t == 'T' || t == 'F') {
-      return ParamInfo(path: path, label: label, type: ParamType.bool, canRead: readable, canWrite: writable, signal: isSignal, unit: u, defaultValue: def, resetPath: resetPath);
+      return ParamInfo(
+        path: path,
+        label: label,
+        type: ParamType.bool,
+        canRead: readable,
+        canWrite: writable,
+        signal: isSignal,
+        unit: u,
+        defaultValue: def,
+        resetPath: resetPath,
+      );
     }
     if (t == 's') {
       final vals = listOf(r['VALS']);
       return ParamInfo(
-        path: path, label: label, type: vals.isEmpty ? ParamType.text : ParamType.choice,
-        canRead: readable, canWrite: writable, signal: isSignal, choices: [for (final v in vals) strOf(v)], defaultValue: def, resetPath: resetPath,
+        path: path,
+        label: label,
+        type: vals.isEmpty ? ParamType.text : ParamType.choice,
+        canRead: readable,
+        canWrite: writable,
+        signal: isSignal,
+        choices: [for (final v in vals) strOf(v)],
+        defaultValue: def,
+        resetPath: resetPath,
       );
     }
     if (t == 'N') {
-      return ParamInfo(path: path, label: label, type: ParamType.trigger, canRead: false, canWrite: true, resetPath: resetPath);
+      return ParamInfo(
+        path: path,
+        label: label,
+        type: ParamType.trigger,
+        canRead: false,
+        canWrite: true,
+        resetPath: resetPath,
+      );
     }
     return null;
   }
@@ -108,7 +149,9 @@ class RemoteTree {
   }
 
   bool load(Json json) {
-    if (!json.containsKey('FULL_PATH') && !json.containsKey('CONTENTS')) return false;
+    if (!json.containsKey('FULL_PATH') && !json.containsKey('CONTENTS')) {
+      return false;
+    }
     final node = RemoteNode('');
     if (!_parse(json, node, 0)) return false;
     if (node.path.isEmpty) node.path = '/';
@@ -123,7 +166,9 @@ class RemoteTree {
     return List.filled(arguments < 1 ? 1 : arguments, v);
   }
 
-  static List<String> _strings(Object? v, int arguments) => [for (final e in _perArgument(v, arguments)) e is String ? e : ''];
+  static List<String> _strings(Object? v, int arguments) => [
+    for (final e in _perArgument(v, arguments)) e is String ? e : '',
+  ];
 
   static bool _parse(Json o, RemoteNode out, int depth) {
     if (depth > 64) return false;
@@ -132,7 +177,9 @@ class RemoteTree {
     out.description = strOf(o['DESCRIPTION']);
     out.resetPath = strOf(o['NYXMAP_RESET']);
     out.access = clampI(intOf(o['ACCESS'], 0), 0, 3);
-    if (!o.containsKey('CONTENTS') && !o.containsKey('VALUE') && out.type.isNotEmpty) {
+    if (!o.containsKey('CONTENTS') &&
+        !o.containsKey('VALUE') &&
+        out.type.isNotEmpty) {
       out.kind = out.access == 2 ? 'action' : (out.access == 1 ? 'signal' : '');
     }
     final args = OscTypeCount.of(out.type);
@@ -146,7 +193,9 @@ class RemoteTree {
       if (e.value is! Map) continue;
       final child = RemoteNode(e.key);
       if (!_parse(mapOf(e.value), child, depth + 1)) return false;
-      if (child.path.isEmpty) child.path = '${out.path == '/' ? '' : out.path}/${e.key}';
+      if (child.path.isEmpty) {
+        child.path = '${out.path == '/' ? '' : out.path}/${e.key}';
+      }
       out.children[e.key] = child;
     }
     return true;
@@ -211,5 +260,6 @@ class RemoteTree {
 
 class OscTypeCount {
   /// The arguments of a type tag string (the brackets of an array not counted).
-  static int of(String type) => type.split('').where((c) => c != '[' && c != ']').length;
+  static int of(String type) =>
+      type.split('').where((c) => c != '[' && c != ']').length;
 }

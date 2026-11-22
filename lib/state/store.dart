@@ -16,7 +16,8 @@ class Store extends ChangeNotifier {
   final List<ViewDoc> views = [];
   String activeView = '';
   int nextId = 1;
-  int revision = 0; // changes with every change of the page (layout or settings)
+  int revision =
+      0; // changes with every change of the page (layout or settings)
   int viewsRevision = 0;
 
   final List<List<Control>> _undo = [], _redo = [];
@@ -43,7 +44,9 @@ class Store extends ChangeNotifier {
   /// Call before a change. Changes with the same [key] within a second are one step (a slider dragged in the inspector).
   void checkpoint([String key = '']) {
     final now = DateTime.now();
-    if (key.isNotEmpty && key == _lastKey && now.difference(_lastAt).inMilliseconds < 1200) {
+    if (key.isNotEmpty &&
+        key == _lastKey &&
+        now.difference(_lastAt).inMilliseconds < 1200) {
       _lastAt = now;
       return;
     }
@@ -172,10 +175,14 @@ class Store extends ChangeNotifier {
 
   int addPage([String name = '']) {
     final names = [for (final p in pagesOf(controls)) p.name];
-    final g = Control(kind: ControlKind.group, name: uniqueName(name.isEmpty ? 'Page' : name, names))
-      ..id = nextId++
-      ..gw = 12
-      ..gh = 1;
+    final g =
+        Control(
+            kind: ControlKind.group,
+            name: uniqueName(name.isEmpty ? 'Page' : name, names),
+          )
+          ..id = nextId++
+          ..gw = 12
+          ..gh = 1;
     controls.add(g);
     keyAll(controls);
     return g.id;
@@ -188,13 +195,19 @@ class Store extends ChangeNotifier {
 
   /// Empties a page (page 0: what is on no page); the page stays. How many controls went.
   int clearPage(int page) {
-    final ids = [for (final c in pageItems(controls, page)) if (!(c.isGroup && page == 0)) c.id];
+    final ids = [
+      for (final c in pageItems(controls, page))
+        if (!(c.isGroup && page == 0)) c.id,
+    ];
     return remove(ids);
   }
 
   /// Moves a page one place (-1 before, 1 after) among the pages.
   bool movePage(int page, int delta) {
-    final tops = [for (final c in controls) if (c.isGroup && c.group == 0) c];
+    final tops = [
+      for (final c in controls)
+        if (c.isGroup && c.group == 0) c,
+    ];
     final i = tops.indexWhere((c) => c.id == page);
     final j = i + delta;
     if (i < 0 || j < 0 || j >= tops.length) return false;

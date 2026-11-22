@@ -36,7 +36,8 @@ class UdpSender {
     }
   }
 
-  bool sendMessage(OscMessage m, InternetAddress address, int port) => send(m.encode(), address, port);
+  bool sendMessage(OscMessage m, InternetAddress address, int port) =>
+      send(m.encode(), address, port);
 
   void close() {
     _socket?.close();
@@ -50,9 +51,13 @@ Future<InternetAddress?> resolveHost(String host) async {
   final literal = InternetAddress.tryParse(host);
   if (literal != null) return literal;
   try {
-    final found = await InternetAddress.lookup(host).timeout(const Duration(seconds: 4));
+    final found = await InternetAddress.lookup(host)
+        .timeout(const Duration(seconds: 4));
     if (found.isEmpty) return null;
-    return found.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => found.first);
+    return found.firstWhere(
+      (a) => a.type == InternetAddressType.IPv4,
+      orElse: () => found.first,
+    );
   } on Object {
     return null;
   }

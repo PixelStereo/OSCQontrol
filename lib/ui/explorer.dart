@@ -21,7 +21,13 @@ class DropPayload {
 }
 
 class Explorer extends StatefulWidget {
-  const Explorer({super.key, this.onDone, this.onPick, this.draggable = false, this.dense = false});
+  const Explorer({
+    super.key,
+    this.onDone,
+    this.onPick,
+    this.draggable = false,
+    this.dense = false,
+  });
 
   /// Called after something was put on the page (a phone closes the explorer).
   final VoidCallback? onDone;
@@ -62,7 +68,9 @@ class _ExplorerState extends State<Explorer> {
 
   bool _controllable(RemoteNode n) {
     final i = n.toParamInfo();
-    return i != null && i.type != ParamType.text && !(i.type == ParamType.trigger && !i.canWrite);
+    return i != null &&
+        i.type != ParamType.text &&
+        !(i.type == ParamType.trigger && !i.canWrite);
   }
 
   // ---- what is shown
@@ -70,7 +78,9 @@ class _ExplorerState extends State<Explorer> {
   List<_Entry> _entries(Device d, String filter) {
     final out = <_Entry>[];
     final f = filter.toLowerCase();
-    bool matches(RemoteNode n) => n.path.toLowerCase().contains(f) || n.description.toLowerCase().contains(f);
+    bool matches(RemoteNode n) =>
+        n.path.toLowerCase().contains(f) ||
+        n.description.toLowerCase().contains(f);
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
@@ -95,7 +105,9 @@ class _ExplorerState extends State<Explorer> {
     if (_selecting) {
       setState(() {
         final k = _key(d.id, n.path);
-        if (_picked.remove(k) == null && _controllable(n)) _picked[k] = (d.id, n.path);
+        if (_picked.remove(k) == null && _controllable(n)) {
+          _picked[k] = (d.id, n.path);
+        }
       });
       return;
     }
@@ -107,7 +119,8 @@ class _ExplorerState extends State<Explorer> {
     final i = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => _AddSheet(app: app, scope: d.id, node: n, widgets: widgets),
+      builder: (ctx) =>
+          _AddSheet(app: app, scope: d.id, node: n, widgets: widgets),
     );
     if (i == null) return;
     final id = app.addParam(d.id, n.path, widget: i >= 0 ? widgets[i] : '');
@@ -139,10 +152,14 @@ class _ExplorerState extends State<Explorer> {
       app.say('Nothing to add in ${n.name}');
       return;
     }
-    final c = await choose(context, '${n.name.isEmpty ? d.name : n.name}: $count controls', [
-      ('In a section of this page', 'A title, then the controls'),
-      ('In a page of their own', 'A new page named after it'),
-    ]);
+    final c = await choose(
+      context,
+      '${n.name.isEmpty ? d.name : n.name}: $count controls',
+      [
+        ('In a section of this page', 'A title, then the controls'),
+        ('In a page of their own', 'A new page named after it'),
+      ],
+    );
     if (c == null) return;
     final added = app.addNode(d.id, n.path, asPage: c == 1);
     app.say('Added $added controls');
@@ -172,15 +189,27 @@ class _ExplorerState extends State<Explorer> {
   }
 
   Future<void> _addMacro() async {
-    final i = await choose(context, 'One control for ${_targets.length} parameters', [
-      ('Fader', 'Its position goes to every parameter, each in its own range'),
-      ('Switch', 'On and off for all of them'),
-      ('Scene button', 'Sends the high values once when pressed'),
-      ('Hold button', 'High values while held, low ones when let go'),
-    ]);
+    final i = await choose(
+      context,
+      'One control for ${_targets.length} parameters',
+      [
+        (
+          'Fader',
+          'Its position goes to every parameter, each in its own range',
+        ),
+        ('Switch', 'On and off for all of them'),
+        ('Scene button', 'Sends the high values once when pressed'),
+        ('Hold button', 'High values while held, low ones when let go'),
+      ],
+    );
     if (i == null) return;
-    final id = app.addMacro(_targets, const ['slider', 'switch', 'button', 'hold'][i]);
-    _finishSelect(id != 0 ? 'Added a multi-target control' : 'Nothing there can be set');
+    final id = app.addMacro(
+      _targets,
+      const ['slider', 'switch', 'button', 'hold'][i],
+    );
+    _finishSelect(
+      id != 0 ? 'Added a multi-target control' : 'Nothing there can be set',
+    );
   }
 
   void _finishSelect(String text) {
@@ -213,7 +242,9 @@ class _ExplorerState extends State<Explorer> {
           if (d.kind == DeviceKind.osc) rows.add(_addPointRow(d));
           if (d.ready || d.kind == DeviceKind.osc) {
             final entries = _entries(d, f);
-            if (entries.isEmpty && d.kind == DeviceKind.query && f.isEmpty) rows.add(_note('Nothing in its namespace.'));
+            if (entries.isEmpty && d.kind == DeviceKind.query && f.isEmpty) {
+              rows.add(_note('Nothing in its namespace.'));
+            }
             for (final e in entries) {
               rows.add(_nodeRow(d, e));
             }
@@ -223,29 +254,55 @@ class _ExplorerState extends State<Explorer> {
             rows.add(_note('Connecting…'));
           }
         }
-        final nearby = app.devices.nearby.values.where((s) => !devices.any((d) => d.kind == DeviceKind.osc && d.host == s.host && d.port == s.port)).toList();
+        final nearby = app.devices.nearby.values
+            .where(
+              (s) => !devices.any(
+                (d) =>
+                    d.kind == DeviceKind.osc &&
+                    d.host == s.host &&
+                    d.port == s.port,
+              ),
+            )
+            .toList();
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 10, 6),
               child: Row(
                 children: [
-                  Expanded(child: Text(widget.onPick != null ? 'Pick a parameter' : 'Devices', style: K.label(size: 22))),
+                  Expanded(
+                    child: Text(
+                      widget.onPick != null ? 'Pick a parameter' : 'Devices',
+                      style: K.label(size: 22),
+                    ),
+                  ),
                   if (widget.onPick == null)
                     KButton(
-                    icon: _selecting ? Icons.check_circle_rounded : Icons.checklist_rounded,
-                    on: _selecting,
-                    size: 38,
-                    tooltip: 'Select several',
-                    onTap: () => setState(() {
-                      _selecting = !_selecting;
-                      _picked.clear();
-                    }),
-                  ),
+                      icon: _selecting
+                          ? Icons.check_circle_rounded
+                          : Icons.checklist_rounded,
+                      on: _selecting,
+                      size: 38,
+                      tooltip: 'Select several',
+                      onTap: () => setState(() {
+                        _selecting = !_selecting;
+                        _picked.clear();
+                      }),
+                    ),
                   if (widget.onPick == null) const SizedBox(width: 6),
-                  KButton(icon: Icons.refresh_rounded, size: 38, tooltip: 'Search the network again', onTap: () => app.devices.rescan()),
+                  KButton(
+                    icon: Icons.refresh_rounded,
+                    size: 38,
+                    tooltip: 'Search the network again',
+                    onTap: () => app.devices.rescan(),
+                  ),
                   const SizedBox(width: 6),
-                  KButton(icon: Icons.add_rounded, label: 'Device', size: 38, onTap: () => showAddDevice(context, app)),
+                  KButton(
+                    icon: Icons.add_rounded,
+                    label: 'Device',
+                    size: 38,
+                    onTap: () => showAddDevice(context, app),
+                  ),
                 ],
               ),
             ),
@@ -257,11 +314,19 @@ class _ExplorerState extends State<Explorer> {
                 autocorrect: false,
                 decoration: InputDecoration(
                   hintText: 'Filter the addresses',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: K.dim),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: K.dim,
+                  ),
                   suffixIcon: f.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18, color: K.dim),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: K.dim,
+                          ),
                           onPressed: () => setState(_find.clear),
                         ),
                 ),
@@ -275,18 +340,31 @@ class _ExplorerState extends State<Explorer> {
                       children: [
                         ...rows,
                         if (nearby.isNotEmpty) ...[
-                          Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text('OSC ON THE NETWORK', style: K.caption(size: 11))),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                            child: Text(
+                              'OSC ON THE NETWORK',
+                              style: K.caption(size: 11),
+                            ),
+                          ),
                           for (final s in nearby)
                             ListTile(
                               dense: true,
-                              leading: const Icon(Icons.sensors_rounded, color: K.dim),
+                              leading: const Icon(
+                                Icons.sensors_rounded,
+                                color: K.dim,
+                              ),
                               title: Text(s.name),
                               subtitle: Text('${s.host}:${s.port}'),
                               trailing: KButton(
                                 icon: Icons.add_rounded,
                                 size: 34,
                                 onTap: () {
-                                  final id = app.devices.addOscDevice(s.name, s.host, s.port);
+                                  final id = app.devices.addOscDevice(
+                                    s.name,
+                                    s.host,
+                                    s.port,
+                                  );
                                   setState(() => _devicesOpen.add(id));
                                 },
                               ),
@@ -303,53 +381,75 @@ class _ExplorerState extends State<Explorer> {
   }
 
   Widget _empty() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.wifi_find_rounded, size: 44, color: K.dim),
-              const SizedBox(height: 14),
-              Text('Looking for devices…', style: K.label(size: 18)),
-              const SizedBox(height: 8),
-              Text(
-                'OSCQuery devices of your network appear here by themselves. Allow Kadran to use the local network when iOS asks. You can also add one by its address.',
-                textAlign: TextAlign.center,
-                style: K.label(size: 14, color: K.dim, weight: FontWeight.w400),
-              ),
-              const SizedBox(height: 16),
-              KButton(icon: Icons.add_rounded, label: 'Add a device', size: 42, onTap: () => showAddDevice(context, app)),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.wifi_find_rounded, size: 44, color: K.dim),
+          const SizedBox(height: 14),
+          Text('Looking for devices…', style: K.label(size: 18)),
+          const SizedBox(height: 8),
+          Text(
+            'OSCQuery devices of your network appear here by themselves. Allow Kadran to use the local network when iOS asks. You can also add one by its address.',
+            textAlign: TextAlign.center,
+            style: K.label(size: 14, color: K.dim, weight: FontWeight.w400),
           ),
-        ),
-      );
+          const SizedBox(height: 16),
+          KButton(
+            icon: Icons.add_rounded,
+            label: 'Add a device',
+            size: 42,
+            onTap: () => showAddDevice(context, app),
+          ),
+        ],
+      ),
+    ),
+  );
 
-  Widget _note(String text) => Padding(padding: const EdgeInsets.fromLTRB(44, 4, 16, 8), child: Text(text, style: K.label(size: 13, color: K.dim, weight: FontWeight.w400)));
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(44, 4, 16, 8),
+    child: Text(
+      text,
+      style: K.label(size: 13, color: K.dim, weight: FontWeight.w400),
+    ),
+  );
 
   Color _stateColor(DeviceState s) => switch (s) {
-        DeviceState.ready => K.ok,
-        DeviceState.connecting => K.warn,
-        DeviceState.failed => K.bad,
-        DeviceState.idle => K.dim2,
-      };
+    DeviceState.ready => K.ok,
+    DeviceState.connecting => K.warn,
+    DeviceState.failed => K.bad,
+    DeviceState.idle => K.dim2,
+  };
 
   Widget _deviceRow(Device d) {
     final open = _devicesOpen.contains(d.id) || _find.text.isNotEmpty;
     return InkWell(
       onTap: () {
-        setState(() => open ? _devicesOpen.remove(d.id) : _devicesOpen.add(d.id));
-        if (d.kind == DeviceKind.query && (d.state == DeviceState.failed || d.state == DeviceState.idle)) app.devices.open(d.id);
+        setState(
+          () => open ? _devicesOpen.remove(d.id) : _devicesOpen.add(d.id),
+        );
+        if (d.kind == DeviceKind.query &&
+            (d.state == DeviceState.failed || d.state == DeviceState.idle)) {
+          app.devices.open(d.id);
+        }
       },
       child: Container(
         height: 54,
         padding: const EdgeInsets.only(left: 14, right: 4),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: K.line, width: 0.5))),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: K.line, width: 0.5)),
+        ),
         child: Row(
           children: [
             Container(
               width: 9,
               height: 9,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: _stateColor(d.state), boxShadow: d.ready ? K.glow(K.ok, blur: 6, alpha: 0.6) : null),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _stateColor(d.state),
+                boxShadow: d.ready ? K.glow(K.ok, blur: 6, alpha: 0.6) : null,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -357,20 +457,41 @@ class _ExplorerState extends State<Explorer> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: K.label(size: 16)),
-                  Text('${d.kind == DeviceKind.osc ? 'OSC · ' : ''}${d.where}', maxLines: 1, overflow: TextOverflow.ellipsis, style: K.caption(size: 11.5)),
+                  Text(
+                    d.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.label(size: 16),
+                  ),
+                  Text(
+                    '${d.kind == DeviceKind.osc ? 'OSC · ' : ''}${d.where}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.caption(size: 11.5),
+                  ),
                 ],
               ),
             ),
-            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: K.dim),
+            Icon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: K.dim,
+            ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_horiz_rounded, color: K.dim),
               color: K.panel2,
               onSelected: (v) => _deviceMenu(d, v),
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'rename', child: Text('Rename')),
-                if (d.kind == DeviceKind.query) const PopupMenuItem(value: 'reconnect', child: Text('Reconnect')),
-                if (d.kind == DeviceKind.osc) const PopupMenuItem(value: 'point', child: Text('Add an address')),
+                if (d.kind == DeviceKind.query)
+                  const PopupMenuItem(
+                    value: 'reconnect',
+                    child: Text('Reconnect'),
+                  ),
+                if (d.kind == DeviceKind.osc)
+                  const PopupMenuItem(
+                    value: 'point',
+                    child: Text('Add an address'),
+                  ),
                 const PopupMenuItem(value: 'remove', child: Text('Remove')),
               ],
             ),
@@ -390,19 +511,29 @@ class _ExplorerState extends State<Explorer> {
       case 'point':
         await showAddPoint(context, app, d);
       case 'remove':
-        if (!app.devices.remove(d.id)) app.say('A control still shows ${d.name}: remove it from the page first');
+        if (!app.devices.remove(d.id)) {
+          app.say(
+            'A control still shows ${d.name}: remove it from the page first',
+          );
+        }
     }
   }
 
   Widget _addPointRow(Device d) => InkWell(
-        onTap: () => showAddPoint(context, app, d),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.only(left: 40),
-          alignment: Alignment.centerLeft,
-          child: Row(children: [const Icon(Icons.add_rounded, size: 18, color: K.acc), const SizedBox(width: 8), Text('Address…', style: K.label(size: 14, color: K.acc))]),
-        ),
-      );
+    onTap: () => showAddPoint(context, app, d),
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 40),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: [
+          const Icon(Icons.add_rounded, size: 18, color: K.acc),
+          const SizedBox(width: 8),
+          Text('Address…', style: K.label(size: 14, color: K.acc)),
+        ],
+      ),
+    ),
+  );
 
   Widget _nodeRow(Device d, _Entry e) {
     final n = e.node;
@@ -423,25 +554,57 @@ class _ExplorerState extends State<Explorer> {
         child: Row(
           children: [
             if (_selecting && leaf)
-              Padding(padding: const EdgeInsets.only(right: 8), child: Icon(picked ? Icons.check_circle_rounded : Icons.circle_outlined, size: 22, color: picked ? K.acc : (ok ? K.dim : K.dim2)))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(
+                  picked ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 22,
+                  color: picked ? K.acc : (ok ? K.dim : K.dim2),
+                ),
+              )
             else
-              SizedBox(width: 22, child: leaf ? null : Icon(open ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded, size: 20, color: K.dim)),
+              SizedBox(
+                width: 22,
+                child: leaf
+                    ? null
+                    : Icon(
+                        open
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 20,
+                        color: K.dim,
+                      ),
+              ),
             Expanded(
               child: Text(
                 n.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: K.label(size: 15, color: ok ? (leaf ? K.text : K.text) : K.dim2, weight: leaf ? FontWeight.w400 : FontWeight.w600),
+                style: K.label(
+                  size: 15,
+                  color: ok ? (leaf ? K.text : K.text) : K.dim2,
+                  weight: leaf ? FontWeight.w400 : FontWeight.w600,
+                ),
               ),
             ),
-            if (tag.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: Text(_tagName(n), style: K.mono)),
+            if (tag.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(_tagName(n), style: K.mono),
+              ),
             if (!_selecting && ok && widget.onPick == null)
               SizedBox(
                 width: 44,
                 height: 44,
                 child: IconButton(
                   padding: EdgeInsets.zero,
-                  icon: Icon(leaf ? Icons.add_circle_outline_rounded : Icons.library_add_outlined, size: 22, color: K.acc),
+                  icon: Icon(
+                    leaf
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.library_add_outlined,
+                    size: 22,
+                    color: K.acc,
+                  ),
                   tooltip: leaf ? 'Add to the page' : 'Add all of it',
                   onPressed: () => _quickAdd(d, n),
                 ),
@@ -458,7 +621,11 @@ class _ExplorerState extends State<Explorer> {
           offset: const Offset(-60, -24),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(color: K.acc, borderRadius: BorderRadius.circular(12), boxShadow: K.glow(K.acc, blur: 16)),
+            decoration: BoxDecoration(
+              color: K.acc,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: K.glow(K.acc, blur: 16),
+            ),
             child: Text(n.name, style: K.label(size: 15, color: K.onAcc)),
           ),
         ),
@@ -491,11 +658,25 @@ class _ExplorerState extends State<Explorer> {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Expanded(child: Text(n == 0 ? 'Select parameters' : '$n selected', style: K.label(size: 15))),
-              if (n >= 2) KButton(label: 'One control', size: 38, onTap: _addMacro),
-              if (_canPad) ...[const SizedBox(width: 8), KButton(label: 'XY pad', size: 38, onTap: _addPad)],
+              Expanded(
+                child: Text(
+                  n == 0 ? 'Select parameters' : '$n selected',
+                  style: K.label(size: 15),
+                ),
+              ),
+              if (n >= 2)
+                KButton(label: 'One control', size: 38, onTap: _addMacro),
+              if (_canPad) ...[
+                const SizedBox(width: 8),
+                KButton(label: 'XY pad', size: 38, onTap: _addPad),
+              ],
               const SizedBox(width: 8),
-              KButton(label: n == 0 ? 'Add' : 'Add $n', on: n > 0, size: 38, onTap: n == 0 ? null : _addSelected),
+              KButton(
+                label: n == 0 ? 'Add' : 'Add $n',
+                on: n > 0,
+                size: 38,
+                onTap: n == 0 ? null : _addSelected,
+              ),
             ],
           ),
         ),
@@ -505,7 +686,12 @@ class _ExplorerState extends State<Explorer> {
 }
 
 class _AddSheet extends StatelessWidget {
-  const _AddSheet({required this.app, required this.scope, required this.node, required this.widgets});
+  const _AddSheet({
+    required this.app,
+    required this.scope,
+    required this.node,
+    required this.widgets,
+  });
 
   final AppState app;
   final int scope;
@@ -525,11 +711,25 @@ class _AddSheet extends StatelessWidget {
             Text(node.name, style: K.label(size: 20)),
             const SizedBox(height: 2),
             Text(node.path, style: K.mono),
-            if (node.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(node.description, style: K.label(size: 13.5, color: K.dim, weight: FontWeight.w400))),
+            if (node.description.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  node.description,
+                  style: K.label(
+                    size: 13.5,
+                    color: K.dim,
+                    weight: FontWeight.w400,
+                  ),
+                ),
+              ),
             if (info != null && info.isNumber)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('${info.min} to ${info.max}${info.unit.isEmpty ? '' : ' ${info.unit}'}', style: K.caption(size: 12)),
+                child: Text(
+                  '${info.min} to ${info.max}${info.unit.isEmpty ? '' : ' ${info.unit}'}',
+                  style: K.caption(size: 12),
+                ),
               ),
             const SizedBox(height: 14),
             Text('PUT ON THE PAGE AS', style: K.caption(size: 11)),
@@ -539,7 +739,12 @@ class _AddSheet extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (var i = 0; i < widgets.length; i++)
-                  KButton(label: Control.widgetNames[widgets[i]] ?? widgets[i], size: 44, on: i == 0, onTap: () => Navigator.pop(context, i)),
+                  KButton(
+                    label: Control.widgetNames[widgets[i]] ?? widgets[i],
+                    size: 44,
+                    on: i == 0,
+                    onTap: () => Navigator.pop(context, i),
+                  ),
               ],
             ),
           ],

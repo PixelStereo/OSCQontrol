@@ -39,7 +39,15 @@ class _Eager extends OneSequenceGestureRecognizer {
 }
 
 class TouchSurface extends StatelessWidget {
-  const TouchSurface({super.key, required this.child, this.onDown, this.onMove, this.onUp, this.onCancel, this.enabled = true});
+  const TouchSurface({
+    super.key,
+    required this.child,
+    this.onDown,
+    this.onMove,
+    this.onUp,
+    this.onCancel,
+    this.enabled = true,
+  });
 
   final Widget child;
   final TouchCallback? onDown, onMove, onUp, onCancel;
@@ -48,24 +56,29 @@ class TouchSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!enabled) return child;
-    return LayoutBuilder(builder: (context, c) {
-      final size = Size(c.maxWidth.isFinite ? c.maxWidth : 0, c.maxHeight.isFinite ? c.maxHeight : 0);
-      return RawGestureDetector(
-        behavior: HitTestBehavior.opaque,
-        gestures: {
-          _Eager: GestureRecognizerFactoryWithHandlers<_Eager>(
-            () => _Eager(),
-            (r) => r
-              ..size = size
-              ..onDown = onDown
-              ..onMove = onMove
-              ..onUp = onUp
-              ..onCancel = onCancel ?? onUp,
-          ),
-        },
-        child: child,
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        final size = Size(
+          c.maxWidth.isFinite ? c.maxWidth : 0,
+          c.maxHeight.isFinite ? c.maxHeight : 0,
+        );
+        return RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: {
+            _Eager: GestureRecognizerFactoryWithHandlers<_Eager>(
+              () => _Eager(),
+              (r) => r
+                ..size = size
+                ..onDown = onDown
+                ..onMove = onMove
+                ..onUp = onUp
+                ..onCancel = onCancel ?? onUp,
+            ),
+          },
+          child: child,
+        );
+      },
+    );
   }
 }
 
@@ -105,7 +118,13 @@ class DoubleTap {
 
 /// Follows one finger in global coordinates (a drag that must not be taken by a scroll view: a resize handle).
 class GlobalDrag extends StatelessWidget {
-  const GlobalDrag({super.key, required this.child, this.onStart, this.onUpdate, this.onEnd});
+  const GlobalDrag({
+    super.key,
+    required this.child,
+    this.onStart,
+    this.onUpdate,
+    this.onEnd,
+  });
 
   final Widget child;
   final void Function(Offset global)? onStart, onUpdate, onEnd;

@@ -44,7 +44,10 @@ void main() {
   test('the namespace is read and parameters understood', () {
     final info = app.devices.info(dev, '/layer/1/opacity')!;
     expect(info.max, 1);
-    expect(app.devices.info(dev, '/layer/1/blend')!.choices, contains('Screen'));
+    expect(
+      app.devices.info(dev, '/layer/1/blend')!.choices,
+      contains('Screen'),
+    );
     expect(app.devices.info(dev, '/layer/1/clear')!.type.name, 'trigger');
     expect(app.devices.number(dev, '/layer/1/opacity'), closeTo(0.8, 1e-9));
   });
@@ -87,7 +90,11 @@ void main() {
   });
 
   test('a macro sends to all its targets', () async {
-    final id = app.addMacro([(dev, '/layer/1/opacity'), (dev, '/layer/2/opacity'), (dev, '/layer/1/rotate')], 'slider');
+    final id = app.addMacro([
+      (dev, '/layer/1/opacity'),
+      (dev, '/layer/2/opacity'),
+      (dev, '/layer/1/rotate'),
+    ], 'slider');
     final c = app.store.byId(id)!;
     expect(c.targets, hasLength(3));
     app.engine.set(c, 0.5);
@@ -109,14 +116,22 @@ void main() {
 
   test('a filter smooths what is sent', () async {
     final c = app.store.byId(app.addParam(dev, '/layer/1/speed'))!;
-    app.update(c.id, (x) => x.filters = [(FilterStage(FilterKind.weightedAverage)..a = 0.2).toJson()]);
+    app.update(
+      c.id,
+      (x) => x.filters = [
+        (FilterStage(FilterKind.weightedAverage)..a = 0.2).toJson(),
+      ],
+    );
     app.engine.set(c, 0); // the filter starts where its input is
     await until(() => received['/layer/1/speed'] != null);
     app.engine.set(c, 4);
     await Future<void>.delayed(const Duration(milliseconds: 60));
     final first = received['/layer/1/speed']![0] as double;
     expect(first, lessThan(4));
-    await until(() => ((received['/layer/1/speed']![0] as double) - 4).abs() < 0.2, ms: 3000);
+    await until(
+      () => ((received['/layer/1/speed']![0] as double) - 4).abs() < 0.2,
+      ms: 3000,
+    );
   });
 
   test('a node adds the controls it holds', () {
@@ -142,7 +157,13 @@ void main() {
 
   test('a plain OSC device sends what is set', () async {
     final id = app.devices.addOscDevice('Plain', '127.0.0.1', server.oscPort);
-    expect(app.devices.addPoint(id, OscPoint(path: '/layer/2/opacity', type: 'f', min: 0, max: 1)), isTrue);
+    expect(
+      app.devices.addPoint(
+        id,
+        OscPoint(path: '/layer/2/opacity', type: 'f', min: 0, max: 1),
+      ),
+      isTrue,
+    );
     expect(app.devices.addPoint(id, OscPoint(path: 'bad', type: 'f')), isFalse);
     await until(() => app.devices.device(id)!.ready);
     final c = app.store.byId(app.addParam(id, '/layer/2/opacity'))!;

@@ -19,17 +19,54 @@ import 'store.dart';
 
 /// What a new control is by default: the widget of each type, and the size of each widget.
 class Prefs {
-  Prefs({Map<String, String>? widgets, Map<String, List<int>>? sizes, this.keepAwake = true, this.haptics = true, this.sharedPages = true, this.deviceOn = true})
-      : widgets = widgets ?? {'float': 'slim', 'int': 'slim', 'bool': 'switch', 'choice': 'buttons', 'trigger': 'hold'},
-        sizes = sizes ?? {};
+  Prefs({
+    Map<String, String>? widgets,
+    Map<String, List<int>>? sizes,
+    this.keepAwake = true,
+    this.haptics = true,
+    this.sharedPages = true,
+    this.deviceOn = true,
+    this.fitPage = false,
+  }) : widgets =
+           widgets ??
+           {
+             'float': 'slim',
+             'int': 'slim',
+             'bool': 'switch',
+             'choice': 'buttons',
+             'trigger': 'hold',
+           },
+       sizes = sizes ?? {};
 
   Map<String, String> widgets;
   Map<String, List<int>> sizes;
-  bool keepAwake, haptics, sharedPages, deviceOn;
+  bool keepAwake, haptics, sharedPages, deviceOn, fitPage;
 
   static const typeWidgets = <String, List<String>>{
-    'float': ['vfader', 'fader', 'knob', 'number', 'slim', 'vslim', 'meter', 'hmeter', 'readout', 'graph'],
-    'int': ['vfader', 'fader', 'knob', 'number', 'slim', 'vslim', 'meter', 'hmeter', 'readout', 'graph'],
+    'float': [
+      'vfader',
+      'fader',
+      'knob',
+      'number',
+      'slim',
+      'vslim',
+      'meter',
+      'hmeter',
+      'readout',
+      'graph',
+    ],
+    'int': [
+      'vfader',
+      'fader',
+      'knob',
+      'number',
+      'slim',
+      'vslim',
+      'meter',
+      'hmeter',
+      'readout',
+      'graph',
+    ],
     'bool': ['switch', 'led'],
     'choice': ['buttons', 'menu', 'readout'],
     'trigger': ['hold', 'tap'],
@@ -37,11 +74,21 @@ class Prefs {
 
   (int, int) sizeFor(String widget, ControlKind kind) {
     final s = sizes[widget];
-    if (s != null && s.length == 2) return (clampI(s[0], 1, 12), clampI(s[1], 1, 40));
+    if (s != null && s.length == 2) {
+      return (clampI(s[0], 1, 12), clampI(s[1], 1, 40));
+    }
     return Control.defaultSize(widget, kind);
   }
 
-  Json toJson() => {'widgets': widgets, 'sizes': sizes, 'keepAwake': keepAwake, 'haptics': haptics, 'sharedPages': sharedPages, 'deviceOn': deviceOn};
+  Json toJson() => {
+    'widgets': widgets,
+    'sizes': sizes,
+    'keepAwake': keepAwake,
+    'haptics': haptics,
+    'sharedPages': sharedPages,
+    'deviceOn': deviceOn,
+    'fitPage': fitPage,
+  };
 
   static Prefs fromJson(Json o) {
     final p = Prefs();
@@ -59,6 +106,7 @@ class Prefs {
     p.haptics = boolOf(o['haptics'], true);
     p.sharedPages = boolOf(o['sharedPages'], true);
     p.deviceOn = boolOf(o['deviceOn'], true);
+    p.fitPage = boolOf(o['fitPage'], false);
     return p;
   }
 }
@@ -82,13 +130,17 @@ class AppState extends ChangeNotifier {
   // what the operator is doing
   bool editing = false;
   bool phoneLayout = false; // a narrow screen: new tiles are wider so that a finger can play them
-  bool multiSelect = false; // a tap adds to the selection instead of replacing it
+  bool multiSelect =
+      false; // a tap adds to the selection instead of replacing it
   int pageId = 0; // the page shown (a top-level group's id; 0: the controls that are on no page)
   final Set<int> selected = {};
   List<Control> clipboard = [];
   // Kadran's own OSCQuery device (kadran_device.dart tells)
   String selfName = '';
   int selfHttp = 0, selfOsc = 0;
+
+  /// What to do when the app comes back to the front (the network may have changed).
+  final List<Future<void> Function()> resumeHooks = [];
   String notice = '';
   int noticeSerial = 0;
 
@@ -168,6 +220,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectAll() {
+    selected
+      ..clear()
+      ..addAll(pageItems(store.controls, pageId).map((c) => c.id));
+    notifyListeners();
+  }
+
   void clearSelection() {
     if (selected.isEmpty) return;
     selected.clear();
@@ -184,7 +243,9 @@ class AppState extends ChangeNotifier {
   Control? controlFor(int scope, String path, {String widget = ''}) {
     final node = devices.node(scope, path);
     final info = node?.toParamInfo();
-    if (node == null || info == null || info.type == ParamType.text) return null;
+    if (node == null || info == null || info.type == ParamType.text) {
+      return null;
+    }
     final c = Control(name: info.label.isEmpty ? node.name : info.label)
       ..boundScope = scope
       ..boundParam = path
@@ -200,21 +261,46 @@ class AppState extends ChangeNotifier {
           ..max = info.max
           ..step = info.step
           ..unit = info.unit
-          ..def = info.defaultValue is num ? clampD((info.defaultValue as num).toDouble(), info.min, info.max) : info.min;
+          ..def = info.defaultValue is num
+              ? clampD(
+                  (info.defaultValue as num).toDouble(),
+                  info.min,
+                  info.max,
+                )
+              : info.min;
         c.value = devices.number(scope, path) ?? c.def;
-        c.widget = _widgetOr(widget, info.canWrite ? prefs.widgets[info.type == ParamType.int ? 'int' : 'float'] ?? 'slim' : 'meter', ControlKind.slider);
+        c.widget = _widgetOr(
+          widget,
+          info.canWrite
+              ? prefs.widgets[info.type == ParamType.int ? 'int' : 'float'] ??
+                    'slim'
+              : 'meter',
+          ControlKind.slider,
+        );
       case ParamType.bool:
         c.kind = ControlKind.toggle;
-        c.widget = _widgetOr(widget, info.canWrite ? prefs.widgets['bool'] ?? 'switch' : 'led', ControlKind.toggle);
+        c.widget = _widgetOr(
+          widget,
+          info.canWrite ? prefs.widgets['bool'] ?? 'switch' : 'led',
+          ControlKind.toggle,
+        );
       case ParamType.choice:
         c
           ..kind = ControlKind.choice
           ..choices = List.of(info.choices);
-        c.widget = _widgetOr(widget, info.canWrite ? prefs.widgets['choice'] ?? 'buttons' : 'readout', ControlKind.choice);
+        c.widget = _widgetOr(
+          widget,
+          info.canWrite ? prefs.widgets['choice'] ?? 'buttons' : 'readout',
+          ControlKind.choice,
+        );
       case ParamType.trigger:
         if (!info.canWrite) return null;
         c.kind = ControlKind.button;
-        c.widget = _widgetOr(widget, prefs.widgets['trigger'] ?? 'hold', ControlKind.button);
+        c.widget = _widgetOr(
+          widget,
+          prefs.widgets['trigger'] ?? 'hold',
+          ControlKind.button,
+        );
       case ParamType.text:
         return null;
     }
@@ -236,8 +322,14 @@ class AppState extends ChangeNotifier {
       const out = ['vfader', 'fader', 'knob', 'number', 'slim', 'vslim'];
       return info.canWrite ? [...out, ...views] : [...views, ...out];
     }
-    if (info.type == ParamType.choice) return info.canWrite ? const ['buttons', 'menu', 'readout'] : const ['readout'];
-    if (info.type == ParamType.trigger) return info.canWrite ? const ['hold', 'tap'] : const [];
+    if (info.type == ParamType.choice) {
+      return info.canWrite
+          ? const ['buttons', 'menu', 'readout']
+          : const ['readout'];
+    }
+    if (info.type == ParamType.trigger) {
+      return info.canWrite ? const ['hold', 'tap'] : const [];
+    }
     return info.canWrite ? const ['switch', 'led'] : const ['led'];
   }
 
@@ -245,7 +337,12 @@ class AppState extends ChangeNotifier {
     var (w, h) = prefs.sizeFor(c.widgetName, c.kind);
     if (c.kind != ControlKind.group && !prefs.sizes.containsKey(c.widgetName)) {
       (w, h) = Control.phoneSize(c.widgetName, w, h);
-      if (!phoneLayout) w = math.max(2, (w / 2).ceil()); // a tablet: the same touch sizes, half as wide in cells
+      if (!phoneLayout) {
+        w = math.max(
+          2,
+          (w / 2).ceil(),
+        ); // a tablet: the same touch sizes, half as wide in cells
+      }
     }
     c
       ..gw = w
@@ -254,7 +351,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// Puts a parameter on the page. Returns the control's id (0: not possible).
-  int addParam(int scope, String path, {String widget = '', int? page, (int, int)? at}) {
+  int addParam(
+    int scope,
+    String path, {
+    String widget = '',
+    int? page,
+    (int, int)? at,
+  }) {
     final c = controlFor(scope, path, widget: widget);
     if (c == null) return 0;
     _sized(c);
@@ -265,7 +368,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// A pad over two numeric parameters of one device.
-  int addPad(int scope, String pathX, String pathY, {int? page, (int, int)? at}) {
+  int addPad(
+    int scope,
+    String pathX,
+    String pathY, {
+    int? page,
+    (int, int)? at,
+  }) {
     final ix = devices.info(scope, pathX), iy = devices.info(scope, pathY);
     if (ix == null || iy == null || !ix.isNumber || !iy.isNumber) return 0;
     final c = Control(kind: ControlKind.pad, name: '${ix.label} / ${iy.label}')
@@ -289,14 +398,24 @@ class AppState extends ChangeNotifier {
   }
 
   /// One control that sends its value to several parameters, each in its own range: kind slider, switch, button (a scene) or hold.
-  int addMacro(List<(int, String)> targets, String kind, {int? page, (int, int)? at}) {
-    final c = Control(
-      kind: kind == 'switch' ? ControlKind.toggle : (kind == 'button' || kind == 'hold' ? ControlKind.button : ControlKind.slider),
-      name: 'Macro',
-    )
-      ..min = 0
-      ..max = 1
-      ..step = 0.01;
+  int addMacro(
+    List<(int, String)> targets,
+    String kind, {
+    int? page,
+    (int, int)? at,
+  }) {
+    final c =
+        Control(
+            kind: kind == 'switch'
+                ? ControlKind.toggle
+                : (kind == 'button' || kind == 'hold'
+                      ? ControlKind.button
+                      : ControlKind.slider),
+            name: 'Macro',
+          )
+          ..min = 0
+          ..max = 1
+          ..step = 0.01;
     if (kind == 'button') c.widget = 'tap';
     if (kind == 'hold') c.widget = 'hold';
     for (final (scope, path) in targets) {
@@ -339,7 +458,10 @@ class AppState extends ChangeNotifier {
     store.checkpoint();
     var n = 0;
     for (final (scope, path) in targets) {
-      if (c.targets.length >= Control.targetsMax || c.targets.any((t) => t.scope == scope && t.path == path)) continue;
+      if (c.targets.length >= Control.targetsMax ||
+          c.targets.any((t) => t.scope == scope && t.path == path)) {
+        continue;
+      }
       final t = makeTarget(scope, path);
       if (t != null) {
         c.targets.add(t);
@@ -353,7 +475,12 @@ class AppState extends ChangeNotifier {
   /// A tile that is a view of one address talks to another, keeping its place, widget and filters.
   String retarget(int id, int scope, String path) {
     final c = store.byId(id);
-    if (c == null || c.macro || c.boundParam.isEmpty || c.kind == ControlKind.pad) return 'This tile cannot change its address';
+    if (c == null ||
+        c.macro ||
+        c.boundParam.isEmpty ||
+        c.kind == ControlKind.pad) {
+      return 'This tile cannot change its address';
+    }
     final info = devices.info(scope, path);
     if (info == null) return 'Nothing to talk to there';
     final ok = switch (c.kind) {
@@ -385,7 +512,13 @@ class AppState extends ChangeNotifier {
   /// A tile that is a view of one address becomes a multi-target control (that address is its first target and gives the feedback).
   bool toMulti(int id) {
     final c = store.byId(id);
-    if (c == null || c.macro || c.boundParam.isEmpty || c.kind == ControlKind.pad || c.kind == ControlKind.points) return false;
+    if (c == null ||
+        c.macro ||
+        c.boundParam.isEmpty ||
+        c.kind == ControlKind.pad ||
+        c.kind == ControlKind.points) {
+      return false;
+    }
     final t = makeTarget(c.boundScope, c.boundParam);
     if (t == null) return false;
     store.checkpoint();
@@ -421,7 +554,9 @@ class AppState extends ChangeNotifier {
     if (n == null) return 0;
     return devices.device(scope)!.tree.leaves(n).where((l) {
       final i = l.toParamInfo();
-      return i != null && i.type != ParamType.text && !(i.type == ParamType.trigger && !i.canWrite);
+      return i != null &&
+          i.type != ParamType.text &&
+          !(i.type == ParamType.trigger && !i.canWrite);
     }).length;
   }
 
@@ -432,7 +567,9 @@ class AppState extends ChangeNotifier {
     if (d == null || n == null) return 0;
     final leaves = d.tree.leaves(n).where((l) {
       final i = l.toParamInfo();
-      return i != null && i.type != ParamType.text && !(i.type == ParamType.trigger && !i.canWrite);
+      return i != null &&
+          i.type != ParamType.text &&
+          !(i.type == ParamType.trigger && !i.canWrite);
     }).toList();
     if (leaves.isEmpty) return 0;
     store.checkpoint();
@@ -479,7 +616,9 @@ class AppState extends ChangeNotifier {
     if (c == null) return;
     store.checkpoint(coalesce.isEmpty ? '' : '$coalesce:$id');
     change(c);
-    if (c.kind == ControlKind.slider || c.kind == ControlKind.toggle) c.filters = cleanFilters(c.filters);
+    if (c.kind == ControlKind.slider || c.kind == ControlKind.toggle) {
+      c.filters = cleanFilters(c.filters);
+    }
     store.changed();
     engine.bump(id);
   }
@@ -529,7 +668,10 @@ class AppState extends ChangeNotifier {
   void copySelected({bool cut = false}) {
     if (selected.isEmpty) return;
     final ids = store.withChildren(selected);
-    clipboard = [for (final c in store.controls) if (ids.contains(c.id)) c.clone()];
+    clipboard = [
+      for (final c in store.controls)
+        if (ids.contains(c.id)) c.clone(),
+    ];
     if (cut) {
       store.checkpoint();
       store.remove(selected);
@@ -639,7 +781,8 @@ class AppState extends ChangeNotifier {
   Json toDocument() {
     final o = _interfaceJson(store.controls);
     o['views'] = [
-      for (final v in store.views) {..._interfaceJson(v.controls), 'name': v.name},
+      for (final v in store.views)
+        {..._interfaceJson(v.controls), 'name': v.name},
     ];
     o['view'] = store.activeView;
     return o;
@@ -703,7 +846,11 @@ class AppState extends ChangeNotifier {
     store.replace(main.$1, views, strOf(o['view']));
     for (final id in scopes.values) {
       final d = devices.device(id);
-      if (d != null && d.kind == DeviceKind.query && d.state != DeviceState.ready) devices.open(id);
+      if (d != null &&
+          d.kind == DeviceKind.query &&
+          d.state != DeviceState.ready) {
+        devices.open(id);
+      }
     }
     _keepPageValid();
     engine.reindex();
@@ -712,7 +859,8 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String exportText() => const JsonEncoder.withIndent('  ').convert(toDocument());
+  String exportText() =>
+      const JsonEncoder.withIndent('  ').convert(toDocument());
 
   // ---- kept between launches
 
@@ -735,7 +883,11 @@ class AppState extends ChangeNotifier {
   Future<void> saveNow() async {
     try {
       final f = await _store();
-      final doc = toDocument()..['prefs'] = prefs.toJson();
+      final doc = toDocument()
+        ..['prefs'] = prefs.toJson()
+        ..['page'] =
+            pages.where((p) => p.id == pageId).map((p) => p.name).firstOrNull ??
+            '';
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(jsonEncode(doc), flush: true);
       await tmp.rename(f.path);
@@ -751,6 +903,9 @@ class AppState extends ChangeNotifier {
         final o = mapOf(jsonDecode(await f.readAsString()));
         prefs = Prefs.fromJson(mapOf(o['prefs']));
         loadDocument(o);
+        final last = strOf(o['page']);
+        final match = pages.where((p) => p.name == last).firstOrNull;
+        if (match != null) pageId = match.id;
       }
     } on Object catch (e) {
       debugPrint('Kadran: could not read the last interface: $e');

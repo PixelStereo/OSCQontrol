@@ -28,7 +28,10 @@ class _XyPadState extends State<XyPad> {
 
   ControlBodyArgs get a => widget.args;
 
-  Offset _toUnit(Offset p, Size s) => Offset(clamp01(p.dx / math.max(1, s.width)), clamp01(1 - p.dy / math.max(1, s.height)));
+  Offset _toUnit(Offset p, Size s) => Offset(
+    clamp01(p.dx / math.max(1, s.width)),
+    clamp01(1 - p.dy / math.max(1, s.height)),
+  );
 
   void _apply(Offset p, Size s) {
     _unit = _toUnit(p, s);
@@ -42,8 +45,12 @@ class _XyPadState extends State<XyPad> {
   Widget build(BuildContext context) {
     final c = a.c;
     final span = c.max - c.min;
-    final x = a.nums.isNotEmpty ? a.nums[0] : c.value, y = a.nums.length > 1 ? a.nums[1] : c.value2;
-    final live = Offset(span == 0 ? 0 : clamp01((x - c.min) / span), span == 0 ? 0 : clamp01((y - c.min) / span));
+    final x = a.nums.isNotEmpty ? a.nums[0] : c.value,
+        y = a.nums.length > 1 ? a.nums[1] : c.value2;
+    final live = Offset(
+      span == 0 ? 0 : clamp01((x - c.min) / span),
+      span == 0 ? 0 : clamp01((y - c.min) / span),
+    );
     final shown = _pointer != null && !a.physical ? _unit : live;
     return TouchSurface(
       enabled: !a.locked,
@@ -71,7 +78,10 @@ class _XyPadState extends State<XyPad> {
         }
         setState(() {});
       },
-      child: CustomPaint(painter: _PadPainter(shown, a.accent, _pointer != null), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _PadPainter(shown, a.accent, _pointer != null),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -85,18 +95,37 @@ class _PadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
+    );
     canvas.drawRRect(r, fillPaint(K.panel2));
     canvas.save();
     canvas.clipRRect(r);
     final grid = strokePaint(const Color(0xFF34343D), 1, cap: StrokeCap.butt);
     for (var i = 1; i < 4; i++) {
       final f = i / 4;
-      canvas.drawLine(Offset(size.width * f, 0), Offset(size.width * f, size.height), i == 2 ? grid : (strokePaint(const Color(0xFF2B2B33), 1, cap: StrokeCap.butt)));
-      canvas.drawLine(Offset(0, size.height * f), Offset(size.width, size.height * f), i == 2 ? grid : (strokePaint(const Color(0xFF2B2B33), 1, cap: StrokeCap.butt)));
+      canvas.drawLine(
+        Offset(size.width * f, 0),
+        Offset(size.width * f, size.height),
+        i == 2
+            ? grid
+            : (strokePaint(const Color(0xFF2B2B33), 1, cap: StrokeCap.butt)),
+      );
+      canvas.drawLine(
+        Offset(0, size.height * f),
+        Offset(size.width, size.height * f),
+        i == 2
+            ? grid
+            : (strokePaint(const Color(0xFF2B2B33), 1, cap: StrokeCap.butt)),
+      );
     }
     final at = Offset(unit.dx * size.width, (1 - unit.dy) * size.height);
-    final cross = strokePaint(accent.withValues(alpha: active ? 0.55 : 0.3), 1, cap: StrokeCap.butt);
+    final cross = strokePaint(
+      accent.withValues(alpha: active ? 0.55 : 0.3),
+      1,
+      cap: StrokeCap.butt,
+    );
     canvas.drawLine(Offset(at.dx, 0), Offset(at.dx, size.height), cross);
     canvas.drawLine(Offset(0, at.dy), Offset(size.width, at.dy), cross);
     canvas.restore();
@@ -104,7 +133,8 @@ class _PadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PadPainter o) => o.unit != unit || o.accent != accent || o.active != active;
+  bool shouldRepaint(_PadPainter o) =>
+      o.unit != unit || o.accent != accent || o.active != active;
 }
 
 // ---- a pad of balls: every finger takes the nearest free ball and moves it
@@ -120,16 +150,24 @@ class PointsPad extends StatefulWidget {
 
 class _PointsPadState extends State<PointsPad> {
   final Map<int, int> _held = {}; // pointer -> ball
-  final Map<int, Offset> _local = {}; // ball -> unit position (y up), while the hand is on it
+  final Map<int, Offset> _local =
+      {}; // ball -> unit position (y up), while the hand is on it
 
   ControlBodyArgs get a => widget.args;
 
-  Offset _toUnit(Offset p, Size s) => Offset(clamp01(p.dx / math.max(1, s.width)), clamp01(1 - p.dy / math.max(1, s.height)));
+  Offset _toUnit(Offset p, Size s) => Offset(
+    clamp01(p.dx / math.max(1, s.width)),
+    clamp01(1 - p.dy / math.max(1, s.height)),
+  );
 
   Offset _unitOf(int i, List<double> nums) {
     final r = a.c.pointRange(i);
-    final x = 2 * i < nums.length ? nums[2 * i] : (r[0] + r[1]) / 2, y = 2 * i + 1 < nums.length ? nums[2 * i + 1] : (r[2] + r[3]) / 2;
-    return Offset(clamp01((x - r[0]) / (r[1] - r[0])), clamp01((y - r[2]) / (r[3] - r[2])));
+    final x = 2 * i < nums.length ? nums[2 * i] : (r[0] + r[1]) / 2,
+        y = 2 * i + 1 < nums.length ? nums[2 * i + 1] : (r[2] + r[3]) / 2;
+    return Offset(
+      clamp01((x - r[0]) / (r[1] - r[0])),
+      clamp01((y - r[2]) / (r[3] - r[2])),
+    );
   }
 
   void _put(int pointer, Offset p, Size s) {
@@ -156,8 +194,12 @@ class _PointsPadState extends State<PointsPad> {
       for (var i = 0; i < n; i++)
         _Ball(
           i,
-          _held.containsValue(i) && !c.physicsOf(i).on ? (_local[i] ?? _unitOf(i, a.nums)) : _unitOf(i, a.nums),
-          i < c.balls.length && c.balls[i].accent.isNotEmpty ? K.hex(c.balls[i].accent) : hueColor(i),
+          _held.containsValue(i) && !c.physicsOf(i).on
+              ? (_local[i] ?? _unitOf(i, a.nums))
+              : _unitOf(i, a.nums),
+          i < c.balls.length && c.balls[i].accent.isNotEmpty
+              ? K.hex(c.balls[i].accent)
+              : hueColor(i),
           _held.containsValue(i),
         ),
     ];
@@ -192,7 +234,10 @@ class _PointsPadState extends State<PointsPad> {
         a.engine.end(c, ball: i);
         setState(() {});
       },
-      child: CustomPaint(painter: _BallsPainter(balls), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _BallsPainter(balls),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -212,18 +257,46 @@ class _BallsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
+    );
     canvas.drawRRect(r, fillPaint(K.panel2));
     canvas.save();
     canvas.clipRRect(r);
     final grid = strokePaint(const Color(0xFF34343D), 1, cap: StrokeCap.butt);
-    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), grid);
-    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), grid);
+    canvas.drawLine(
+      Offset(size.width / 2, 0),
+      Offset(size.width / 2, size.height),
+      grid,
+    );
+    canvas.drawLine(
+      Offset(0, size.height / 2),
+      Offset(size.width, size.height / 2),
+      grid,
+    );
     canvas.restore();
     for (final b in balls) {
       final at = Offset(b.unit.dx * size.width, (1 - b.unit.dy) * size.height);
-      drawCap(canvas, at, b.color, radius: b.hot ? 15 : 13, ring: 4, hot: b.hot);
-      drawText(canvas, '${b.i + 1}', at, const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF14141A), decoration: TextDecoration.none));
+      drawCap(
+        canvas,
+        at,
+        b.color,
+        radius: b.hot ? 15 : 13,
+        ring: 4,
+        hot: b.hot,
+      );
+      drawText(
+        canvas,
+        '${b.i + 1}',
+        at,
+        const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF14141A),
+          decoration: TextDecoration.none,
+        ),
+      );
     }
   }
 
@@ -263,7 +336,10 @@ class _MultiSliderState extends State<MultiSlider> {
     final c = a.c;
     final n = c.count;
     final h = widget.horizontal;
-    final i = (((h ? p.dy / s.height : p.dx / s.width)) * n).floor().clamp(0, n - 1);
+    final i = (((h ? p.dy / s.height : p.dx / s.width)) * n).floor().clamp(
+      0,
+      n - 1,
+    );
     final f = clamp01(h ? p.dx / s.width : 1 - p.dy / s.height);
     final from = _last < 0 ? i : _last;
     final lo = math.min(from, i), hi = math.max(from, i);
@@ -272,7 +348,12 @@ class _MultiSliderState extends State<MultiSlider> {
       w.add(c.min);
     }
     for (var k = lo; k <= hi; k++) {
-      w[k] = _snap(hi == lo ? f : _lastF + (f - _lastF) * ((k - from) / (i - from == 0 ? 1 : i - from)));
+      w[k] = _snap(
+        hi == lo
+            ? f
+            : _lastF +
+                  (f - _lastF) * ((k - from) / (i - from == 0 ? 1 : i - from)),
+      );
     }
     _last = i;
     _lastF = f;
@@ -306,13 +387,30 @@ class _MultiSliderState extends State<MultiSlider> {
         a.engine.end(c);
         setState(() {});
       },
-      child: CustomPaint(painter: _MultiPainter(List.of(vals), c.min, c.max, c.count, a.accent, widget.horizontal), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _MultiPainter(
+          List.of(vals),
+          c.min,
+          c.max,
+          c.count,
+          a.accent,
+          widget.horizontal,
+        ),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
 
 class _MultiPainter extends CustomPainter {
-  _MultiPainter(this.v, this.min, this.max, this.n, this.accent, this.horizontal);
+  _MultiPainter(
+    this.v,
+    this.min,
+    this.max,
+    this.n,
+    this.accent,
+    this.horizontal,
+  );
 
   final List<double> v;
   final double min, max;
@@ -326,7 +424,9 @@ class _MultiPainter extends CustomPainter {
     final len = horizontal ? size.height : size.width;
     final bar = (len - gap * (n - 1)) / n;
     for (var i = 0; i < n; i++) {
-      final f = clamp01(i < v.length && max != min ? (v[i] - min) / (max - min) : 0);
+      final f = clamp01(
+        i < v.length && max != min ? (v[i] - min) / (max - min) : 0,
+      );
       final r = horizontal
           ? Rect.fromLTWH(0, i * (bar + gap), size.width, bar)
           : Rect.fromLTWH(i * (bar + gap), 0, bar, size.height);
@@ -337,11 +437,26 @@ class _MultiPainter extends CustomPainter {
       final fill = horizontal
           ? Rect.fromLTRB(r.left, r.top, r.left + r.width * f, r.bottom)
           : Rect.fromLTRB(r.left, r.bottom - r.height * f, r.right, r.bottom);
-      canvas.drawRect(fill, Paint()..shader = fillShader(r, accent, !horizontal));
+      canvas.drawRect(
+        fill,
+        Paint()..shader = fillShader(r, accent, !horizontal),
+      );
       if (f > 0.01) {
-        final e = horizontal ? [Offset(r.left + r.width * f, r.top), Offset(r.left + r.width * f, r.bottom)] : [Offset(r.left, r.bottom - r.height * f), Offset(r.right, r.bottom - r.height * f)];
+        final e = horizontal
+            ? [
+                Offset(r.left + r.width * f, r.top),
+                Offset(r.left + r.width * f, r.bottom),
+              ]
+            : [
+                Offset(r.left, r.bottom - r.height * f),
+                Offset(r.right, r.bottom - r.height * f),
+              ];
         canvas.drawLine(e[0], e[1], glowPaint(accent, 5, blur: 5, alpha: 0.7));
-        canvas.drawLine(e[0], e[1], strokePaint(accent, 2.5, cap: StrokeCap.butt));
+        canvas.drawLine(
+          e[0],
+          e[1],
+          strokePaint(accent, 2.5, cap: StrokeCap.butt),
+        );
       }
       canvas.restore();
     }
@@ -372,7 +487,9 @@ class _AdsrEditorState extends State<AdsrEditor> {
   static const slot = 0.28, hold = 0.72, pad = 16.0;
 
   List<Offset> _handles(Size s, List<double> v) {
-    final w = s.width - 2 * pad, h = s.height - 2 * pad - 20, m = a.c.max <= 0 ? 2 : a.c.max;
+    final w = s.width - 2 * pad,
+        h = s.height - 2 * pad - 20,
+        m = a.c.max <= 0 ? 2 : a.c.max;
     double x(double f) => pad + w * f;
     double y(double l) => pad + h * (1 - l);
     return [
@@ -385,7 +502,9 @@ class _AdsrEditorState extends State<AdsrEditor> {
 
   void _apply(Offset p, Size s) {
     final v = List<double>.of(_local ?? a.nums);
-    final w = s.width - 2 * pad, h = s.height - 2 * pad - 20, m = a.c.max <= 0 ? 2 : a.c.max;
+    final w = s.width - 2 * pad,
+        h = s.height - 2 * pad - 20,
+        m = a.c.max <= 0 ? 2 : a.c.max;
     final x = p.dx - pad, y = p.dy - pad;
     double f(double q) => clamp01(q) * m;
     switch (_grab) {
@@ -442,7 +561,15 @@ class _AdsrEditorState extends State<AdsrEditor> {
         a.engine.end(a.c);
         setState(() {});
       },
-      child: CustomPaint(painter: _AdsrPainter(List.of(v), a.c.max <= 0 ? 2 : a.c.max, a.accent, _grab), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _AdsrPainter(
+          List.of(v),
+          a.c.max <= 0 ? 2 : a.c.max,
+          a.accent,
+          _grab,
+        ),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -463,9 +590,19 @@ class _AdsrPainter extends CustomPainter {
     double y(double l) => pad + h * (1 - l);
     final pts = [
       Offset(x(_AdsrEditorState.slot * math.min(1, v[0] / m)), y(1)),
-      Offset(x(_AdsrEditorState.slot + _AdsrEditorState.slot * math.min(1, v[1] / m)), y(v[2])),
+      Offset(
+        x(
+          _AdsrEditorState.slot + _AdsrEditorState.slot * math.min(1, v[1] / m),
+        ),
+        y(v[2]),
+      ),
       Offset(x(_AdsrEditorState.hold), y(v[2])),
-      Offset(x(_AdsrEditorState.hold + _AdsrEditorState.slot * math.min(1, v[3] / m)), y(0)),
+      Offset(
+        x(
+          _AdsrEditorState.hold + _AdsrEditorState.slot * math.min(1, v[3] / m),
+        ),
+        y(0),
+      ),
     ];
     final base = Offset(pad, y(0));
     final line = Path()..moveTo(base.dx, base.dy);
@@ -477,12 +614,21 @@ class _AdsrPainter extends CustomPainter {
       ..close();
     canvas.drawPath(area, Paint()..color = accent.withValues(alpha: 0.14));
     canvas.drawPath(line, glowPaint(accent, 4, blur: 5, alpha: 0.6));
-    canvas.drawPath(line, strokePaint(accent, 3)..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(
+      line,
+      strokePaint(accent, 3)..strokeJoin = StrokeJoin.round,
+    );
     for (var i = 0; i < 4; i++) {
       drawCap(canvas, pts[i], accent, radius: 9, ring: 3, hot: i == grab);
     }
-    final text = 'A ${v[0].toStringAsFixed(2)} s   D ${v[1].toStringAsFixed(2)} s   S ${v[2].toStringAsFixed(2)}   R ${v[3].toStringAsFixed(2)} s';
-    drawText(canvas, text, Offset(size.width / 2, size.height - 10), K.caption(size: 12));
+    final text =
+        'A ${v[0].toStringAsFixed(2)} s   D ${v[1].toStringAsFixed(2)} s   S ${v[2].toStringAsFixed(2)}   R ${v[3].toStringAsFixed(2)} s';
+    drawText(
+      canvas,
+      text,
+      Offset(size.width / 2, size.height - 10),
+      K.caption(size: 12),
+    );
   }
 
   @override

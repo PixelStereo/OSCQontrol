@@ -9,7 +9,8 @@ class Placed {
   final Control c;
   int x, y, w, h;
 
-  bool hits(int ox, int oy, int ow, int oh) => x < ox + ow && ox < x + w && y < oy + oh && oy < y + h;
+  bool hits(int ox, int oy, int ow, int oh) =>
+      x < ox + ow && ox < x + w && y < oy + oh && oy < y + h;
 
   bool overlaps(Placed o) => hits(o.x, o.y, o.w, o.h);
 }
@@ -42,7 +43,8 @@ List<Placed> layoutOf(List<Control> list, (int, int) Function(Control) sizeOf) {
 
 /// The ones in [fixed] stay; those they land on are pushed down.
 void resolveLayout(List<Placed> items, List<Placed> fixed) {
-  final rest = items.where((i) => !fixed.contains(i)).toList()..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+  final rest = items.where((i) => !fixed.contains(i)).toList()
+    ..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
   final placed = List<Placed>.of(fixed);
   for (final it in rest) {
     var y = it.y;
@@ -58,18 +60,22 @@ void resolveLayout(List<Placed> items, List<Placed> fixed) {
 
 /// The first free place for a w x h tile on [items].
 (int, int) freeSpot(List<Placed> items, int w, int h) {
-  for (var y = 0;; y++) {
+  for (var y = 0; ; y++) {
     for (var x = 0; x <= Control.gridColumns - w; x++) {
       if (!items.any((p) => p.hits(x, y, w, h))) return (x, y);
     }
   }
 }
 
-int rowsOf(List<Placed> items) => items.fold(1, (m, i) => i.y + i.h > m ? i.y + i.h : m);
+int rowsOf(List<Placed> items) =>
+    items.fold(1, (m, i) => i.y + i.h > m ? i.y + i.h : m);
 
 /// A control key (`control/<key>`) from its name: letters and digits, lowercase.
 String slug(String name) {
-  final s = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+  final s = name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
   return s.isEmpty ? 'control' : (s.length > 40 ? s.substring(0, 40) : s);
 }
 
@@ -127,7 +133,9 @@ int topOf(Map<int, Control> byId, Control c) {
 List<PageRef> pagesOf(List<Control> controls) {
   final tops = controls.where((c) => c.isGroup && c.group == 0).toList();
   final out = <PageRef>[];
-  if (controls.any((c) => c.group == 0 && !c.isGroup)) out.add(PageRef(0, tops.isNotEmpty ? 'Main' : 'Controls'));
+  if (controls.any((c) => c.group == 0 && !c.isGroup)) {
+    out.add(PageRef(0, tops.isNotEmpty ? 'Main' : 'Controls'));
+  }
   for (final g in tops) {
     out.add(PageRef(g.id, g.name));
   }
@@ -136,7 +144,13 @@ List<PageRef> pagesOf(List<Control> controls) {
 
 List<Control> pageItems(List<Control> controls, int page) {
   final byId = {for (final c in controls) c.id: c};
-  return controls.where((c) => c.id != page && (page == 0 ? c.group == 0 && !c.isGroup : topOf(byId, c) == page)).toList();
+  return controls
+      .where(
+        (c) =>
+            c.id != page &&
+            (page == 0 ? c.group == 0 && !c.isGroup : topOf(byId, c) == page),
+      )
+      .toList();
 }
 
 /// A name for a copy: "Name 2", "Name 3"...

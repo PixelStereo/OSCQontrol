@@ -34,11 +34,11 @@ class ServerNode {
       if (min != null && max != null) {
         final n = type.length.clamp(1, 8);
         o['RANGE'] = [
-          for (var i = 0; i < n; i++) {'MIN': min, 'MAX': max}
+          for (var i = 0; i < n; i++) {'MIN': min, 'MAX': max},
         ];
       } else if (vals != null) {
         o['RANGE'] = [
-          {'VALS': vals}
+          {'VALS': vals},
         ];
       }
       if (access & 1 != 0 && value.isNotEmpty) o['VALUE'] = value;
@@ -103,7 +103,10 @@ class OscQueryServer {
     for (final part in path.split('/')) {
       if (part.isEmpty) continue;
       p += '/${_clean(part)}';
-      n = n.children.putIfAbsent(_clean(part), () => ServerNode(_clean(part), p));
+      n = n.children.putIfAbsent(
+        _clean(part),
+        () => ServerNode(_clean(part), p),
+      );
     }
     n
       ..type = type
@@ -118,7 +121,8 @@ class OscQueryServer {
     return n;
   }
 
-  static String _clean(String s) => s.replaceAll(RegExp(r'[\s#*,?\[\]{}/]'), '_');
+  static String _clean(String s) =>
+      s.replaceAll(RegExp(r'[\s#*,?\[\]{}/]'), '_');
 
   bool remove(String path) {
     final parts = path.split('/').where((s) => s.isNotEmpty).toList();
@@ -217,7 +221,11 @@ class OscQueryServer {
 
   // ---- serving
 
-  Future<void> start({int httpPort = 0, int oscPort = 0, InternetAddress? address}) async {
+  Future<void> start({
+    int httpPort = 0,
+    int oscPort = 0,
+    InternetAddress? address,
+  }) async {
     final bindTo = address ?? InternetAddress.anyIPv4;
     _http = await HttpServer.bind(bindTo, httpPort, shared: false);
     _http!.listen(_request, onError: (Object _) {});
@@ -246,21 +254,21 @@ class OscQueryServer {
   }
 
   Json hostInfo() => {
-        'NAME': name,
-        'EXTENSIONS': {
-          'ACCESS': true,
-          'CLIPMODE': false,
-          'RANGE': true,
-          'TYPE': true,
-          'VALUE': true,
-          'DESCRIPTION': true,
-          'LISTEN': true,
-          'PATH_CHANGED': true,
-        },
-        'OSC_PORT': oscPort,
-        'OSC_TRANSPORT': 'UDP',
-        'WS_PORT': httpPort,
-      };
+    'NAME': name,
+    'EXTENSIONS': {
+      'ACCESS': true,
+      'CLIPMODE': false,
+      'RANGE': true,
+      'TYPE': true,
+      'VALUE': true,
+      'DESCRIPTION': true,
+      'LISTEN': true,
+      'PATH_CHANGED': true,
+    },
+    'OSC_PORT': oscPort,
+    'OSC_TRANSPORT': 'UDP',
+    'WS_PORT': httpPort,
+  };
 
   Future<void> _request(HttpRequest req) async {
     try {
@@ -280,7 +288,9 @@ class OscQueryServer {
                   client.listening.remove(path);
               }
             } else if (data is List<int>) {
-              for (final m in OscMessage.decode(data is Uint8List ? data : Uint8List.fromList(data))) {
+              for (final m in OscMessage.decode(
+                data is Uint8List ? data : Uint8List.fromList(data),
+              )) {
                 _apply(m);
               }
             }
@@ -307,10 +317,13 @@ class OscQueryServer {
         } else {
           final j = n.toJson();
           final a = query.toUpperCase();
-          if (a == 'VALUE' && !(n.isLeaf && n.access & 1 != 0 && n.value.isNotEmpty)) {
+          if (a == 'VALUE' &&
+              !(n.isLeaf && n.access & 1 != 0 && n.value.isNotEmpty)) {
             res.statusCode = HttpStatus.noContent;
           } else {
-            res.write(jsonEncode(j.containsKey(a) ? {a: j[a]} : <String, dynamic>{}));
+            res.write(
+              jsonEncode(j.containsKey(a) ? {a: j[a]} : <String, dynamic>{}),
+            );
           }
         }
       }

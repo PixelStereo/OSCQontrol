@@ -40,7 +40,8 @@ class Engine {
   /// Tells a listener (the Kadran device) that an own value was set from the page.
   void Function(Control c)? onControlSet;
 
-  ValueNotifier<int> notifierOf(int id) => _notifiers.putIfAbsent(id, () => ValueNotifier(0));
+  ValueNotifier<int> notifierOf(int id) =>
+      _notifiers.putIfAbsent(id, () => ValueNotifier(0));
 
   void bump(int id) {
     final n = _notifiers[id];
@@ -108,7 +109,10 @@ class Engine {
           c.signal = info.signal;
           changed = true;
         }
-        if (c.kind == ControlKind.slider && !c.ownRange && info.isNumber && c.boundParam2.isEmpty) {
+        if (c.kind == ControlKind.slider &&
+            !c.ownRange &&
+            info.isNumber &&
+            c.boundParam2.isEmpty) {
           if (c.min != info.min || c.max != info.max || c.step != info.step) {
             c
               ..min = info.min
@@ -121,7 +125,10 @@ class Engine {
             changed = true;
           }
         }
-        if (c.kind == ControlKind.choice && info.type == ParamType.choice && !listEquals(c.choices, info.choices) && info.choices.isNotEmpty) {
+        if (c.kind == ControlKind.choice &&
+            info.type == ParamType.choice &&
+            !listEquals(c.choices, info.choices) &&
+            info.choices.isNotEmpty) {
           c.choices = List.of(info.choices);
           changed = true;
         }
@@ -155,7 +162,9 @@ class Engine {
             final t = c.targets[fb];
             final v = devices.number(t.scope, t.path);
             if (v != null) {
-              if (c.kind == ControlKind.slider) return [fromUnit(c, targetUnit(t, v))];
+              if (c.kind == ControlKind.slider) {
+                return [fromUnit(c, targetUnit(t, v))];
+              }
               return [targetUnit(t, v) >= 0.5 ? 1 : 0];
             }
           }
@@ -163,21 +172,36 @@ class Engine {
         }
         if (c.boundParam.isNotEmpty) {
           final v = devices.number(c.boundScope, c.boundParam);
-          if (v != null) return [c.kind == ControlKind.slider ? clampD(v, math.min(c.min, c.max), math.max(c.min, c.max)) : v];
+          if (v != null) {
+            return [
+              c.kind == ControlKind.slider
+                  ? clampD(v, math.min(c.min, c.max), math.max(c.min, c.max))
+                  : v,
+            ];
+          }
         }
         return [c.value];
       case ControlKind.button:
         return [_pressed.contains(c.id) ? 1 : 0];
       case ControlKind.pad:
         if (c.boundParam.isNotEmpty && c.boundParam2.isNotEmpty) {
-          return [_padUnit(c, c.boundParam, c.value), _padUnit(c, c.boundParam2, c.value2)];
+          return [
+            _padUnit(c, c.boundParam, c.value),
+            _padUnit(c, c.boundParam2, c.value2),
+          ];
         }
         return [c.value, c.value2];
       case ControlKind.points:
         return [
           for (var i = 0; i < c.count; i++) ...[
-            if (i < c.balls.length && c.balls[i].px.isNotEmpty) (devices.number(c.boundScope, c.balls[i].px) ?? _pt(c, i, 0)) else _pt(c, i, 0),
-            if (i < c.balls.length && c.balls[i].py.isNotEmpty) (devices.number(c.boundScope, c.balls[i].py) ?? _pt(c, i, 1)) else _pt(c, i, 1),
+            if (i < c.balls.length && c.balls[i].px.isNotEmpty)
+              (devices.number(c.boundScope, c.balls[i].px) ?? _pt(c, i, 0))
+            else
+              _pt(c, i, 0),
+            if (i < c.balls.length && c.balls[i].py.isNotEmpty)
+              (devices.number(c.boundScope, c.balls[i].py) ?? _pt(c, i, 1))
+            else
+              _pt(c, i, 1),
           ],
         ];
       case ControlKind.multi:
@@ -191,7 +215,8 @@ class Engine {
     }
   }
 
-  double _pt(Control c, int i, int axis) => i < c.points.length ? c.points[i][axis] : 0;
+  double _pt(Control c, int i, int axis) =>
+      i < c.points.length ? c.points[i][axis] : 0;
 
   /// A pad that is a view of two parameters: each parameter's value on 0..1 of the pad.
   double _padUnit(Control c, String param, double fallback) {
@@ -226,7 +251,9 @@ class Engine {
         return nb;
       });
       final u = toUnits(c, nums);
-      final indices = ball != null ? [2 * ball, 2 * ball + 1] : List.generate(b.pos.length, (i) => i);
+      final indices = ball != null
+          ? [2 * ball, 2 * ball + 1]
+          : List.generate(b.pos.length, (i) => i);
       for (final i in indices) {
         if (i < b.target.length && i < u.length) {
           b.target[i] = u[i];
@@ -325,11 +352,15 @@ class Engine {
 
   void _deliver(Control c, List<double> nums, {int? ball}) {
     var out = nums;
-    if ((c.kind == ControlKind.slider || c.kind == ControlKind.toggle) && c.hasFilters && nums.isNotEmpty) {
+    if ((c.kind == ControlKind.slider || c.kind == ControlKind.toggle) &&
+        c.hasFilters &&
+        nums.isNotEmpty) {
       final u = unitOf(c, nums[0]);
       final f = filters.input(c.id, c.filters, u);
       if (f == null) return;
-      out = [c.kind == ControlKind.toggle ? (f >= 0.5 ? 1.0 : 0.0) : fromUnit(c, f)];
+      out = [
+        c.kind == ControlKind.toggle ? (f >= 0.5 ? 1.0 : 0.0) : fromUnit(c, f),
+      ];
       _startLoop();
     }
     _route(c, out, ball: ball);
@@ -350,7 +381,16 @@ class Engine {
       case ControlKind.points:
         _routePoints(c, nums, ball);
       case ControlKind.multi:
-        c.multi = [for (var i = 0; i < c.count; i++) i < nums.length ? clampD(nums[i], math.min(c.min, c.max), math.max(c.min, c.max)) : c.def];
+        c.multi = [
+          for (var i = 0; i < c.count; i++)
+            i < nums.length
+                ? clampD(
+                    nums[i],
+                    math.min(c.min, c.max),
+                    math.max(c.min, c.max),
+                  )
+                : c.def,
+        ];
         _own(c);
       case ControlKind.adsr:
         for (var i = 0; i < 4 && i < nums.length; i++) {
@@ -376,10 +416,14 @@ class Engine {
   void _routeSingle(Control c, double v) {
     final value = c.clamped(v);
     if (c.macro) {
-      if (c.kind == ControlKind.button && value < 0.5 && c.widgetName == 'tap') {
+      if (c.kind == ControlKind.button &&
+          value < 0.5 &&
+          c.widgetName == 'tap') {
         // a tap sends its scene when pressed, nothing when let go
       } else {
-        final u = c.kind == ControlKind.slider ? unitOf(c, value) : (value >= 0.5 ? 1.0 : 0.0);
+        final u = c.kind == ControlKind.slider
+            ? unitOf(c, value)
+            : (value >= 0.5 ? 1.0 : 0.0);
         for (final t in c.targets) {
           _sendTarget(t, u);
         }
@@ -391,12 +435,24 @@ class Engine {
     if (c.boundParam.isNotEmpty) {
       final info = devices.info(c.boundScope, c.boundParam);
       if (c.kind == ControlKind.button) {
-        if (value >= 0.5) _write(c.boundScope, c.boundParam, info == null ? const [null] : _valuesFor(info, 1), now: true);
+        if (value >= 0.5) {
+          _write(
+            c.boundScope,
+            c.boundParam,
+            info == null ? const [null] : _valuesFor(info, 1),
+            now: true,
+          );
+        }
         return;
       }
       if (info == null) return;
       final discrete = info.type != ParamType.float;
-      _write(c.boundScope, c.boundParam, _valuesFor(info, value), now: discrete);
+      _write(
+        c.boundScope,
+        c.boundParam,
+        _valuesFor(info, value),
+        now: discrete,
+      );
       return;
     }
     if (c.kind != ControlKind.button) c.value = value;
@@ -432,7 +488,9 @@ class Engine {
         _write(t.scope, t.path, [targetValue(t, u) >= 0.5], now: true);
       case ParamType.choice:
         final i = targetValue(t, u, integer: true).round();
-        if (i >= 0 && i < info.choices.length) _write(t.scope, t.path, [info.choices[i]], now: true);
+        if (i >= 0 && i < info.choices.length) {
+          _write(t.scope, t.path, [info.choices[i]], now: true);
+        }
       case ParamType.trigger:
         if (u >= 0.5) _write(t.scope, t.path, const [null], now: true);
       case ParamType.text:
@@ -477,7 +535,8 @@ class Engine {
       if (ball != null && i != ball) continue;
       if (2 * i + 1 >= nums.length) break;
       final r = c.pointRange(i);
-      final x = clampD(nums[2 * i], r[0], r[1]), y = clampD(nums[2 * i + 1], r[2], r[3]);
+      final x = clampD(nums[2 * i], r[0], r[1]),
+          y = clampD(nums[2 * i + 1], r[2], r[3]);
       if (i < c.points.length) c.points[i] = [x, y];
       if (i < c.balls.length) {
         final b = c.balls[i];
@@ -490,7 +549,12 @@ class Engine {
 
   // ---- out to the devices, at most once per frame for a number
 
-  void _write(int scope, String path, List<dynamic> values, {bool now = false}) {
+  void _write(
+    int scope,
+    String path,
+    List<dynamic> values, {
+    bool now = false,
+  }) {
     if (now) {
       _flushNow();
       devices.write(scope, path, values);
@@ -559,7 +623,9 @@ class Engine {
     for (final (id, u) in filters.step(dt)) {
       final c = store.byId(id);
       if (c == null) continue;
-      _route(c, [c.kind == ControlKind.toggle ? (u >= 0.5 ? 1.0 : 0.0) : fromUnit(c, u)]);
+      _route(c, [
+        c.kind == ControlKind.toggle ? (u >= 0.5 ? 1.0 : 0.0) : fromUnit(c, u),
+      ]);
       bump(id);
     }
   }

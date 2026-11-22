@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 typedef Json = Map<String, dynamic>;
 
-double numOf(Object? v, double fallback) => v is num && v.isFinite ? v.toDouble() : fallback;
+double numOf(Object? v, double fallback) =>
+    v is num && v.isFinite ? v.toDouble() : fallback;
 
-int intOf(Object? v, int fallback) => v is num && v.isFinite ? v.truncate() : fallback;
+int intOf(Object? v, int fallback) =>
+    v is num && v.isFinite ? v.truncate() : fallback;
 
 bool boolOf(Object? v, bool fallback) => v is bool ? v : fallback;
 
@@ -18,11 +20,13 @@ int idOf(Object? v) {
   return 0;
 }
 
-Json mapOf(Object? v) => v is Map ? v.map((k, x) => MapEntry('$k', x)) : <String, dynamic>{};
+Json mapOf(Object? v) =>
+    v is Map ? v.map((k, x) => MapEntry('$k', x)) : <String, dynamic>{};
 
 List<dynamic> listOf(Object? v) => v is List ? v : const [];
 
-double clampD(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+double clampD(double v, double lo, double hi) =>
+    v < lo ? lo : (v > hi ? hi : v);
 
 int clampI(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
 

@@ -15,7 +15,14 @@ import 'package:kadran/core/tree.dart';
 void main() {
   group('OSC', () {
     test('a message round-trips', () {
-      final m = OscMessage('/layer/1/opacity', 'ifsTFN', [3, 0.5, 'héllo', true, false, null]);
+      final m = OscMessage('/layer/1/opacity', 'ifsTFN', [
+        3,
+        0.5,
+        'héllo',
+        true,
+        false,
+        null,
+      ]);
       final d = OscMessage.decode(m.encode());
       expect(d, hasLength(1));
       expect(d[0].address, '/layer/1/opacity');
@@ -35,7 +42,8 @@ void main() {
     });
 
     test('a bundle is opened', () {
-      final a = const OscMessage('/a', 'i', [1]).encode(), c = const OscMessage('/b', 'i', [2]).encode();
+      final a = const OscMessage('/a', 'i', [1]).encode(),
+          c = const OscMessage('/b', 'i', [2]).encode();
       final out = BytesBuilder()
         ..add(utf8.encode('#bundle'))
         ..add([0])
@@ -61,11 +69,34 @@ void main() {
         'layer': {
           'FULL_PATH': '/layer',
           'CONTENTS': {
-            'opacity': {'FULL_PATH': '/layer/opacity', 'TYPE': 'f', 'ACCESS': 3, 'RANGE': [{'MIN': 0, 'MAX': 2}], 'VALUE': [0.5]},
-            'mode': {'FULL_PATH': '/layer/mode', 'TYPE': 's', 'ACCESS': 3, 'RANGE': [{'VALS': ['a', 'b']}], 'VALUE': ['b']},
+            'opacity': {
+              'FULL_PATH': '/layer/opacity',
+              'TYPE': 'f',
+              'ACCESS': 3,
+              'RANGE': [
+                {'MIN': 0, 'MAX': 2},
+              ],
+              'VALUE': [0.5],
+            },
+            'mode': {
+              'FULL_PATH': '/layer/mode',
+              'TYPE': 's',
+              'ACCESS': 3,
+              'RANGE': [
+                {
+                  'VALS': ['a', 'b'],
+                },
+              ],
+              'VALUE': ['b'],
+            },
             'go': {'FULL_PATH': '/layer/go', 'TYPE': 'N', 'ACCESS': 2},
             'peak': {'FULL_PATH': '/layer/peak', 'TYPE': 'f', 'ACCESS': 1},
-            'xy': {'FULL_PATH': '/layer/xy', 'TYPE': 'ff', 'ACCESS': 3, 'VALUE': [0, 0]},
+            'xy': {
+              'FULL_PATH': '/layer/xy',
+              'TYPE': 'ff',
+              'ACCESS': 3,
+              'VALUE': [0, 0],
+            },
           },
         },
       },
@@ -116,7 +147,10 @@ void main() {
     test('a macro keeps its targets and its feedback', () {
       final c = Control(name: 'Macro')
         ..id = 4
-        ..targets = [Target(scope: 1, path: '/a', outMin: 2, outMax: 9, curve: 2), Target(scope: 2, path: '/b')]
+        ..targets = [
+          Target(scope: 1, path: '/a', outMin: 2, outMax: 9, curve: 2),
+          Target(scope: 2, path: '/b'),
+        ]
         ..feedback = 1;
       final r = Control.fromJson(c.toJson());
       expect(r.targets, hasLength(2));
@@ -132,7 +166,11 @@ void main() {
         if (k == ControlKind.points) {
           c
             ..count = 3
-            ..points = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
+            ..points = [
+              [0.1, 0.2],
+              [0.3, 0.4],
+              [0.5, 0.6],
+            ]
             ..balls = [Ball(px: '/x1', py: '/y1', minX: 0, maxX: 10)];
         }
         final j = Control.fromJson(c.toJson()).toJson();
@@ -141,7 +179,13 @@ void main() {
     });
 
     test('numbers out of range are kept within it', () {
-      final c = Control.fromJson({'kind': 'slider', 'min': 0, 'max': 10, 'value': 99, 'step': 0.5});
+      final c = Control.fromJson({
+        'kind': 'slider',
+        'min': 0,
+        'max': 10,
+        'value': 99,
+        'step': 0.5,
+      });
       expect(c.value, 10);
       final bad = Control.fromJson({'kind': 'slider', 'min': 5, 'max': 1});
       expect(bad.max, greaterThan(bad.min));
@@ -218,7 +262,14 @@ void main() {
 
   group('Physics and layout', () {
     test('a thrown ball bounces and stops', () {
-      final c = Control()..physics = Physics(mode: Physics.massSpring, friction: 4, attraction: 200, tension: 0, wall: 0.5);
+      final c = Control()
+        ..physics = Physics(
+          mode: Physics.massSpring,
+          friction: 4,
+          attraction: 200,
+          tension: 0,
+          wall: 0.5,
+        );
       final b = Body(1)
         ..pos[0] = 0.5
         ..target[0] = 1

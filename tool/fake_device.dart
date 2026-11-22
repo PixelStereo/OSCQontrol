@@ -10,9 +10,21 @@ OscQueryServer buildFakeDevice() {
   final s = OscQueryServer('Fake Media Server');
   for (final i in [1, 2]) {
     final p = '/layer/$i';
-    s.add('$p/opacity', type: 'f', min: 0, max: 1, value: [0.8], description: 'How opaque layer $i is');
+    s.add(
+      '$p/opacity',
+      type: 'f',
+      min: 0,
+      max: 1,
+      value: [0.8],
+      description: 'How opaque layer $i is',
+    );
     s.add('$p/enable', type: 'T', value: [true]);
-    s.add('$p/blend', type: 's', vals: ['Normal', 'Add', 'Screen', 'Multiply'], value: ['Normal']);
+    s.add(
+      '$p/blend',
+      type: 's',
+      vals: ['Normal', 'Add', 'Screen', 'Multiply'],
+      value: ['Normal'],
+    );
     s.add('$p/speed', type: 'f', min: 0, max: 4, value: [1.0]);
     s.add('$p/rotate', type: 'f', min: -180, max: 180, value: [0.0]);
     s.add('$p/position/x', type: 'f', min: -1, max: 1, value: [0.0]);
@@ -24,7 +36,14 @@ OscQueryServer buildFakeDevice() {
   s.add('/show/cue', type: 'i', min: 1, max: 50, value: [1]);
   s.add('/show/go', type: 'N', access: 2);
   s.add('/audio/bpm', type: 'f', access: 1, min: 60, max: 180, value: [120.0]);
-  s.add('/audio/peak', type: 'f', access: 1, min: 0, max: 1, description: 'A signal: the level of the sound');
+  s.add(
+    '/audio/peak',
+    type: 'f',
+    access: 1,
+    min: 0,
+    max: 1,
+    description: 'A signal: the level of the sound',
+  );
   return s;
 }
 

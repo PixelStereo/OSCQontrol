@@ -17,23 +17,66 @@ import 'touch.dart';
 
 // ---- physics
 
-Widget physicsFields(Physics p, void Function(void Function(Physics)) edit, {bool compact = false}) {
+Widget physicsFields(
+  Physics p,
+  void Function(void Function(Physics)) edit, {
+  bool compact = false,
+}) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ChipRow<int>(
         label: compact ? null : 'Motion',
-        options: const [(Physics.none, 'None'), (Physics.interpolate, 'Interpolate'), (Physics.massSpring, 'Mass-Spring')],
+        options: const [
+          (Physics.none, 'None'),
+          (Physics.interpolate, 'Interpolate'),
+          (Physics.massSpring, 'Mass-Spring'),
+        ],
         selected: p.mode,
         onSelected: (m) => edit((x) => x.mode = m),
       ),
       if (p.mode == Physics.interpolate)
-        SliderRow(label: 'Speed', value: p.rate, min: 0.5, max: 60, format: (v) => '${v.toStringAsFixed(1)} /s', onChanged: (v) => edit((x) => x.rate = tidy(v, 1))),
+        SliderRow(
+          label: 'Speed',
+          value: p.rate,
+          min: 0.5,
+          max: 60,
+          format: (v) => '${v.toStringAsFixed(1)} /s',
+          onChanged: (v) => edit((x) => x.rate = tidy(v, 1)),
+        ),
       if (p.mode == Physics.massSpring) ...[
-        SliderRow(label: 'Attraction to the finger', value: p.attraction, min: 0, max: 400, format: (v) => v.round().toString(), onChanged: (v) => edit((x) => x.attraction = v.roundToDouble())),
-        SliderRow(label: 'Tension (pulls back to where the finger was)', value: p.tension, min: 0, max: 400, format: (v) => v.round() == 0 ? 'Thrown' : v.round().toString(), onChanged: (v) => edit((x) => x.tension = v.roundToDouble())),
-        SliderRow(label: 'Friction', value: p.friction, min: 0, max: 30, format: (v) => v.toStringAsFixed(1), onChanged: (v) => edit((x) => x.friction = tidy(v, 1))),
-        SliderRow(label: 'Wall bounce', value: p.wall, min: 0, max: 1, format: (v) => v.toStringAsFixed(2), onChanged: (v) => edit((x) => x.wall = tidy(v, 2))),
+        SliderRow(
+          label: 'Attraction to the finger',
+          value: p.attraction,
+          min: 0,
+          max: 400,
+          format: (v) => v.round().toString(),
+          onChanged: (v) => edit((x) => x.attraction = v.roundToDouble()),
+        ),
+        SliderRow(
+          label: 'Tension (pulls back to where the finger was)',
+          value: p.tension,
+          min: 0,
+          max: 400,
+          format: (v) => v.round() == 0 ? 'Thrown' : v.round().toString(),
+          onChanged: (v) => edit((x) => x.tension = v.roundToDouble()),
+        ),
+        SliderRow(
+          label: 'Friction',
+          value: p.friction,
+          min: 0,
+          max: 30,
+          format: (v) => v.toStringAsFixed(1),
+          onChanged: (v) => edit((x) => x.friction = tidy(v, 1)),
+        ),
+        SliderRow(
+          label: 'Wall bounce',
+          value: p.wall,
+          min: 0,
+          max: 1,
+          format: (v) => v.toStringAsFixed(2),
+          onChanged: (v) => edit((x) => x.wall = tidy(v, 2)),
+        ),
       ],
     ],
   );
@@ -49,9 +92,14 @@ class PhysicsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionCard(
       title: 'Physics',
-      footer: c.kind == ControlKind.points ? 'For all the balls. A ball can have its own below.' : 'Interpolate glides to the hand. Mass-Spring throws the value and lets it bounce.',
+      footer: c.kind == ControlKind.points
+          ? 'For all the balls. A ball can have its own below.'
+          : 'Interpolate glides to the hand. Mass-Spring throws the value and lets it bounce.',
       children: [
-        physicsFields(c.physics, (f) => app.update(c.id, (x) => f(x.physics), coalesce: 'phys')),
+        physicsFields(
+          c.physics,
+          (f) => app.update(c.id, (x) => f(x.physics), coalesce: 'phys'),
+        ),
       ],
     );
   }
@@ -107,10 +155,25 @@ class _FiltersSectionState extends State<FiltersSection> {
       builder: (ctx) => ListView(
         shrinkWrap: true,
         children: [
-          for (final g in const ['Smoothing', 'Shape', 'Timing', 'Trigger']) ...[
-            Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: Text(g.toUpperCase(), style: K.caption(size: 11).copyWith(letterSpacing: 1))),
+          for (final g in const [
+            'Smoothing',
+            'Shape',
+            'Timing',
+            'Trigger',
+          ]) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+              child: Text(
+                g.toUpperCase(),
+                style: K.caption(size: 11).copyWith(letterSpacing: 1),
+              ),
+            ),
             for (final k in FilterKind.values.where((k) => k.group == g))
-              ListTile(title: Text(k.title), subtitle: Text(k.about), onTap: () => Navigator.pop(ctx, k)),
+              ListTile(
+                title: Text(k.title),
+                subtitle: Text(k.about),
+                onTap: () => Navigator.pop(ctx, k),
+              ),
           ],
         ],
       ),
@@ -125,9 +188,20 @@ class _FiltersSectionState extends State<FiltersSection> {
     return SectionCard(
       title: 'Filters',
       footer: 'What this tile sends goes through its filters, in order.',
-      trailing: c.filters.length < kFiltersMax ? KButton(icon: Icons.add_rounded, label: 'Add', size: 32, onTap: _add) : null,
+      trailing: c.filters.length < kFiltersMax
+          ? KButton(
+              icon: Icons.add_rounded,
+              label: 'Add',
+              size: 32,
+              onTap: _add,
+            )
+          : null,
       children: [
-        if (c.filters.isEmpty) Text('None: the value goes out as it is.', style: K.label(size: 14, color: K.dim, weight: FontWeight.w400)),
+        if (c.filters.isEmpty)
+          Text(
+            'None: the value goes out as it is.',
+            style: K.label(size: 14, color: K.dim, weight: FontWeight.w400),
+          ),
         for (var i = 0; i < c.filters.length; i++) _stage(i, trace),
       ],
     );
@@ -141,24 +215,84 @@ class _FiltersSectionState extends State<FiltersSection> {
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(10, 4, 4, 8),
-      decoration: BoxDecoration(color: K.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: s.enabled ? K.line : K.line.withValues(alpha: 0.4))),
+      decoration: BoxDecoration(
+        color: K.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: s.enabled ? K.line : K.line.withValues(alpha: 0.4),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Switch(value: s.enabled, onChanged: (v) => _edit(i, (x) => x.enabled = v)),
-            Expanded(child: Text(s.kind.title, style: K.label(size: 15, color: s.enabled ? K.text : K.dim))),
-            if (out != null && s.enabled) Padding(padding: const EdgeInsets.only(right: 4), child: Text(out.toStringAsFixed(2), style: K.value(size: 12, color: K.acc))),
-            IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.arrow_upward_rounded, size: 18, color: K.dim), onPressed: i > 0 ? () => app.update(c.id, (x) => x.filters.insert(i - 1, x.filters.removeAt(i))) : null),
-            IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.arrow_downward_rounded, size: 18, color: K.dim), onPressed: i < c.filters.length - 1 ? () => app.update(c.id, (x) => x.filters.insert(i + 1, x.filters.removeAt(i))) : null),
-            IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.close_rounded, size: 18, color: K.dim), onPressed: () => app.update(c.id, (x) => x.filters.removeAt(i))),
-          ]),
-          Padding(padding: const EdgeInsets.fromLTRB(4, 0, 8, 2), child: Text(s.kind.about, style: K.caption(size: 12))),
+          Row(
+            children: [
+              Switch(
+                value: s.enabled,
+                onChanged: (v) => _edit(i, (x) => x.enabled = v),
+              ),
+              Expanded(
+                child: Text(
+                  s.kind.title,
+                  style: K.label(size: 15, color: s.enabled ? K.text : K.dim),
+                ),
+              ),
+              if (out != null && s.enabled)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    out.toStringAsFixed(2),
+                    style: K.value(size: 12, color: K.acc),
+                  ),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 18,
+                  color: K.dim,
+                ),
+                onPressed: i > 0
+                    ? () => app.update(
+                        c.id,
+                        (x) => x.filters.insert(i - 1, x.filters.removeAt(i)),
+                      )
+                    : null,
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.arrow_downward_rounded,
+                  size: 18,
+                  color: K.dim,
+                ),
+                onPressed: i < c.filters.length - 1
+                    ? () => app.update(
+                        c.id,
+                        (x) => x.filters.insert(i + 1, x.filters.removeAt(i)),
+                      )
+                    : null,
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: K.dim),
+                onPressed: () => app.update(c.id, (x) => x.filters.removeAt(i)),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 8, 2),
+            child: Text(s.kind.about, style: K.caption(size: 12)),
+          ),
           if (s.enabled) ...[
             if (s.kind == FilterKind.math)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                child: ChipRow<MathOp>(options: [for (final o in MathOp.values) (o, o.title)], selected: s.op, onSelected: (o) => _edit(i, (x) => x.op = o)),
+                child: ChipRow<MathOp>(
+                  options: [for (final o in MathOp.values) (o, o.title)],
+                  selected: s.op,
+                  onSelected: (o) => _edit(i, (x) => x.op = o),
+                ),
               ),
             for (var k = 0; k < settings.length; k++)
               if (!(s.kind == FilterKind.math && !s.op.usesValue))
@@ -170,13 +304,24 @@ class _FiltersSectionState extends State<FiltersSection> {
                     min: settings[k].min,
                     max: settings[k].max,
                     format: (v) => '${shortNumber(v)}${settings[k].suffix}',
-                    onChanged: (v) => _edit(i, (x) => x.setSetting(k, clampD(tidy(v, 3), settings[k].min, settings[k].max)), key: 's$k'),
+                    onChanged: (v) => _edit(
+                      i,
+                      (x) => x.setSetting(
+                        k,
+                        clampD(tidy(v, 3), settings[k].min, settings[k].max),
+                      ),
+                      key: 's$k',
+                    ),
                   ),
                 ),
             if (s.kind == FilterKind.curve)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                child: CurveEditor(keys: s.curve, onChanged: (keys) => _edit(i, (x) => x.curve = keys, key: 'curve')),
+                child: CurveEditor(
+                  keys: s.curve,
+                  onChanged: (keys) =>
+                      _edit(i, (x) => x.curve = keys, key: 'curve'),
+                ),
               ),
           ],
         ],
@@ -203,7 +348,8 @@ class _CurveEditorState extends State<CurveEditor> {
 
   List<AnimKey> get keys => widget.keys;
 
-  Offset _toPt(AnimKey k, Size s) => Offset(k.t * s.width, (1 - clampD(k.v, 0, 1)) * s.height);
+  Offset _toPt(AnimKey k, Size s) =>
+      Offset(k.t * s.width, (1 - clampD(k.v, 0, 1)) * s.height);
 
   void _move(Offset p, Size s) {
     if (_grab < 0 || _grab >= keys.length) return;
@@ -220,7 +366,14 @@ class _CurveEditorState extends State<CurveEditor> {
   @override
   Widget build(BuildContext context) {
     final presets = curvePresets();
-    const curveNames = ['Linear', 'Ease in', 'Ease out', 'In-out', 'Cubic in', 'Cubic out'];
+    const curveNames = [
+      'Linear',
+      'Ease in',
+      'Ease out',
+      'In-out',
+      'Cubic in',
+      'Cubic out',
+    ];
     final sel = _sel >= 0 && _sel < keys.length - 1 ? keys[_sel] : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,7 +395,10 @@ class _CurveEditorState extends State<CurveEditor> {
               if (_grab < 0) {
                 // an empty place: a key is added
                 final ks = [for (final k in keys) k.clone()];
-                final nk = AnimKey(t: tidy(clampD(p.dx / s.width, 0.01, 0.99), 3), v: tidy(clampD(1 - p.dy / s.height, 0, 1), 3));
+                final nk = AnimKey(
+                  t: tidy(clampD(p.dx / s.width, 0.01, 0.99), 3),
+                  v: tidy(clampD(1 - p.dy / s.height, 0, 1), 3),
+                );
                 ks
                   ..add(nk)
                   ..sort((a, b) => a.t.compareTo(b.t));
@@ -263,16 +419,25 @@ class _CurveEditorState extends State<CurveEditor> {
               }
               _grab = -1;
             },
-            child: CustomPaint(painter: _CurvePainter(keys, _sel), child: const SizedBox.expand()),
+            child: CustomPaint(
+              painter: _CurvePainter(keys, _sel),
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
         const SizedBox(height: 6),
-        Text('Drag a point. Touch an empty place to add one, double-tap a point to remove it.', style: K.caption(size: 11.5)),
+        Text(
+          'Drag a point. Touch an empty place to add one, double-tap a point to remove it.',
+          style: K.caption(size: 11.5),
+        ),
         if (sel != null) ...[
           const SizedBox(height: 8),
           ChipRow<int>(
             label: 'From the selected point to the next',
-            options: [for (var i = 0; i < curveNames.length; i++) (i, curveNames[i]), (kAnimHold, 'Hold')],
+            options: [
+              for (var i = 0; i < curveNames.length; i++) (i, curveNames[i]),
+              (kAnimHold, 'Hold'),
+            ],
             selected: sel.curve,
             onSelected: (v) {
               final ks = [for (final k in keys) k.clone()];
@@ -282,9 +447,18 @@ class _CurveEditorState extends State<CurveEditor> {
           ),
         ],
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final p in presets) ActionChip(label: Text(p.$1), onPressed: () => widget.onChanged([for (final k in p.$2) k.clone()])),
-        ]),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final p in presets)
+              ActionChip(
+                label: Text(p.$1),
+                onPressed: () =>
+                    widget.onChanged([for (final k in p.$2) k.clone()]),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -298,14 +472,25 @@ class _CurvePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
+    );
     canvas.drawRRect(r, Paint()..color = K.panel2);
     final grid = Paint()
       ..color = const Color(0xFF34343D)
       ..strokeWidth = 1;
     for (var i = 1; i < 4; i++) {
-      canvas.drawLine(Offset(size.width * i / 4, 0), Offset(size.width * i / 4, size.height), grid);
-      canvas.drawLine(Offset(0, size.height * i / 4), Offset(size.width, size.height * i / 4), grid);
+      canvas.drawLine(
+        Offset(size.width * i / 4, 0),
+        Offset(size.width * i / 4, size.height),
+        grid,
+      );
+      canvas.drawLine(
+        Offset(0, size.height * i / 4),
+        Offset(size.width, size.height * i / 4),
+        grid,
+      );
     }
     final path = Path();
     for (var i = 0; i <= 120; i++) {
@@ -318,18 +503,32 @@ class _CurvePainter extends CustomPainter {
         path.lineTo(o.dx, o.dy);
       }
     }
-    canvas.drawPath(path, Paint()
-      ..color = K.acc
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeJoin = StrokeJoin.round);
-    for (var i = 0; i < keys.length; i++) {
-      final o = Offset(keys[i].t * size.width, (1 - clampD(keys[i].v, 0, 1)) * size.height);
-      canvas.drawCircle(o, i == sel ? 9 : 7, Paint()..color = const Color(0xFFF2F2F5));
-      canvas.drawCircle(o, i == sel ? 9 : 7, Paint()
+    canvas.drawPath(
+      path,
+      Paint()
         ..color = K.acc
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3);
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
+    for (var i = 0; i < keys.length; i++) {
+      final o = Offset(
+        keys[i].t * size.width,
+        (1 - clampD(keys[i].v, 0, 1)) * size.height,
+      );
+      canvas.drawCircle(
+        o,
+        i == sel ? 9 : 7,
+        Paint()..color = const Color(0xFFF2F2F5),
+      );
+      canvas.drawCircle(
+        o,
+        i == sel ? 9 : 7,
+        Paint()
+          ..color = K.acc
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
     }
   }
 
@@ -369,7 +568,11 @@ class MacroSection extends StatelessWidget {
           const SizedBox(height: 10),
           ChipRow<int>(
             label: 'The tile shows the value of',
-            options: [(-1, 'Itself'), for (var i = 0; i < c.targets.length; i++) (i, _short(c.targets[i]))],
+            options: [
+              (-1, 'Itself'),
+              for (var i = 0; i < c.targets.length; i++)
+                (i, _short(c.targets[i])),
+            ],
             selected: c.feedback,
             onSelected: (v) => app.update(c.id, (x) => x.feedback = v),
           ),
@@ -388,37 +591,76 @@ class MacroSection extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
-      decoration: BoxDecoration(color: K.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: K.line)),
+      decoration: BoxDecoration(
+        color: K.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: K.line),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(child: Text(t.label.isEmpty ? t.path : t.label, style: K.mono.copyWith(fontSize: 11.5, color: K.text), maxLines: 2, overflow: TextOverflow.ellipsis)),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded, size: 18, color: K.dim),
-              onPressed: () => app.update(c.id, (x) {
-                x.targets.removeAt(i);
-                if (x.feedback == i) {
-                  x.feedback = -1;
-                } else if (x.feedback > i) {
-                  x.feedback--;
-                }
-              }),
-            ),
-          ]),
-          Row(children: [
-            Expanded(child: NumberRow(label: 'From', value: t.outMin, onChanged: (v) => app.update(c.id, (x) => x.targets[i].outMin = v, coalesce: 'tmin$i'))),
-            const SizedBox(width: 10),
-            Expanded(child: NumberRow(label: 'To', value: t.outMax, onChanged: (v) => app.update(c.id, (x) => x.targets[i].outMax = v, coalesce: 'tmax$i'))),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.label.isEmpty ? t.path : t.label,
+                  style: K.mono.copyWith(fontSize: 11.5, color: K.text),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: K.dim),
+                onPressed: () => app.update(c.id, (x) {
+                  x.targets.removeAt(i);
+                  if (x.feedback == i) {
+                    x.feedback = -1;
+                  } else if (x.feedback > i) {
+                    x.feedback--;
+                  }
+                }),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberRow(
+                  label: 'From',
+                  value: t.outMin,
+                  onChanged: (v) => app.update(
+                    c.id,
+                    (x) => x.targets[i].outMin = v,
+                    coalesce: 'tmin$i',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: NumberRow(
+                  label: 'To',
+                  value: t.outMax,
+                  onChanged: (v) => app.update(
+                    c.id,
+                    (x) => x.targets[i].outMax = v,
+                    coalesce: 'tmax$i',
+                  ),
+                ),
+              ),
+            ],
+          ),
           SliderRow(
             label: 'Curve',
             value: math.log(t.curve) / math.ln10,
             min: -1,
             max: 1,
             format: (v) => math.pow(10, v).toStringAsFixed(2),
-            onChanged: (v) => app.update(c.id, (x) => x.targets[i].curve = tidy(math.pow(10, v).toDouble(), 3), coalesce: 'tcurve$i'),
+            onChanged: (v) => app.update(
+              c.id,
+              (x) => x.targets[i].curve = tidy(math.pow(10, v).toDouble(), 3),
+              coalesce: 'tcurve$i',
+            ),
           ),
           if (pad)
             ChipRow<int>(
@@ -450,17 +692,22 @@ class _BallsSectionState extends State<BallsSection> {
   AppState get app => widget.app;
   Control get c => widget.c;
 
-  void _balls(void Function(Control x) f, {String key = ''}) => app.update(c.id, (x) {
+  void _balls(void Function(Control x) f, {String key = ''}) =>
+      app.update(c.id, (x) {
         _ensure(x);
         f(x);
       }, coalesce: key);
 
   static void _ensure(Control x) {
     while (x.balls.length < x.count) {
-      x.balls.add(x.balls.isEmpty ? Ball(minX: x.min, maxX: x.max, minY: x.min, maxY: x.max) : x.balls.last.clone()
-        ..px = ''
-        ..py = ''
-        ..name = '');
+      x.balls.add(
+        x.balls.isEmpty
+              ? Ball(minX: x.min, maxX: x.max, minY: x.min, maxY: x.max)
+              : x.balls.last.clone()
+          ..px = ''
+          ..py = ''
+          ..name = '',
+      );
     }
     if (x.balls.length > x.count) x.balls = x.balls.sublist(0, x.count);
     while (x.points.length < x.count) {
@@ -487,61 +734,150 @@ class _BallsSectionState extends State<BallsSection> {
           onChanged: (v) => _balls((x) => x.count = v.round(), key: 'count'),
         ),
         const SizedBox(height: 4),
-        ChipRow<int>(options: [for (var k = 0; k < c.count; k++) (k, '${k + 1}')], selected: i, onSelected: (k) => setState(() => _ball = k)),
+        ChipRow<int>(
+          options: [for (var k = 0; k < c.count; k++) (k, '${k + 1}')],
+          selected: i,
+          onSelected: (k) => setState(() => _ball = k),
+        ),
         if (b != null) ...[
           const SizedBox(height: 10),
-          TextRow(label: 'Name', value: b.name, onChanged: (s) => _balls((x) => x.balls[i].name = s, key: 'bn$i')),
-          _address(context, 'X address', b.px, (scope, path) => _balls((x) {
-                x.boundScope = scope;
-                x.balls[i].px = path;
-                x.boundLabel = '';
-              })),
-          _address(context, 'Y address', b.py, (scope, path) => _balls((x) {
-                x.boundScope = scope;
-                x.balls[i].py = path;
-              })),
-          Row(children: [
-            Expanded(child: NumberRow(label: 'X min', value: b.minX, onChanged: (v) => _balls((x) => x.balls[i].minX = v, key: 'bx0$i'))),
-            const SizedBox(width: 10),
-            Expanded(child: NumberRow(label: 'X max', value: b.maxX, onChanged: (v) => _balls((x) => x.balls[i].maxX = v > x.balls[i].minX ? v : x.balls[i].minX + 1, key: 'bx1$i'))),
-          ]),
-          Row(children: [
-            Expanded(child: NumberRow(label: 'Y min', value: b.minY, onChanged: (v) => _balls((x) => x.balls[i].minY = v, key: 'by0$i'))),
-            const SizedBox(width: 10),
-            Expanded(child: NumberRow(label: 'Y max', value: b.maxY, onChanged: (v) => _balls((x) => x.balls[i].maxY = v > x.balls[i].minY ? v : x.balls[i].minY + 1, key: 'by1$i'))),
-          ]),
+          TextRow(
+            label: 'Name',
+            value: b.name,
+            onChanged: (s) => _balls((x) => x.balls[i].name = s, key: 'bn$i'),
+          ),
+          _address(
+            context,
+            'X address',
+            b.px,
+            (scope, path) => _balls((x) {
+              x.boundScope = scope;
+              x.balls[i].px = path;
+              x.boundLabel = '';
+            }),
+          ),
+          _address(
+            context,
+            'Y address',
+            b.py,
+            (scope, path) => _balls((x) {
+              x.boundScope = scope;
+              x.balls[i].py = path;
+            }),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberRow(
+                  label: 'X min',
+                  value: b.minX,
+                  onChanged: (v) =>
+                      _balls((x) => x.balls[i].minX = v, key: 'bx0$i'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: NumberRow(
+                  label: 'X max',
+                  value: b.maxX,
+                  onChanged: (v) => _balls(
+                    (x) => x.balls[i].maxX = v > x.balls[i].minX
+                        ? v
+                        : x.balls[i].minX + 1,
+                    key: 'bx1$i',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberRow(
+                  label: 'Y min',
+                  value: b.minY,
+                  onChanged: (v) =>
+                      _balls((x) => x.balls[i].minY = v, key: 'by0$i'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: NumberRow(
+                  label: 'Y max',
+                  value: b.maxY,
+                  onChanged: (v) => _balls(
+                    (x) => x.balls[i].maxY = v > x.balls[i].minY
+                        ? v
+                        : x.balls[i].minY + 1,
+                    key: 'by1$i',
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
-          AccentRow(value: b.accent, onChanged: (a) => _balls((x) => x.balls[i].accent = a == K.accents.first ? '' : a)),
-          SwitchRow(label: 'A physics of its own', value: b.own, onChanged: (v) => _balls((x) => x.balls[i].own = v)),
-          if (b.own) physicsFields(b.physics, (f) => _balls((x) => f(x.balls[i].physics), key: 'bp$i'), compact: true),
+          AccentRow(
+            value: b.accent,
+            onChanged: (a) => _balls(
+              (x) => x.balls[i].accent = a == K.accents.first ? '' : a,
+            ),
+          ),
+          SwitchRow(
+            label: 'A physics of its own',
+            value: b.own,
+            onChanged: (v) => _balls((x) => x.balls[i].own = v),
+          ),
+          if (b.own)
+            physicsFields(
+              b.physics,
+              (f) => _balls((x) => f(x.balls[i].physics), key: 'bp$i'),
+              compact: true,
+            ),
         ],
       ],
     );
   }
 
-  Widget _address(BuildContext context, String label, String value, void Function(int scope, String path) onPick) {
-    return Row(children: [
-      Expanded(child: TextRow(label: label, value: value, mono: true, hint: '/device/x', onChanged: (s) => _balls((x) {
-            final b = x.balls[_ball];
-            if (label.startsWith('X')) {
-              b.px = Ball.cleanAddress(s);
-            } else {
-              b.py = Ball.cleanAddress(s);
+  Widget _address(
+    BuildContext context,
+    String label,
+    String value,
+    void Function(int scope, String path) onPick,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextRow(
+            label: label,
+            value: value,
+            mono: true,
+            hint: '/device/x',
+            onChanged: (s) => _balls((x) {
+              final b = x.balls[_ball];
+              if (label.startsWith('X')) {
+                b.px = Ball.cleanAddress(s);
+              } else {
+                b.py = Ball.cleanAddress(s);
+              }
+            }, key: 'ba$label$_ball'),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.travel_explore_rounded, color: K.acc),
+          tooltip: 'Pick from the explorer',
+          onPressed: () async {
+            final p = await pickParam(context, app);
+            if (p == null) return;
+            if (c.boundScope != 0 &&
+                c.boundScope != p.$1 &&
+                c.balls.any((b) => b.px.isNotEmpty || b.py.isNotEmpty)) {
+              app.say('All the addresses of a pad are on one device');
+              return;
             }
-          }, key: 'ba$label$_ball'))),
-      IconButton(
-        icon: const Icon(Icons.travel_explore_rounded, color: K.acc),
-        tooltip: 'Pick from the explorer',
-        onPressed: () async {
-          final p = await pickParam(context, app);
-          if (p == null) return;
-          if (c.boundScope != 0 && c.boundScope != p.$1 && c.balls.any((b) => b.px.isNotEmpty || b.py.isNotEmpty)) {
-            app.say('All the addresses of a pad are on one device');
-            return;
-          }
-          onPick(p.$1, p.$2);
-        },
-      ),
-    ]);
+            onPick(p.$1, p.$2);
+          },
+        ),
+      ],
+    );
   }
 }

@@ -48,7 +48,10 @@ class KadranDevice {
   int get oscPort => server.oscPort;
 
   /// Is this service of the network Kadran itself?
-  bool isSelf(FoundService s) => s.oscQuery ? (s.name == (_registration?.service.name ?? server.name) || (s.port == server.httpPort && server.httpPort != 0)) : (s.port == server.oscPort && server.oscPort != 0);
+  bool isSelf(FoundService s) => s.oscQuery
+      ? (s.name == (_registration?.service.name ?? server.name) ||
+            (s.port == server.httpPort && server.httpPort != 0))
+      : (s.port == server.oscPort && server.oscPort != 0);
 
   Future<void> start() async {
     if (_started) return;
@@ -76,8 +79,16 @@ class KadranDevice {
 
   Future<void> _announce() async {
     try {
-      _registration = await nsd.register(nsd.Service(name: server.name, type: '_oscjson._tcp', port: server.httpPort));
-      _oscRegistration = await nsd.register(nsd.Service(name: server.name, type: '_osc._udp', port: server.oscPort));
+      _registration = await nsd.register(
+        nsd.Service(
+          name: server.name,
+          type: '_oscjson._tcp',
+          port: server.httpPort,
+        ),
+      );
+      _oscRegistration = await nsd.register(
+        nsd.Service(name: server.name, type: '_osc._udp', port: server.oscPort),
+      );
     } on Object catch (e) {
       debugPrint('Kadran device: not announced ($e)');
     }
@@ -123,12 +134,22 @@ class KadranDevice {
     }
     b.write('cur${app.store.activeView};');
     for (final c in app.store.controls) {
-      if (_exposed(c)) b.write('${c.id}:${c.group}:${c.key}:${c.kind.name}:${c.choices.join(',')}:${c.min}:${c.max};');
+      if (_exposed(c)) {
+        b.write(
+          '${c.id}:${c.group}:${c.key}:${c.kind.name}:${c.choices.join(',')}:${c.min}:${c.max};',
+        );
+      }
     }
     return b.toString();
   }
 
-  static bool _exposed(Control c) => const {ControlKind.slider, ControlKind.toggle, ControlKind.choice, ControlKind.button, ControlKind.pad}.contains(c.kind);
+  static bool _exposed(Control c) => const {
+    ControlKind.slider,
+    ControlKind.toggle,
+    ControlKind.choice,
+    ControlKind.button,
+    ControlKind.pad,
+  }.contains(c.kind);
 
   void _build() {
     if (!_started) return;
@@ -145,28 +166,79 @@ class KadranDevice {
     _paths.clear();
     server.clearBelow('/kadran');
     final pages = app.pages;
-    server.add('/kadran/page', type: 'i', min: 1, max: pages.isEmpty ? 1 : pages.length.toDouble(), value: [_pageIndex(pages)], description: 'The page shown', onSet: (v) {
-      final i = v.isNotEmpty && v[0] is num ? (v[0] as num).round() : 0;
-      final ps = app.pages;
-      if (i >= 1 && i <= ps.length) app.showPage(ps[i - 1].id);
-    });
-    server.add('/kadran/pages/next', type: 'N', access: 2, description: 'The next page', onSet: (_) => _step(1));
-    server.add('/kadran/pages/prev', type: 'N', access: 2, description: 'The previous page', onSet: (_) => _step(-1));
+    server.add(
+      '/kadran/page',
+      type: 'i',
+      min: 1,
+      max: pages.isEmpty ? 1 : pages.length.toDouble(),
+      value: [_pageIndex(pages)],
+      description: 'The page shown',
+      onSet: (v) {
+        final i = v.isNotEmpty && v[0] is num ? (v[0] as num).round() : 0;
+        final ps = app.pages;
+        if (i >= 1 && i <= ps.length) app.showPage(ps[i - 1].id);
+      },
+    );
+    server.add(
+      '/kadran/pages/next',
+      type: 'N',
+      access: 2,
+      description: 'The next page',
+      onSet: (_) => _step(1),
+    );
+    server.add(
+      '/kadran/pages/prev',
+      type: 'N',
+      access: 2,
+      description: 'The previous page',
+      onSet: (_) => _step(-1),
+    );
     final taken = <String>{'next', 'prev'};
     for (final p in pages) {
       final key = _unique(slug(p.name), taken);
-      server.add('/kadran/pages/$key', type: 'N', access: 2, description: 'Show ${p.name}', onSet: (_) => app.showPage(p.id));
+      server.add(
+        '/kadran/pages/$key',
+        type: 'N',
+        access: 2,
+        description: 'Show ${p.name}',
+        onSet: (_) => app.showPage(p.id),
+      );
     }
     final names = app.store.viewNames;
-    server.add('/kadran/view', type: 's', vals: names.isEmpty ? null : names, value: [app.store.activeView], description: 'The view shown', onSet: (v) {
-      if (v.isNotEmpty && v[0] is String) app.store.recallView(v[0] as String);
-    });
-    server.add('/kadran/views/next', type: 'N', access: 2, onSet: (_) => _stepView(1));
-    server.add('/kadran/views/prev', type: 'N', access: 2, onSet: (_) => _stepView(-1));
+    server.add(
+      '/kadran/view',
+      type: 's',
+      vals: names.isEmpty ? null : names,
+      value: [app.store.activeView],
+      description: 'The view shown',
+      onSet: (v) {
+        if (v.isNotEmpty && v[0] is String) {
+          app.store.recallView(v[0] as String);
+        }
+      },
+    );
+    server.add(
+      '/kadran/views/next',
+      type: 'N',
+      access: 2,
+      onSet: (_) => _stepView(1),
+    );
+    server.add(
+      '/kadran/views/prev',
+      type: 'N',
+      access: 2,
+      onSet: (_) => _stepView(-1),
+    );
     final vtaken = <String>{'next', 'prev'};
     for (final n in names) {
       final key = _unique(slug(n), vtaken);
-      server.add('/kadran/views/$key', type: 'N', access: 2, description: 'Show the view $n', onSet: (_) => app.store.recallView(n));
+      server.add(
+        '/kadran/views/$key',
+        type: 'N',
+        access: 2,
+        description: 'Show the view $n',
+        onSet: (_) => app.store.recallView(n),
+      );
     }
     final byId = {for (final c in app.store.controls) c.id: c};
     final used = <String, Set<String>>{};
@@ -174,7 +246,10 @@ class KadranDevice {
       if (!_exposed(c)) continue;
       final page = topOf(byId, c);
       final pageName = page == 0 ? 'main' : slug(byId[page]?.name ?? 'page');
-      final key = _unique(c.key.isEmpty ? slug(c.name) : c.key, used.putIfAbsent(pageName, () => {}));
+      final key = _unique(
+        c.key.isEmpty ? slug(c.name) : c.key,
+        used.putIfAbsent(pageName, () => {}),
+      );
       final path = '/kadran/controls/$pageName/$key';
       _paths[path] = c.id;
       _addControl(path, c);
@@ -209,7 +284,9 @@ class KadranDevice {
     final names = app.store.viewNames;
     if (names.isEmpty) return;
     final i = names.indexOf(app.store.activeView);
-    app.store.recallView(names[((i < 0 ? (d > 0 ? -1 : 0) : i) + d) % names.length]);
+    app.store.recallView(
+      names[((i < 0 ? (d > 0 ? -1 : 0) : i) + d) % names.length],
+    );
   }
 
   void _addControl(String path, Control c) {
@@ -217,36 +294,87 @@ class KadranDevice {
     Control? now() => app.store.byId(id);
     switch (c.kind) {
       case ControlKind.slider:
-        server.add(path, type: 'f', min: c.min, max: c.max, value: [app.engine.raw(c).first], description: c.name, access: c.signal || c.readOnly ? 1 : 3, onSet: (v) {
-          final x = now();
-          if (x != null && v.isNotEmpty && v[0] is num) app.engine.external(x, [(v[0] as num).toDouble()]);
-        });
+        server.add(
+          path,
+          type: 'f',
+          min: c.min,
+          max: c.max,
+          value: [app.engine.raw(c).first],
+          description: c.name,
+          access: c.signal || c.readOnly ? 1 : 3,
+          onSet: (v) {
+            final x = now();
+            if (x != null && v.isNotEmpty && v[0] is num) {
+              app.engine.external(x, [(v[0] as num).toDouble()]);
+            }
+          },
+        );
       case ControlKind.toggle:
-        server.add(path, type: 'T', value: [app.engine.raw(c).first >= 0.5], description: c.name, access: c.signal || c.readOnly ? 1 : 3, onSet: (v) {
-          final x = now();
-          if (x != null && v.isNotEmpty) app.engine.external(x, [v[0] == true || (v[0] is num && v[0] != 0) ? 1 : 0]);
-        });
+        server.add(
+          path,
+          type: 'T',
+          value: [app.engine.raw(c).first >= 0.5],
+          description: c.name,
+          access: c.signal || c.readOnly ? 1 : 3,
+          onSet: (v) {
+            final x = now();
+            if (x != null && v.isNotEmpty) {
+              app.engine.external(x, [
+                v[0] == true || (v[0] is num && v[0] != 0) ? 1 : 0,
+              ]);
+            }
+          },
+        );
       case ControlKind.choice:
         final i = app.engine.raw(c).first.round();
-        server.add(path, type: 's', vals: List.of(c.choices), value: [i >= 0 && i < c.choices.length ? c.choices[i] : ''], description: c.name, onSet: (v) {
-          final x = now();
-          if (x == null || v.isEmpty) return;
-          final k = x.choices.indexOf('${v[0]}');
-          if (k >= 0) app.engine.external(x, [k.toDouble()]);
-        });
+        server.add(
+          path,
+          type: 's',
+          vals: List.of(c.choices),
+          value: [i >= 0 && i < c.choices.length ? c.choices[i] : ''],
+          description: c.name,
+          onSet: (v) {
+            final x = now();
+            if (x == null || v.isEmpty) return;
+            final k = x.choices.indexOf('${v[0]}');
+            if (k >= 0) app.engine.external(x, [k.toDouble()]);
+          },
+        );
       case ControlKind.button:
-        server.add(path, type: 'N', access: 2, description: c.name, onSet: (_) {
-          final x = now();
-          if (x == null) return;
-          app.engine.press(x, true);
-          Timer(const Duration(milliseconds: 60), () => app.engine.press(x, false));
-        });
+        server.add(
+          path,
+          type: 'N',
+          access: 2,
+          description: c.name,
+          onSet: (_) {
+            final x = now();
+            if (x == null) return;
+            app.engine.press(x, true);
+            Timer(
+              const Duration(milliseconds: 60),
+              () => app.engine.press(x, false),
+            );
+          },
+        );
       case ControlKind.pad:
         final n = app.engine.raw(c);
-        server.add(path, type: 'ff', min: c.min, max: c.max, value: [n[0], n[1]], description: c.name, onSet: (v) {
-          final x = now();
-          if (x != null && v.length >= 2 && v[0] is num && v[1] is num) app.engine.external(x, [(v[0] as num).toDouble(), (v[1] as num).toDouble()]);
-        });
+        server.add(
+          path,
+          type: 'ff',
+          min: c.min,
+          max: c.max,
+          value: [n[0], n[1]],
+          description: c.name,
+          onSet: (v) {
+            final x = now();
+            if (x != null && v.length >= 2 && v[0] is num && v[1] is num) {
+              app.engine.external(x, [
+                (v[0] as num).toDouble(),
+                (v[1] as num).toDouble(),
+              ]);
+            }
+          },
+        );
       default:
         break;
     }

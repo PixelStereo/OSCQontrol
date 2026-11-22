@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kadran/core/control.dart';
 import 'package:kadran/state/app_state.dart';
-import 'package:kadran/state/devices.dart';
 import 'package:kadran/state/kadran_device.dart';
 
 Future<void> until(bool Function() ok, {int ms = 4000}) async {
@@ -44,7 +43,10 @@ void main() {
 
     expect(other.devices.info(id, '/kadran/page'), isNotNull);
     expect(other.devices.info(id, '/kadran/controls/one/master')!.max, 1);
-    expect(other.devices.number(id, '/kadran/controls/one/master'), closeTo(0.25, 1e-9));
+    expect(
+      other.devices.number(id, '/kadran/controls/one/master'),
+      closeTo(0.25, 1e-9),
+    );
     expect(other.devices.node(id, '/kadran/controls/two/lamp')!.type, 'T');
 
     // another Kadran sets the fader
@@ -58,7 +60,10 @@ void main() {
     // what is done on the page is told back
     other.devices.listen(id, '/kadran/controls/one/master');
     app.engine.set(fader, 0.4);
-    await until(() => (other.devices.number(id, '/kadran/controls/one/master') ?? 0) == 0.4);
+    await until(
+      () =>
+          (other.devices.number(id, '/kadran/controls/one/master') ?? 0) == 0.4,
+    );
 
     // the next page
     other.devices.write(id, '/kadran/pages/next', const [null]);

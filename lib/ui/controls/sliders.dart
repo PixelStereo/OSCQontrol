@@ -15,14 +15,22 @@ import '../touch.dart';
 import 'painting.dart';
 
 class ControlBodyArgs {
-  const ControlBodyArgs(this.c, this.engine, this.accent, this.nums, {this.haptics = true, this.narrow = false});
+  const ControlBodyArgs(
+    this.c,
+    this.engine,
+    this.accent,
+    this.nums, {
+    this.haptics = true,
+    this.narrow = false,
+  });
 
   final Control c;
   final Engine engine;
   final Color accent;
   final List<double> nums;
   final bool haptics;
-  final bool narrow; // a tile too narrow for a header: the value is drawn on the widget
+  final bool
+  narrow; // a tile too narrow for a header: the value is drawn on the widget
 
   bool get locked => c.readOnly || c.signal;
   bool get physical => c.moving;
@@ -57,7 +65,11 @@ class _SlabFaderState extends State<SlabFader> {
 
   ControlBodyArgs get a => widget.args;
 
-  double _at(Offset p, Size s) => clamp01(widget.vertical ? 1 - p.dy / math.max(1, s.height) : p.dx / math.max(1, s.width));
+  double _at(Offset p, Size s) => clamp01(
+    widget.vertical
+        ? 1 - p.dy / math.max(1, s.height)
+        : p.dx / math.max(1, s.width),
+  );
 
   void _apply(Offset p, Size s) {
     _pos = _at(p, s);
@@ -95,7 +107,19 @@ class _SlabFaderState extends State<SlabFader> {
         setState(() {});
       },
       child: CustomPaint(
-        painter: _SlabPainter(shown, a.accent, widget.vertical, a.locked, _pointer != null, a.narrow ? fmtValue(a.c, _pointer != null && !a.physical ? fromPos(a.c, _pos) : a.v) : null),
+        painter: _SlabPainter(
+          shown,
+          a.accent,
+          widget.vertical,
+          a.locked,
+          _pointer != null,
+          a.narrow
+              ? fmtValue(
+                  a.c,
+                  _pointer != null && !a.physical ? fromPos(a.c, _pos) : a.v,
+                )
+              : null,
+        ),
         child: const SizedBox.expand(),
       ),
     );
@@ -103,7 +127,14 @@ class _SlabFaderState extends State<SlabFader> {
 }
 
 class _SlabPainter extends CustomPainter {
-  _SlabPainter(this.pos, this.accent, this.vertical, this.locked, this.active, this.text);
+  _SlabPainter(
+    this.pos,
+    this.accent,
+    this.vertical,
+    this.locked,
+    this.active,
+    this.text,
+  );
 
   final String? text;
   final double pos;
@@ -112,7 +143,10 @@ class _SlabPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
+    );
     canvas.drawRRect(r, fillPaint(K.panel2));
     canvas.save();
     canvas.clipRRect(r);
@@ -120,20 +154,47 @@ class _SlabPainter extends CustomPainter {
     final fill = vertical
         ? Rect.fromLTRB(0, size.height * (1 - p), size.width, size.height)
         : Rect.fromLTRB(0, 0, size.width * p, size.height);
-    canvas.drawRect(fill, Paint()..shader = fillShader(Offset.zero & size, accent, vertical));
+    canvas.drawRect(
+      fill,
+      Paint()..shader = fillShader(Offset.zero & size, accent, vertical),
+    );
     if (p > 0.003) {
       final edge = vertical
-          ? [Offset(0, size.height * (1 - p)), Offset(size.width, size.height * (1 - p))]
+          ? [
+              Offset(0, size.height * (1 - p)),
+              Offset(size.width, size.height * (1 - p)),
+            ]
           : [Offset(size.width * p, 0), Offset(size.width * p, size.height)];
-      canvas.drawLine(edge[0], edge[1], glowPaint(accent, 6, blur: 7, alpha: active ? 0.95 : 0.7));
-      canvas.drawLine(edge[0], edge[1], strokePaint(accent, 3, cap: StrokeCap.butt));
+      canvas.drawLine(
+        edge[0],
+        edge[1],
+        glowPaint(accent, 6, blur: 7, alpha: active ? 0.95 : 0.7),
+      );
+      canvas.drawLine(
+        edge[0],
+        edge[1],
+        strokePaint(accent, 3, cap: StrokeCap.butt),
+      );
     }
     canvas.restore();
-    if (text != null) drawText(canvas, text!, Offset(size.width / 2, vertical ? size.height - 14 : size.height / 2), K.value(size: 11, color: const Color(0xCCFFFFFF)), maxWidth: size.width - 4);
+    if (text != null) {
+      drawText(
+        canvas,
+        text!,
+        Offset(size.width / 2, vertical ? size.height - 14 : size.height / 2),
+        K.value(size: 11, color: const Color(0xCCFFFFFF)),
+        maxWidth: size.width - 4,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_SlabPainter o) => o.pos != pos || o.accent != accent || o.vertical != vertical || o.active != active || o.text != text;
+  bool shouldRepaint(_SlabPainter o) =>
+      o.pos != pos ||
+      o.accent != accent ||
+      o.vertical != vertical ||
+      o.active != active ||
+      o.text != text;
 }
 
 // ---- the slim fader: a track and a cap
@@ -199,7 +260,15 @@ class _SlimFaderState extends State<SlimFader> {
         if (_double.up(p)) resetSlider(a);
         setState(() {});
       },
-      child: CustomPaint(painter: _ThinPainter(shown, a.accent, widget.vertical, _pointer != null), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _ThinPainter(
+          shown,
+          a.accent,
+          widget.vertical,
+          _pointer != null,
+        ),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -215,8 +284,12 @@ class _ThinPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final p = clamp01(pos);
     const pad = _SlimFaderState._pad;
-    final a = vertical ? Offset(size.width / 2, size.height - pad) : Offset(pad, size.height / 2);
-    final b = vertical ? Offset(size.width / 2, pad) : Offset(size.width - pad, size.height / 2);
+    final a = vertical
+        ? Offset(size.width / 2, size.height - pad)
+        : Offset(pad, size.height / 2);
+    final b = vertical
+        ? Offset(size.width / 2, pad)
+        : Offset(size.width - pad, size.height / 2);
     final cap = Offset.lerp(a, b, p)!;
     canvas.drawLine(a, b, strokePaint(K.panel3, 8));
     if (p > 0.002) {
@@ -227,7 +300,11 @@ class _ThinPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ThinPainter o) => o.pos != pos || o.accent != accent || o.vertical != vertical || o.active != active;
+  bool shouldRepaint(_ThinPainter o) =>
+      o.pos != pos ||
+      o.accent != accent ||
+      o.vertical != vertical ||
+      o.active != active;
 }
 
 // ---- the encoder
@@ -283,7 +360,15 @@ class _KnobState extends State<Knob> {
         if (_double.up(p)) resetSlider(a);
         setState(() {});
       },
-      child: CustomPaint(painter: _KnobPainter(shown, fmtValue(a.c, value), a.accent, _pointer != null), child: const SizedBox.expand()),
+      child: CustomPaint(
+        painter: _KnobPainter(
+          shown,
+          fmtValue(a.c, value),
+          a.accent,
+          _pointer != null,
+        ),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }
@@ -307,16 +392,36 @@ class _KnobPainter extends CustomPainter {
     canvas.drawArc(rect, start, sweep, false, strokePaint(K.panel3, w));
     final p = clamp01(pos);
     if (p > 0.004) {
-      canvas.drawArc(rect, start, sweep * p, false, glowPaint(accent, w, blur: 5, alpha: active ? 0.9 : 0.6));
+      canvas.drawArc(
+        rect,
+        start,
+        sweep * p,
+        false,
+        glowPaint(accent, w, blur: 5, alpha: active ? 0.9 : 0.6),
+      );
       canvas.drawArc(rect, start, sweep * p, false, strokePaint(accent, w));
     }
     final a = 135 + 270 * p;
-    canvas.drawLine(onCircle(c, r * 0.55, a), onCircle(c, r * 0.95, a), strokePaint(const Color(0xFFF2F2F5), math.max(3, w * 0.45)));
-    drawText(canvas, text, c.translate(0, d * 0.05), K.value(size: math.max(11, d * 0.17)), maxWidth: d * 0.8);
+    canvas.drawLine(
+      onCircle(c, r * 0.55, a),
+      onCircle(c, r * 0.95, a),
+      strokePaint(const Color(0xFFF2F2F5), math.max(3, w * 0.45)),
+    );
+    drawText(
+      canvas,
+      text,
+      c.translate(0, d * 0.05),
+      K.value(size: math.max(11, d * 0.17)),
+      maxWidth: d * 0.8,
+    );
   }
 
   @override
-  bool shouldRepaint(_KnobPainter o) => o.pos != pos || o.text != text || o.accent != accent || o.active != active;
+  bool shouldRepaint(_KnobPainter o) =>
+      o.pos != pos ||
+      o.text != text ||
+      o.accent != accent ||
+      o.active != active;
 }
 
 // ---- the stepper: − value +
@@ -337,7 +442,11 @@ class _NumberStepperState extends State<NumberStepper> {
 
   void _step(int d) {
     final c = a.c;
-    final v = clampD(tidy(a.v + d * c.step), math.min(c.min, c.max), math.max(c.min, c.max));
+    final v = clampD(
+      tidy(a.v + d * c.step),
+      math.min(c.min, c.max),
+      math.max(c.min, c.max),
+    );
     a.engine.begin(c);
     a.engine.input(c, [v]);
     a.engine.end(c);
@@ -348,7 +457,10 @@ class _NumberStepperState extends State<NumberStepper> {
     _step(d);
     _repeat?.cancel();
     _repeat = Timer(const Duration(milliseconds: 420), () {
-      _repeat = Timer.periodic(const Duration(milliseconds: 70), (_) => _step(d));
+      _repeat = Timer.periodic(
+        const Duration(milliseconds: 70),
+        (_) => _step(d),
+      );
     });
   }
 
@@ -367,17 +479,33 @@ class _NumberStepperState extends State<NumberStepper> {
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-          onSubmitted: (s) => Navigator.pop(ctx, double.tryParse(s.replaceAll(',', '.'))),
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
+          ),
+          onSubmitted: (s) =>
+              Navigator.pop(ctx, double.tryParse(s.replaceAll(',', '.'))),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, double.tryParse(ctrl.text.replaceAll(',', '.'))), child: const Text('Set')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              ctx,
+              double.tryParse(ctrl.text.replaceAll(',', '.')),
+            ),
+            child: const Text('Set'),
+          ),
         ],
       ),
     );
     if (v != null) {
-      a.engine.set(c, clampD(v, math.min(c.min, c.max), math.max(c.min, c.max)));
+      a.engine.set(
+        c,
+        clampD(v, math.min(c.min, c.max), math.max(c.min, c.max)),
+      );
     }
   }
 
@@ -396,8 +524,17 @@ class _NumberStepperState extends State<NumberStepper> {
         onDown: (id, p, s) => _hold(d),
         onUp: (id, p, s) => _release(),
         child: DecoratedBox(
-          decoration: BoxDecoration(color: K.panel2, shape: BoxShape.circle, border: Border.all(color: K.line)),
-          child: Center(child: Text(label, style: K.label(size: 24, weight: FontWeight.w400))),
+          decoration: BoxDecoration(
+            color: K.panel2,
+            shape: BoxShape.circle,
+            border: Border.all(color: K.line),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: K.label(size: 24, weight: FontWeight.w400),
+            ),
+          ),
         ),
       ),
     );
@@ -415,7 +552,10 @@ class _NumberStepperState extends State<NumberStepper> {
             onTap: a.locked ? null : _type,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(fmtValue(a.c, a.v), style: K.value(size: 26, color: a.accent)),
+              child: Text(
+                fmtValue(a.c, a.v),
+                style: K.value(size: 26, color: a.accent),
+              ),
             ),
           ),
         ),
@@ -480,8 +620,10 @@ class _MeterState extends State<Meter> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _MeterPainter(_p, _peak, widget.args.accent, widget.vertical), child: const SizedBox.expand());
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _MeterPainter(_p, _peak, widget.args.accent, widget.vertical),
+    child: const SizedBox.expand(),
+  );
 }
 
 class _MeterPainter extends CustomPainter {
@@ -493,22 +635,41 @@ class _MeterPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(10),
+    );
     canvas.drawRRect(r, fillPaint(K.panel2));
     canvas.save();
     canvas.clipRRect(r);
-    final fill = vertical ? Rect.fromLTRB(0, size.height * (1 - p), size.width, size.height) : Rect.fromLTRB(0, 0, size.width * p, size.height);
-    canvas.drawRect(fill, Paint()..shader = fillShader(Offset.zero & size, accent, vertical));
+    final fill = vertical
+        ? Rect.fromLTRB(0, size.height * (1 - p), size.width, size.height)
+        : Rect.fromLTRB(0, 0, size.width * p, size.height);
+    canvas.drawRect(
+      fill,
+      Paint()..shader = fillShader(Offset.zero & size, accent, vertical),
+    );
     final pk = vertical
-        ? [Offset(0, size.height * (1 - peak)), Offset(size.width, size.height * (1 - peak))]
-        : [Offset(size.width * peak, 0), Offset(size.width * peak, size.height)];
+        ? [
+            Offset(0, size.height * (1 - peak)),
+            Offset(size.width, size.height * (1 - peak)),
+          ]
+        : [
+            Offset(size.width * peak, 0),
+            Offset(size.width * peak, size.height),
+          ];
     canvas.drawLine(pk[0], pk[1], glowPaint(accent, 5, blur: 6));
-    canvas.drawLine(pk[0], pk[1], strokePaint(accent, 2.5, cap: StrokeCap.butt));
+    canvas.drawLine(
+      pk[0],
+      pk[1],
+      strokePaint(accent, 2.5, cap: StrokeCap.butt),
+    );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_MeterPainter o) => o.p != p || o.peak != peak || o.accent != accent;
+  bool shouldRepaint(_MeterPainter o) =>
+      o.p != p || o.peak != peak || o.accent != accent;
 }
 
 class Readout extends StatelessWidget {
@@ -526,7 +687,10 @@ class Readout extends StatelessWidget {
           })()
         : fmtValue(c, args.v);
     return Center(
-      child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: K.value(size: 30, color: args.accent))),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, style: K.value(size: 30, color: args.accent)),
+      ),
     );
   }
 }
@@ -539,22 +703,27 @@ class LedLamp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = args.v >= 0.5;
-    return LayoutBuilder(builder: (context, box) {
-      final d = math.max(10.0, math.min(34.0, math.min(box.maxWidth, box.maxHeight)));
-      return Center(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        width: d,
-        height: d,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: on ? args.accent : K.panel2,
-          border: Border.all(color: K.line),
-          boxShadow: on ? K.glow(args.accent, blur: 18) : null,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final d = math.max(
+          10.0,
+          math.min(34.0, math.min(box.maxWidth, box.maxHeight)),
+        );
+        return Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            width: d,
+            height: d,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: on ? args.accent : K.panel2,
+              border: Border.all(color: K.line),
+              boxShadow: on ? K.glow(args.accent, blur: 18) : null,
+            ),
+          ),
+        );
+      },
     );
-    });
   }
 }
 
@@ -572,7 +741,8 @@ class GraphView extends StatefulWidget {
 class _GraphViewState extends State<GraphView> {
   Timer? _timer;
 
-  List<double> get _hist => GraphView._history.putIfAbsent(widget.args.c.id, () => []);
+  List<double> get _hist =>
+      GraphView._history.putIfAbsent(widget.args.c.id, () => []);
 
   double _level() {
     final c = widget.args.c;
@@ -597,7 +767,10 @@ class _GraphViewState extends State<GraphView> {
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _GraphPainter(List.of(_hist), widget.args.accent), child: const SizedBox.expand());
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _GraphPainter(List.of(_hist), widget.args.accent),
+    child: const SizedBox.expand(),
+  );
 }
 
 class _GraphPainter extends CustomPainter {
@@ -608,7 +781,10 @@ class _GraphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(10),
+    );
     canvas.drawRRect(r, fillPaint(K.panel2));
     if (h.length < 2) return;
     final path = Path();
@@ -629,7 +805,10 @@ class _GraphPainter extends CustomPainter {
     canvas.clipRRect(r);
     canvas.drawPath(area, Paint()..color = accent.withValues(alpha: 0.12));
     canvas.drawPath(path, glowPaint(accent, 3, blur: 4, alpha: 0.5));
-    canvas.drawPath(path, strokePaint(accent, 1.8)..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(
+      path,
+      strokePaint(accent, 1.8)..strokeJoin = StrokeJoin.round,
+    );
     canvas.restore();
   }
 

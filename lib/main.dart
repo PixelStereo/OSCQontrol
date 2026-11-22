@@ -12,11 +12,13 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarBrightness: Brightness.dark,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: K.bg,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarBrightness: Brightness.dark,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: K.bg,
+    ),
+  );
   await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   final app = AppState();
   await app.load();
@@ -30,6 +32,12 @@ Future<void> main() async {
     }
   }
 
+  app.resumeHooks.add(() async {
+    if (self.running) {
+      await self.stop();
+      await self.start();
+    }
+  });
   app.addListener(syncSelf);
   syncSelf();
   unawaited(app.devices.startSearch());

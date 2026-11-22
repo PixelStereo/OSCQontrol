@@ -33,28 +33,44 @@ class SwitchTile extends StatelessWidget {
           color: on ? a.withValues(alpha: 0.14) : K.panel2,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: on ? a : K.line, width: on ? 1.4 : 1),
-          boxShadow: on ? [BoxShadow(color: a.withValues(alpha: 0.25), blurRadius: 12)] : null,
+          boxShadow: on
+              ? [BoxShadow(color: a.withValues(alpha: 0.25), blurRadius: 12)]
+              : null,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: LayoutBuilder(builder: (context, box) {
-          final d = math.max(6.0, math.min(14.0, box.maxHeight - 4));
-          return ClipRect(
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 110),
-                  width: d,
-                  height: d,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: on ? a : K.panel3, boxShadow: on ? K.glow(a, blur: 10) : null),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(on ? 'On' : 'Off', style: K.label(size: box.maxHeight < 26 ? 12 : 15, color: on ? a : K.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-          );
-        }),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final d = math.max(6.0, math.min(14.0, box.maxHeight - 4));
+            return ClipRect(
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 110),
+                    width: d,
+                    height: d,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: on ? a : K.panel3,
+                      boxShadow: on ? K.glow(a, blur: 10) : null,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      on ? 'On' : 'Off',
+                      style: K.label(
+                        size: box.maxHeight < 26 ? 12 : 15,
+                        color: on ? a : K.dim,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -69,50 +85,82 @@ class ChoiceButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = args.c;
     final sel = args.v.round();
-    return LayoutBuilder(builder: (context, box) {
-      final n = c.choices.length;
-      // all on one row when each gets 46 points or more, else as many as fit with 74 points each
-      final single = n > 0 && box.maxWidth / n >= 46;
-      final perRow = single ? n : math.max(1, math.min(n, (box.maxWidth / 74).floor()));
-      final rows = (n / perRow).ceil();
-      final gap = 6.0;
-      final rowH = math.min(54.0, math.max(34.0, (box.maxHeight - gap * (rows - 1)) / rows));
-      return SingleChildScrollView(
-        physics: rows * (rowH + gap) > box.maxHeight ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
-        child: Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (var i = 0; i < n; i++)
-              SizedBox(
-                width: (box.maxWidth - gap * (perRow - 1)) / perRow,
-                height: rowH,
-                child: TouchSurface(
-                  enabled: !args.locked,
-                  onDown: (id, p, s) {
-                    args.engine.begin(c);
-                    args.engine.input(c, [i.toDouble()]);
-                    args.engine.end(c);
-                    if (args.haptics) K.tick();
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 100),
-                    decoration: BoxDecoration(
-                      color: i == sel ? args.accent.withValues(alpha: 0.16) : K.panel2,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: i == sel ? args.accent : K.line, width: i == sel ? 1.4 : 1),
-                      boxShadow: i == sel ? [BoxShadow(color: args.accent.withValues(alpha: 0.25), blurRadius: 10)] : null,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final n = c.choices.length;
+        // all on one row when each gets 46 points or more, else as many as fit with 74 points each
+        final single = n > 0 && box.maxWidth / n >= 46;
+        final perRow = single
+            ? n
+            : math.max(1, math.min(n, (box.maxWidth / 74).floor()));
+        final rows = (n / perRow).ceil();
+        final gap = 6.0;
+        final rowH = math.min(
+          54.0,
+          math.max(34.0, (box.maxHeight - gap * (rows - 1)) / rows),
+        );
+        return SingleChildScrollView(
+          physics: rows * (rowH + gap) > box.maxHeight
+              ? const ClampingScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (var i = 0; i < n; i++)
+                SizedBox(
+                  width: (box.maxWidth - gap * (perRow - 1)) / perRow,
+                  height: rowH,
+                  child: TouchSurface(
+                    enabled: !args.locked,
+                    onDown: (id, p, s) {
+                      args.engine.begin(c);
+                      args.engine.input(c, [i.toDouble()]);
+                      args.engine.end(c);
+                      if (args.haptics) K.tick();
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 100),
+                      decoration: BoxDecoration(
+                        color: i == sel
+                            ? args.accent.withValues(alpha: 0.16)
+                            : K.panel2,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: i == sel ? args.accent : K.line,
+                          width: i == sel ? 1.4 : 1,
+                        ),
+                        boxShadow: i == sel
+                            ? [
+                                BoxShadow(
+                                  color: args.accent.withValues(alpha: 0.25),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          c.choices[i],
+                          style: K.label(
+                            size: 14,
+                            color: i == sel ? args.accent : K.text,
+                            weight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                        ),
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(c.choices[i], style: K.label(size: 14, color: i == sel ? args.accent : K.text, weight: FontWeight.w500), maxLines: 1)),
                   ),
                 ),
-              ),
-          ],
-        ),
-      );
-    });
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -129,15 +177,22 @@ class ChoiceMenu extends StatelessWidget {
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+          ),
           child: ListView(
             shrinkWrap: true,
             children: [
-              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(c.name, style: K.label(size: 17))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(c.name, style: K.label(size: 17)),
+              ),
               for (var k = 0; k < c.choices.length; k++)
                 ListTile(
                   title: Text(c.choices[k]),
-                  trailing: k == args.v.round() ? Icon(Icons.check, color: args.accent) : null,
+                  trailing: k == args.v.round()
+                      ? Icon(Icons.check, color: args.accent)
+                      : null,
                   onTap: () => Navigator.pop(ctx, k),
                 ),
             ],
@@ -160,11 +215,22 @@ class ChoiceMenu extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: args.locked ? null : () => _pick(context),
       child: Container(
-        decoration: BoxDecoration(color: K.panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: K.line)),
+        decoration: BoxDecoration(
+          color: K.panel2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: K.line),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: [
-            Expanded(child: Text(i >= 0 && i < c.choices.length ? c.choices[i] : '', style: K.label(size: 16, color: args.accent), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: Text(
+                i >= 0 && i < c.choices.length ? c.choices[i] : '',
+                style: K.label(size: 16, color: args.accent),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const Icon(Icons.unfold_more_rounded, color: K.dim, size: 20),
           ],
         ),
@@ -199,7 +265,10 @@ class _PushButtonState extends State<PushButton> {
   void _up() {
     if (widget.tap) {
       _release?.cancel();
-      _release = Timer(const Duration(milliseconds: 90), () => a.engine.press(a.c, false));
+      _release = Timer(
+        const Duration(milliseconds: 90),
+        () => a.engine.press(a.c, false),
+      );
     } else {
       a.engine.press(a.c, false);
     }
@@ -233,7 +302,13 @@ class _PushButtonState extends State<PushButton> {
           boxShadow: on ? K.glow(a.accent, blur: 18, alpha: 0.6) : null,
         ),
         alignment: Alignment.center,
-        child: Icon(widget.tap ? Icons.touch_app_rounded : Icons.radio_button_checked_rounded, color: on ? K.onAcc : K.dim, size: 26),
+        child: Icon(
+          widget.tap
+              ? Icons.touch_app_rounded
+              : Icons.radio_button_checked_rounded,
+          color: on ? K.onAcc : K.dim,
+          size: 26,
+        ),
       ),
     );
   }
@@ -249,7 +324,12 @@ class ColorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rgb = args.c.rgb;
-    final color = Color.from(alpha: 1, red: rgb[0], green: rgb[1], blue: rgb[2]);
+    final color = Color.from(
+      alpha: 1,
+      red: rgb[0],
+      green: rgb[1],
+      blue: rgb[2],
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: args.locked
@@ -267,7 +347,9 @@ class ColorTile extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: K.line),
-          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 14)],
+          boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 14),
+          ],
         ),
       ),
     );
@@ -309,9 +391,17 @@ class _ColorSheetState extends State<_ColorSheet> {
             Row(
               children: [
                 Expanded(child: Text(widget.title, style: K.label(size: 17))),
-                Text(K.toHex(_color).toUpperCase(), style: K.value(size: 14, color: K.dim)),
+                Text(
+                  K.toHex(_color).toUpperCase(),
+                  style: K.value(size: 14, color: K.dim),
+                ),
                 const SizedBox(width: 12),
-                KButton(label: 'Done', on: true, size: 36, onTap: () => Navigator.pop(context, _color)),
+                KButton(
+                  label: 'Done',
+                  on: true,
+                  size: 36,
+                  onTap: () => Navigator.pop(context, _color),
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -320,7 +410,10 @@ class _ColorSheetState extends State<_ColorSheet> {
               child: TouchSurface(
                 onDown: (id, p, s) => _sv(p, s),
                 onMove: (id, p, s) => _sv(p, s),
-                child: CustomPaint(painter: _SvPainter(_hsv), child: const SizedBox.expand()),
+                child: CustomPaint(
+                  painter: _SvPainter(_hsv),
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -329,7 +422,10 @@ class _ColorSheetState extends State<_ColorSheet> {
               child: TouchSurface(
                 onDown: (id, p, s) => _hue(p, s),
                 onMove: (id, p, s) => _hue(p, s),
-                child: CustomPaint(painter: _HuePainter(_hsv), child: const SizedBox.expand()),
+                child: CustomPaint(
+                  painter: _HuePainter(_hsv),
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
           ],
@@ -339,7 +435,11 @@ class _ColorSheetState extends State<_ColorSheet> {
   }
 
   void _sv(Offset p, Size s) {
-    setState(() => _hsv = _hsv.withSaturation(clamp01(p.dx / s.width)).withValue(clamp01(1 - p.dy / s.height)));
+    setState(
+      () => _hsv = _hsv
+          .withSaturation(clamp01(p.dx / s.width))
+          .withValue(clamp01(1 - p.dy / s.height)),
+    );
   }
 
   void _hue(Offset p, Size s) {
@@ -354,17 +454,35 @@ class _SvPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
+    );
     canvas.save();
     canvas.clipRRect(r);
     final hue = HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor();
-    canvas.drawRect(Offset.zero & size, Paint()..shader = LinearGradient(colors: [const Color(0xFFFFFFFF), hue]).createShader(Offset.zero & size));
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xFF000000)]).createShader(Offset.zero & size),
+      Paint()
+        ..shader = LinearGradient(colors: [const Color(0xFFFFFFFF), hue])
+            .createShader(Offset.zero & size),
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0xFF000000)],
+        ).createShader(Offset.zero & size),
     );
     canvas.restore();
-    drawCap(canvas, Offset(hsv.saturation * size.width, (1 - hsv.value) * size.height), hsv.toColor(), radius: 11);
+    drawCap(
+      canvas,
+      Offset(hsv.saturation * size.width, (1 - hsv.value) * size.height),
+      hsv.toColor(),
+      radius: 11,
+    );
   }
 
   @override
@@ -378,12 +496,26 @@ class _HuePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Rect.fromLTWH(0, size.height / 2 - 9, size.width, 18), const Radius.circular(9));
+    final r = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, size.height / 2 - 9, size.width, 18),
+      const Radius.circular(9),
+    );
     canvas.drawRRect(
       r,
-      Paint()..shader = LinearGradient(colors: [for (var i = 0; i <= 6; i++) HSVColor.fromAHSV(1, i * 60.0 % 360, 1, 1).toColor()]).createShader(r.outerRect),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            for (var i = 0; i <= 6; i++)
+              HSVColor.fromAHSV(1, i * 60.0 % 360, 1, 1).toColor(),
+          ],
+        ).createShader(r.outerRect),
     );
-    drawCap(canvas, Offset(hsv.hue / 360 * size.width, size.height / 2), HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor(), radius: 14);
+    drawCap(
+      canvas,
+      Offset(hsv.hue / 360 * size.width, size.height / 2),
+      HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor(),
+      radius: 14,
+    );
   }
 
   @override

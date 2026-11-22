@@ -5,23 +5,34 @@ import 'dart:math' as math;
 
 import 'json.dart';
 
-enum ControlKind { slider, toggle, choice, button, color, pad, group, adsr, multi, points }
+enum ControlKind {
+  slider,
+  toggle,
+  choice,
+  button,
+  color,
+  pad,
+  group,
+  adsr,
+  multi,
+  points,
+}
 
 extension ControlKindInfo on ControlKind {
   String get key => name;
 
   String get title => switch (this) {
-        ControlKind.slider => 'Slider',
-        ControlKind.toggle => 'Toggle',
-        ControlKind.choice => 'Selector',
-        ControlKind.button => 'Button',
-        ControlKind.color => 'Color',
-        ControlKind.pad => '2D slider',
-        ControlKind.group => 'Section',
-        ControlKind.adsr => 'ADSR',
-        ControlKind.multi => 'Multi-slider',
-        ControlKind.points => 'Multi-point pad',
-      };
+    ControlKind.slider => 'Slider',
+    ControlKind.toggle => 'Toggle',
+    ControlKind.choice => 'Selector',
+    ControlKind.button => 'Button',
+    ControlKind.color => 'Color',
+    ControlKind.pad => '2D slider',
+    ControlKind.group => 'Section',
+    ControlKind.adsr => 'ADSR',
+    ControlKind.multi => 'Multi-slider',
+    ControlKind.points => 'Multi-point pad',
+  };
 
   static ControlKind fromKey(String s) {
     for (final k in ControlKind.values) {
@@ -34,7 +45,14 @@ extension ControlKindInfo on ControlKind {
 /// How a number moves (Lemur's physics): Interpolate glides to the hand; Mass-Spring is attracted to the finger and,
 /// let go, goes on with the push it got.
 class Physics {
-  Physics({this.mode = 0, this.friction = 5, this.attraction = 120, this.tension = 0, this.wall = 0.6, this.rate = 12});
+  Physics({
+    this.mode = 0,
+    this.friction = 5,
+    this.attraction = 120,
+    this.tension = 0,
+    this.wall = 0.6,
+    this.rate = 12,
+  });
 
   static const none = 0, interpolate = 1, massSpring = 2;
   int mode;
@@ -42,12 +60,29 @@ class Physics {
 
   bool get on => mode != none;
 
-  Physics clone() => Physics(mode: mode, friction: friction, attraction: attraction, tension: tension, wall: wall, rate: rate);
+  Physics clone() => Physics(
+    mode: mode,
+    friction: friction,
+    attraction: attraction,
+    tension: tension,
+    wall: wall,
+    rate: rate,
+  );
 
-  Json toJson() => {'mode': mode, 'friction': friction, 'attraction': attraction, 'tension': tension, 'wall': wall, 'rate': rate};
+  Json toJson() => {
+    'mode': mode,
+    'friction': friction,
+    'attraction': attraction,
+    'tension': tension,
+    'wall': wall,
+    'rate': rate,
+  };
 
   void apply(Json p) {
-    double n(String k, double lo, double hi, double into) => p[k] is num && (p[k] as num).isFinite ? clampD((p[k] as num).toDouble(), lo, hi) : into;
+    double n(String k, double lo, double hi, double into) =>
+        p[k] is num && (p[k] as num).isFinite
+        ? clampD((p[k] as num).toDouble(), lo, hi)
+        : into;
     if (p['mode'] is num) mode = clampI(intOf(p['mode'], mode), 0, 2);
     friction = n('friction', 0, 30, friction);
     attraction = n('attraction', 0, 400, attraction);
@@ -57,16 +92,32 @@ class Physics {
   }
 
   @override
-  bool operator ==(Object other) => other is Physics && mode == other.mode && friction == other.friction && attraction == other.attraction && tension == other.tension && wall == other.wall && rate == other.rate;
+  bool operator ==(Object other) =>
+      other is Physics &&
+      mode == other.mode &&
+      friction == other.friction &&
+      attraction == other.attraction &&
+      tension == other.tension &&
+      wall == other.wall &&
+      rate == other.rate;
 
   @override
-  int get hashCode => Object.hash(mode, friction, attraction, tension, wall, rate);
+  int get hashCode =>
+      Object.hash(mode, friction, attraction, tension, wall, rate);
 }
 
 /// One parameter a macro sends to: the control's value (0..1 of its own range) goes through a curve to this
 /// parameter's own range, [outMin] where the control is lowest and [outMax] where it is highest (outMin above outMax: inverted).
 class Target {
-  Target({required this.scope, required this.path, this.outMin = 0, this.outMax = 1, this.curve = 1, this.axis = 0, this.label = ''});
+  Target({
+    required this.scope,
+    required this.path,
+    this.outMin = 0,
+    this.outMax = 1,
+    this.curve = 1,
+    this.axis = 0,
+    this.label = '',
+  });
 
   int scope;
   String path;
@@ -74,26 +125,74 @@ class Target {
   int axis; // a pad sends its X to the targets of axis 0 and its Y to those of axis 1
   String label; // derived, not kept
 
-  Target clone() => Target(scope: scope, path: path, outMin: outMin, outMax: outMax, curve: curve, axis: axis, label: label);
+  Target clone() => Target(
+    scope: scope,
+    path: path,
+    outMin: outMin,
+    outMax: outMax,
+    curve: curve,
+    axis: axis,
+    label: label,
+  );
 
-  Json toJson() => {'scope': '$scope', 'path': path, 'min': outMin, 'max': outMax, 'curve': curve, 'axis': axis};
+  Json toJson() => {
+    'scope': '$scope',
+    'path': path,
+    'min': outMin,
+    'max': outMax,
+    'curve': curve,
+    'axis': axis,
+  };
 }
 
 /// A ball of a Points control: where its X and Y go (OSC addresses on the control's device), the range of each, its name, color and physics.
 class Ball {
-  Ball({this.name = '', this.px = '', this.py = '', this.accent = '', this.minX = 0, this.maxX = 1, this.minY = 0, this.maxY = 1, Physics? physics, this.own = false})
-      : physics = physics ?? Physics();
+  Ball({
+    this.name = '',
+    this.px = '',
+    this.py = '',
+    this.accent = '',
+    this.minX = 0,
+    this.maxX = 1,
+    this.minY = 0,
+    this.maxY = 1,
+    Physics? physics,
+    this.own = false,
+  }) : physics = physics ?? Physics();
 
   String name, px, py, accent;
   double minX, maxX, minY, maxY;
   Physics physics;
   bool own; // a physics of its own, over the control's
 
-  Ball clone() => Ball(name: name, px: px, py: py, accent: accent, minX: minX, maxX: maxX, minY: minY, maxY: maxY, physics: physics.clone(), own: own);
+  Ball clone() => Ball(
+    name: name,
+    px: px,
+    py: py,
+    accent: accent,
+    minX: minX,
+    maxX: maxX,
+    minY: minY,
+    maxY: maxY,
+    physics: physics.clone(),
+    own: own,
+  );
 
-  static String cleanAddress(String a) => a.isEmpty || (a.startsWith('/') && a.length < 200) ? a : '';
+  static String cleanAddress(String a) =>
+      a.isEmpty || (a.startsWith('/') && a.length < 200) ? a : '';
 
-  Json toJson() => {'name': name, 'x': px, 'y': py, 'accent': accent, 'minX': minX, 'maxX': maxX, 'minY': minY, 'maxY': maxY, 'own': own, 'physics': physics.toJson()};
+  Json toJson() => {
+    'name': name,
+    'x': px,
+    'y': py,
+    'accent': accent,
+    'minX': minX,
+    'maxX': maxX,
+    'minY': minY,
+    'maxY': maxY,
+    'own': own,
+    'physics': physics.toJson(),
+  };
 
   void apply(Json o) {
     if (o['name'] is String) {
@@ -120,7 +219,11 @@ class Ball {
 class Control {
   Control({this.kind = ControlKind.slider, this.name = 'Control'});
 
-  static const gridColumns = 12, gridRowsMax = 400, targetsMax = 32, multiMax = 32, pointsMax = 16;
+  static const gridColumns = 12,
+      gridRowsMax = 400,
+      targetsMax = 32,
+      multiMax = 32,
+      pointsMax = 16;
   static const adsrKeys = ['attack', 'decay', 'sustain', 'release'];
 
   int id = 0;
@@ -134,15 +237,20 @@ class Control {
   String widget = '', accent = '';
   double curve = 1;
   Physics physics = Physics();
-  List<Target> targets = []; // a macro: sends its own value to several parameters
+  List<Target> targets =
+      []; // a macro: sends its own value to several parameters
   int feedback = -1; // a macro: which target gives the value the tile shows
-  int boundScope = 0; // a view of a parameter: the device's id, and the address there
+  int boundScope =
+      0; // a view of a parameter: the device's id, and the address there
   String boundParam = '', boundParam2 = '', boundLabel = '';
-  int physTarget = 0; // a slider that is a view of a physics setting of another control
+  int physTarget =
+      0; // a slider that is a view of a physics setting of another control
   String physKey = '';
-  bool signal = false; // what it shows is a signal the device emits: shown, never set
+  bool signal =
+      false; // what it shows is a signal the device emits: shown, never set
   bool readOnly = false;
-  bool ownRange = false; // the tile's range is its own, the parameter's is only a limit
+  bool ownRange =
+      false; // the tile's range is its own, the parameter's is only a limit
   int columns = 2; // Group
   double min = 0, max = 1, step = 0.01;
   String unit = '';
@@ -159,20 +267,32 @@ class Control {
 
   bool get isGroup => kind == ControlKind.group;
   bool get macro => targets.isNotEmpty;
-  bool get bound => boundParam.isNotEmpty || (kind == ControlKind.points && boundScope != 0);
+  bool get bound =>
+      boundParam.isNotEmpty || (kind == ControlKind.points && boundScope != 0);
   bool get hasFilters => filters.any((f) => f['enabled'] != false);
 
   /// Every address this control reads and sets.
   List<String> get boundPaths => [
-        for (final p in [boundParam, boundParam2]) if (p.isNotEmpty) p,
-        for (final b in balls) ...[if (b.px.isNotEmpty) b.px, if (b.py.isNotEmpty) b.py],
-      ];
+    for (final p in [boundParam, boundParam2])
+      if (p.isNotEmpty) p,
+    for (final b in balls) ...[
+      if (b.px.isNotEmpty) b.px,
+      if (b.py.isNotEmpty) b.py,
+    ],
+  ];
 
-  List<double> pointRange(int i) => i < balls.length ? [balls[i].minX, balls[i].maxX, balls[i].minY, balls[i].maxY] : [min, max, min, max];
+  List<double> pointRange(int i) => i < balls.length
+      ? [balls[i].minX, balls[i].maxX, balls[i].minY, balls[i].maxY]
+      : [min, max, min, max];
 
-  Physics physicsOf(int point) => point < balls.length && balls[point].own ? balls[point].physics : physics;
+  Physics physicsOf(int point) =>
+      point < balls.length && balls[point].own ? balls[point].physics : physics;
 
-  bool get physical => kind == ControlKind.slider || kind == ControlKind.pad || kind == ControlKind.multi || kind == ControlKind.points;
+  bool get physical =>
+      kind == ControlKind.slider ||
+      kind == ControlKind.pad ||
+      kind == ControlKind.multi ||
+      kind == ControlKind.points;
 
   bool get moving {
     if (kind == ControlKind.points && balls.isNotEmpty) {
@@ -187,7 +307,18 @@ class Control {
   // ---- how the tile is drawn
 
   static const widgetChoices = <ControlKind, List<String>>{
-    ControlKind.slider: ['fader', 'vfader', 'knob', 'number', 'slim', 'vslim', 'meter', 'hmeter', 'readout', 'graph'],
+    ControlKind.slider: [
+      'fader',
+      'vfader',
+      'knob',
+      'number',
+      'slim',
+      'vslim',
+      'meter',
+      'hmeter',
+      'readout',
+      'graph',
+    ],
     ControlKind.toggle: ['switch', 'led'],
     ControlKind.choice: ['buttons', 'menu', 'readout'],
     ControlKind.button: ['hold', 'tap'],
@@ -209,15 +340,34 @@ class Control {
     ControlKind.points: 'pad',
   };
   static const widgetNames = <String, String>{
-    'fader': 'Fader', 'vfader': 'Vertical fader', 'slim': 'Slim fader', 'vslim': 'Slim vertical fader', 'knob': 'Encoder', 'number': 'Number',
-    'switch': 'Switch', 'buttons': 'Buttons', 'menu': 'Menu', 'hold': 'Hold button', 'tap': 'Tap button', 'picker': 'Color', 'pad': 'XY pad',
-    'adsr': 'ADSR', 'multi': 'Multi-slider', 'hmulti': 'Horizontal multi-slider', 'meter': 'Meter', 'hmeter': 'Horizontal meter',
-    'readout': 'Readout', 'graph': 'Graph', 'led': 'LED',
+    'fader': 'Fader',
+    'vfader': 'Vertical fader',
+    'slim': 'Slim fader',
+    'vslim': 'Slim vertical fader',
+    'knob': 'Encoder',
+    'number': 'Number',
+    'switch': 'Switch',
+    'buttons': 'Buttons',
+    'menu': 'Menu',
+    'hold': 'Hold button',
+    'tap': 'Tap button',
+    'picker': 'Color',
+    'pad': 'XY pad',
+    'adsr': 'ADSR',
+    'multi': 'Multi-slider',
+    'hmulti': 'Horizontal multi-slider',
+    'meter': 'Meter',
+    'hmeter': 'Horizontal meter',
+    'readout': 'Readout',
+    'graph': 'Graph',
+    'led': 'LED',
   };
   static const viewWidgets = {'meter', 'hmeter', 'readout', 'graph', 'led'};
 
   /// The widget this tile is drawn with: its own when it is one of its kind's, else the default.
-  String get widgetName => (widgetChoices[kind] ?? const []).contains(widget) ? widget : (widgetDefault[kind] ?? 'slim');
+  String get widgetName => (widgetChoices[kind] ?? const []).contains(widget)
+      ? widget
+      : (widgetDefault[kind] ?? 'slim');
 
   /// A view: it shows the value, it does not set it.
   bool get isViewWidget => viewWidgets.contains(widgetName);
@@ -253,27 +403,27 @@ class Control {
 
   /// The size a new control takes on a narrow screen (a phone): wider and taller, so that a finger can play it.
   static (int, int) phoneSize(String widget, int w, int h) => switch (widget) {
-        'slim' => (6, 1),
-        'fader' => (12, 2),
-        'vfader' => (3, 5),
-        'vslim' => (2, 4),
-        'knob' => (4, 3),
-        'number' => (6, 2),
-        'meter' => (2, 4),
-        'hmeter' => (6, 1),
-        'readout' => (6, 2),
-        'graph' => (6, 2),
-        'switch' => (6, 2),
-        'led' => (2, 2),
-        'buttons' => (12, 2),
-        'menu' => (6, 1),
-        'hold' || 'tap' => (4, 2),
-        'picker' => (4, 2),
-        'pad' => (8, 6),
-        'adsr' => (12, 4),
-        'multi' || 'hmulti' => (12, 4),
-        _ => (math.min(12, w * 2), h),
-      };
+    'slim' => (6, 1),
+    'fader' => (12, 2),
+    'vfader' => (3, 5),
+    'vslim' => (2, 4),
+    'knob' => (4, 3),
+    'number' => (6, 2),
+    'meter' => (2, 4),
+    'hmeter' => (6, 1),
+    'readout' => (6, 2),
+    'graph' => (6, 2),
+    'switch' => (6, 2),
+    'led' => (2, 2),
+    'buttons' => (12, 2),
+    'menu' => (6, 1),
+    'hold' || 'tap' => (4, 2),
+    'picker' => (4, 2),
+    'pad' => (8, 6),
+    'adsr' => (12, 4),
+    'multi' || 'hmulti' => (12, 4),
+    _ => (math.min(12, w * 2), h),
+  };
 
   /// The smallest a tile of this widget can be.
   (int, int) get minSize {
@@ -281,26 +431,37 @@ class Control {
     if (kind == ControlKind.pad || kind == ControlKind.points) return (2, 2);
     final w = widgetName;
     if (kind == ControlKind.slider && w == 'knob') return (2, 2);
-    if (kind == ControlKind.slider && (w == 'vfader' || w == 'vslim')) return (1, 3);
+    if (kind == ControlKind.slider && (w == 'vfader' || w == 'vslim')) {
+      return (1, 3);
+    }
     if (kind == ControlKind.group) return (2, 1);
     return (2, 1);
   }
 
-  static String cleanWidget(String w) => w.length > 12 || !RegExp(r'^[A-Za-z]*$').hasMatch(w) ? '' : w.toLowerCase();
+  static String cleanWidget(String w) =>
+      w.length > 12 || !RegExp(r'^[A-Za-z]*$').hasMatch(w)
+      ? ''
+      : w.toLowerCase();
 
-  static String cleanAccent(String a) => RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(a) ? a.toLowerCase() : '';
+  static String cleanAccent(String a) =>
+      RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(a) ? a.toLowerCase() : '';
 
   /// The numbers a parameter can be driven from: (label, path after `control/<key>`).
   List<(String, String)> get numberSources => switch (kind) {
-        ControlKind.slider => [(name, '')],
-        ControlKind.pad => [('$name X', 'x'), ('$name Y', 'y')],
-        ControlKind.adsr => [for (final k in adsrKeys) (k, k)],
-        ControlKind.multi => [for (var i = 0; i < count; i++) ('Slider ${i + 1}', '${i + 1}')],
-        ControlKind.points => [
-            for (var i = 0; i < count; i++) ...[('Point ${i + 1} X', 'p${i + 1}/x'), ('Point ${i + 1} Y', 'p${i + 1}/y')],
-          ],
-        _ => const [],
-      };
+    ControlKind.slider => [(name, '')],
+    ControlKind.pad => [('$name X', 'x'), ('$name Y', 'y')],
+    ControlKind.adsr => [for (final k in adsrKeys) (k, k)],
+    ControlKind.multi => [
+      for (var i = 0; i < count; i++) ('Slider ${i + 1}', '${i + 1}'),
+    ],
+    ControlKind.points => [
+      for (var i = 0; i < count; i++) ...[
+        ('Point ${i + 1} X', 'p${i + 1}/x'),
+        ('Point ${i + 1} Y', 'p${i + 1}/y'),
+      ],
+    ],
+    _ => const [],
+  };
 
   /// A value kept within what the control takes.
   double clamped(double v) {
@@ -313,7 +474,9 @@ class Control {
       case ControlKind.button:
         return v >= 0.5 ? 1 : 0;
       case ControlKind.choice:
-        return choices.isEmpty ? 0 : clampD(v.roundToDouble(), 0, (choices.length - 1).toDouble());
+        return choices.isEmpty
+            ? 0
+            : clampD(v.roundToDouble(), 0, (choices.length - 1).toDouble());
       default:
         return value;
     }
@@ -321,13 +484,13 @@ class Control {
 
   /// Its values as numbers, to see what changed.
   List<double> get numbers => switch (kind) {
-        ControlKind.color => List.of(rgb),
-        ControlKind.pad => [value, value2],
-        ControlKind.adsr => List.of(adsr),
-        ControlKind.multi => List.of(multi),
-        ControlKind.points => [for (final q in points) ...q],
-        _ => [value],
-      };
+    ControlKind.color => List.of(rgb),
+    ControlKind.pad => [value, value2],
+    ControlKind.adsr => List.of(adsr),
+    ControlKind.multi => List.of(multi),
+    ControlKind.points => [for (final q in points) ...q],
+    _ => [value],
+  };
 
   Control clone() {
     final c = Control(kind: kind, name: name)
@@ -376,7 +539,12 @@ class Control {
   // ---- JSON (the .kadran document)
 
   Json toJson() {
-    final o = <String, dynamic>{'id': '$id', 'name': name, 'key': key, 'kind': kind.key};
+    final o = <String, dynamic>{
+      'id': '$id',
+      'name': name,
+      'key': key,
+      'kind': kind.key,
+    };
     if (group != 0) o['group'] = '$group';
     if (span != 1) o['span'] = span;
     if (boundLabel.isNotEmpty && physTarget != 0) o['boundLabel'] = boundLabel;
@@ -404,14 +572,16 @@ class Control {
       case ControlKind.group:
         o['columns'] = columns;
       case ControlKind.pad:
-        o..['min'] = min
+        o
+          ..['min'] = min
           ..['max'] = max
           ..['step'] = step
           ..['default'] = def
           ..['x'] = value
           ..['y'] = value2;
       case ControlKind.slider:
-        o..['min'] = min
+        o
+          ..['min'] = min
           ..['max'] = max
           ..['step'] = step
           ..['default'] = def
@@ -422,12 +592,14 @@ class Control {
       case ControlKind.button:
         break; // never saved down
       case ControlKind.choice:
-        o..['choices'] = choices
+        o
+          ..['choices'] = choices
           ..['value'] = value.toInt();
       case ControlKind.color:
         o['rgb'] = List.of(rgb);
       case ControlKind.points:
-        o..['count'] = count
+        o
+          ..['count'] = count
           ..['min'] = min
           ..['max'] = max
           ..['step'] = step
@@ -435,14 +607,16 @@ class Control {
           ..['points'] = [for (final q in points) List.of(q)];
         if (balls.isNotEmpty) o['balls'] = [for (final b in balls) b.toJson()];
       case ControlKind.multi:
-        o..['count'] = count
+        o
+          ..['count'] = count
           ..['min'] = min
           ..['max'] = max
           ..['step'] = step
           ..['default'] = def
           ..['values'] = List.of(multi);
       case ControlKind.adsr:
-        o..['max'] = max
+        o
+          ..['max'] = max
           ..['adsr'] = List.of(adsr);
     }
     return o;
@@ -461,7 +635,8 @@ class Control {
       ..readOnly = boolOf(o['readonly'], false)
       ..ownRange = boolOf(o['ownRange'], false);
     final b = mapOf(o['bind']);
-    if (strOf(b['param']).isNotEmpty || (kind == ControlKind.points && b.containsKey('scope'))) {
+    if (strOf(b['param']).isNotEmpty ||
+        (kind == ControlKind.points && b.containsKey('scope'))) {
       c
         ..boundScope = idOf(b['scope'])
         ..boundParam = strOf(b['param'])
@@ -471,14 +646,16 @@ class Control {
     for (final v in listOf(o['targets'])) {
       final t = mapOf(v);
       if (c.targets.length >= targetsMax || strOf(t['path']).isEmpty) continue;
-      c.targets.add(Target(
-        scope: idOf(t['scope']),
-        path: strOf(t['path']),
-        outMin: numOf(t['min'], 0),
-        outMax: numOf(t['max'], 1),
-        curve: clampD(numOf(t['curve'], 1), 0.1, 10),
-        axis: intOf(t['axis'], 0) == 1 ? 1 : 0,
-      ));
+      c.targets.add(
+        Target(
+          scope: idOf(t['scope']),
+          path: strOf(t['path']),
+          outMin: numOf(t['min'], 0),
+          outMax: numOf(t['max'], 1),
+          curve: clampD(numOf(t['curve'], 1), 0.1, 10),
+          axis: intOf(t['axis'], 0) == 1 ? 1 : 0,
+        ),
+      );
     }
     final fb = intOf(o['feedback'], -1);
     if (fb >= 0 && fb < c.targets.length) c.feedback = fb;
@@ -494,7 +671,10 @@ class Control {
       ..accent = cleanAccent(strOf(o['accent']))
       ..curve = clampD(numOf(o['curve'], 1), 0.1, 10);
     if (kind == ControlKind.slider || kind == ControlKind.toggle) {
-      c.filters = [for (final f in listOf(o['filters'])) if (f is Map) mapOf(f)];
+      c.filters = [
+        for (final f in listOf(o['filters']))
+          if (f is Map) mapOf(f),
+      ];
     }
     final ph = mapOf(o['physics']);
     if (ph.isNotEmpty) c.physics.apply(ph);
@@ -527,7 +707,8 @@ class Control {
         c.points = List.generate(c.count, (_) => [c.def, c.def]);
         final bl = listOf(o['balls']);
         for (var i = 0; i < c.count && i < bl.length; i++) {
-          final ball = Ball(minX: c.min, maxX: c.max, minY: c.min, maxY: c.max)..apply(mapOf(bl[i]));
+          final ball = Ball(minX: c.min, maxX: c.max, minY: c.min, maxY: c.max)
+            ..apply(mapOf(bl[i]));
           c.balls.add(ball);
         }
         if (c.balls.isNotEmpty) {
@@ -539,27 +720,47 @@ class Control {
           final q = i < a.length ? listOf(a[i]) : const [];
           final r = c.pointRange(i);
           c.points[i] = [
-            clampD(_finite(q.isNotEmpty ? q[0] : null, (r[0] + r[1]) / 2), r[0], r[1]),
-            clampD(_finite(q.length > 1 ? q[1] : null, (r[2] + r[3]) / 2), r[2], r[3]),
+            clampD(
+              _finite(q.isNotEmpty ? q[0] : null, (r[0] + r[1]) / 2),
+              r[0],
+              r[1],
+            ),
+            clampD(
+              _finite(q.length > 1 ? q[1] : null, (r[2] + r[3]) / 2),
+              r[2],
+              r[3],
+            ),
           ];
         }
       case ControlKind.multi:
         c.count = clampI(intOf(o['count'], 8), 2, multiMax);
         c._range(o);
         final a = listOf(o['values']);
-        c.multi = List.generate(c.count, (i) => i < a.length ? clampD(_finite(a[i], c.def), c.min, c.max) : c.def);
+        c.multi = List.generate(
+          c.count,
+          (i) =>
+              i < a.length ? clampD(_finite(a[i], c.def), c.min, c.max) : c.def,
+        );
       case ControlKind.adsr:
         c.min = 0;
         c.max = clampD(_finite(o['max'], 2), 0.1, 60);
         final a = listOf(o['adsr']);
         const fallback = [0.05, 0.2, 0.7, 0.4];
         for (var i = 0; i < 4; i++) {
-          c.adsr[i] = clampD(_finite(i < a.length ? a[i] : null, fallback[i]), 0, i == 2 ? 1 : c.max);
+          c.adsr[i] = clampD(
+            _finite(i < a.length ? a[i] : null, fallback[i]),
+            0,
+            i == 2 ? 1 : c.max,
+          );
         }
       case ControlKind.choice:
         c.choices = [for (final v in listOf(o['choices'])) strOf(v)];
         if (c.choices.isEmpty) c.choices = ['A', 'B'];
-        c.value = clampD(intOf(o['value'], 0).toDouble(), 0, (c.choices.length - 1).toDouble());
+        c.value = clampD(
+          intOf(o['value'], 0).toDouble(),
+          0,
+          (c.choices.length - 1).toDouble(),
+        );
       case ControlKind.color:
         final a = listOf(o['rgb']);
         for (var i = 0; i < 3; i++) {

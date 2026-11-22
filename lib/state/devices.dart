@@ -26,11 +26,22 @@ class OscPoint {
 
   Json toJson() => {'path': path, 'type': type, 'min': min, 'max': max};
 
-  static OscPoint fromJson(Json o) => OscPoint(path: strOf(o['path']), type: strOf(o['type'], 'f'), min: numOf(o['min'], 0), max: numOf(o['max'], 1));
+  static OscPoint fromJson(Json o) => OscPoint(
+    path: strOf(o['path']),
+    type: strOf(o['type'], 'f'),
+    min: numOf(o['min'], 0),
+    max: numOf(o['max'], 1),
+  );
 }
 
 class Device {
-  Device({required this.id, required this.kind, required this.name, required this.host, required this.port});
+  Device({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.host,
+    required this.port,
+  });
 
   final int id;
   final DeviceKind kind;
@@ -39,14 +50,18 @@ class Device {
   bool online = false; // announced on the network, or typed in and reachable
   OscQueryClient? client;
   final List<OscPoint> points = [];
-  final RemoteTree local = RemoteTree(); // OSC: what the points make, and the values sent
+  final RemoteTree local =
+      RemoteTree(); // OSC: what the points make, and the values sent
   InternetAddress? address;
   int treeRevision = 0;
 
-  RemoteTree get tree => kind == DeviceKind.query ? (client?.tree ?? local) : local;
+  RemoteTree get tree =>
+      kind == DeviceKind.query ? (client?.tree ?? local) : local;
 
   DeviceState get state {
-    if (kind == DeviceKind.osc) return address != null ? DeviceState.ready : DeviceState.connecting;
+    if (kind == DeviceKind.osc) {
+      return address != null ? DeviceState.ready : DeviceState.connecting;
+    }
     return switch (client?.state ?? ClientState.idle) {
       ClientState.idle => DeviceState.idle,
       ClientState.connecting => DeviceState.connecting,
@@ -74,13 +89,21 @@ class Device {
       n.type = p.type;
       n.access = p.type == 'N' ? 2 : 3;
       if (p.type == 'N') n.kind = 'action';
-      if (p.type == 'f' || p.type == 'i') n.range = [{'MIN': p.min, 'MAX': p.max}];
-      if (n.value.isEmpty && p.type != 'N') n.value = [p.type == 'T' ? false : (p.type == 's' ? '' : p.min)];
+      if (p.type == 'f' || p.type == 'i') {
+        n.range = [
+          {'MIN': p.min, 'MAX': p.max},
+        ];
+      }
+      if (n.value.isEmpty && p.type != 'N') {
+        n.value = [p.type == 'T' ? false : (p.type == 's' ? '' : p.min)];
+      }
     }
     // the values already sent are kept
     for (final leaf in local.leaves()) {
       final again = root.children.isEmpty ? null : _find(root, leaf.path);
-      if (again != null && leaf.value.isNotEmpty && again.type == leaf.type) again.value = leaf.value;
+      if (again != null && leaf.value.isNotEmpty && again.type == leaf.type) {
+        again.value = leaf.value;
+      }
     }
     local
       ..root = root
@@ -99,7 +122,12 @@ class Device {
   }
 
   Json toJson({bool withPoints = true}) {
-    final o = <String, dynamic>{'id': '$id', 'name': name, 'host': host, 'port': port};
+    final o = <String, dynamic>{
+      'id': '$id',
+      'name': name,
+      'host': host,
+      'port': port,
+    };
     if (kind == DeviceKind.osc) {
       o['kind'] = 'osc';
       if (withPoints) o['points'] = [for (final p in points) p.toJson()];
@@ -116,7 +144,8 @@ class DeviceManager extends ChangeNotifier {
   }
 
   final List<Device> devices = [];
-  final Map<String, FoundService> nearby = {}; // plain OSC services of the network, by key
+  final Map<String, FoundService> nearby =
+      {}; // plain OSC services of the network, by key
   late final NetDiscovery _discovery;
   late final Timer _retry;
   int _nextId = 1;
@@ -145,8 +174,14 @@ class DeviceManager extends ChangeNotifier {
   Future<void> rescan() async {
     nearby.removeWhere((k, v) => !v.oscQuery);
     await _discovery.restart();
+    // a connection may have died while the app was away: the ones that are not up are tried again, the others refreshed
     for (final d in devices) {
-      if (d.kind == DeviceKind.query && d.state == DeviceState.failed) open(d.id);
+      if (d.kind != DeviceKind.query) continue;
+      if (d.state == DeviceState.ready) {
+        unawaited(d.client?.refresh());
+      } else {
+        open(d.id);
+      }
     }
     notifyListeners();
   }
@@ -165,7 +200,8 @@ class DeviceManager extends ChangeNotifier {
             ..host = s.host
             ..port = s.port;
           open(d.id);
-        } else if (d.state == DeviceState.failed || d.state == DeviceState.idle) {
+        } else if (d.state == DeviceState.failed ||
+            d.state == DeviceState.idle) {
           open(d.id);
         }
         notifyListeners();
@@ -203,14 +239,23 @@ class DeviceManager extends ChangeNotifier {
 
   Device? _byHost(String host, int port) {
     for (final d in devices) {
-      if (d.kind == DeviceKind.query && d.host == host && d.port == port) return d;
+      if (d.kind == DeviceKind.query && d.host == host && d.port == port) {
+        return d;
+      }
     }
     return null;
   }
 
   /// Offline devices nothing shows any more go (a plain OSC device is kept until it is removed).
   void pruneDevices() {
-    final gone = [for (final d in devices) if (d.kind == DeviceKind.query && !d.online && d.state != DeviceState.ready && !(referenced?.call(d.id) ?? false)) d];
+    final gone = [
+      for (final d in devices)
+        if (d.kind == DeviceKind.query &&
+            !d.online &&
+            d.state != DeviceState.ready &&
+            !(referenced?.call(d.id) ?? false))
+          d,
+    ];
     for (final d in gone) {
       d.client?.close();
       devices.remove(d);
@@ -224,7 +269,13 @@ class DeviceManager extends ChangeNotifier {
   int addDevice(String name, String host, int port) {
     final known = _byHost(host, port);
     if (known != null) return known.id;
-    final d = Device(id: _nextId++, kind: DeviceKind.query, name: name, host: host, port: port);
+    final d = Device(
+      id: _nextId++,
+      kind: DeviceKind.query,
+      name: name,
+      host: host,
+      port: port,
+    );
     devices.add(d);
     notifyListeners();
     return d.id;
@@ -232,9 +283,17 @@ class DeviceManager extends ChangeNotifier {
 
   int addOscDevice(String name, String host, int port) {
     for (final d in devices) {
-      if (d.kind == DeviceKind.osc && d.host == host && d.port == port) return d.id;
+      if (d.kind == DeviceKind.osc && d.host == host && d.port == port) {
+        return d.id;
+      }
     }
-    final d = Device(id: _nextId++, kind: DeviceKind.osc, name: name, host: host, port: port);
+    final d = Device(
+      id: _nextId++,
+      kind: DeviceKind.osc,
+      name: name,
+      host: host,
+      port: port,
+    );
     devices.add(d);
     d.rebuild();
     unawaited(_resolveOsc(d));
@@ -294,7 +353,9 @@ class DeviceManager extends ChangeNotifier {
   void _retryFailed() {
     var any = false;
     for (final d in devices) {
-      if (d.kind == DeviceKind.query && d.state == DeviceState.failed && (referenced?.call(d.id) ?? false)) {
+      if (d.kind == DeviceKind.query &&
+          d.state == DeviceState.failed &&
+          (referenced?.call(d.id) ?? false)) {
         open(d.id);
         any = true;
       }
@@ -323,10 +384,21 @@ class DeviceManager extends ChangeNotifier {
     final d = device(id);
     if (d == null || d.kind != DeviceKind.osc) return false;
     final path = p.path.trim();
-    if (!path.startsWith('/') || path.length >= 200 || path.contains(RegExp(r'[\s#*,?\[\]{}]'))) return false;
+    if (!path.startsWith('/') ||
+        path.length >= 200 ||
+        path.contains(RegExp(r'[\s#*,?\[\]{}]'))) {
+      return false;
+    }
     if (!const ['f', 'i', 'T', 's', 'N'].contains(p.type)) return false;
     if (d.points.any((q) => q.path == path)) return false;
-    d.points.add(OscPoint(path: path, type: p.type, min: p.min, max: p.max > p.min ? p.max : p.min + 1));
+    d.points.add(
+      OscPoint(
+        path: path,
+        type: p.type,
+        min: p.min,
+        max: p.max > p.min ? p.max : p.min + 1,
+      ),
+    );
     d.rebuild();
     notifyListeners();
     onTree?.call(id);
@@ -353,7 +425,8 @@ class DeviceManager extends ChangeNotifier {
   ParamInfo? info(int scope, String path) => node(scope, path)?.toParamInfo();
 
   /// The value now, as the device gave it (a list: one entry per argument); empty when unknown.
-  List<dynamic> value(int scope, String path) => node(scope, path)?.value ?? const [];
+  List<dynamic> value(int scope, String path) =>
+      node(scope, path)?.value ?? const [];
 
   /// Hears the changes of this address.
   void listen(int scope, String path) {
@@ -382,7 +455,11 @@ class DeviceManager extends ChangeNotifier {
     final n = d.local.find(path);
     final addr = d.address;
     if (n == null || addr == null) return false;
-    final ok = UdpSender.shared.sendMessage(OscQueryClient.toMessage(n, values), addr, d.port);
+    final ok = UdpSender.shared.sendMessage(
+      OscQueryClient.toMessage(n, values),
+      addr,
+      d.port,
+    );
     if (n.type != 'N') n.value = values;
     onValue?.call(scope, path);
     return ok;
@@ -401,7 +478,9 @@ class DeviceManager extends ChangeNotifier {
         return write(scope, path, [v >= 0.5]);
       case ParamType.choice:
         final i = v.round();
-        return i >= 0 && i < info.choices.length && write(scope, path, [info.choices[i]]);
+        return i >= 0 &&
+            i < info.choices.length &&
+            write(scope, path, [info.choices[i]]);
       case ParamType.trigger:
         return v >= 0.5 && write(scope, path, const [null]);
       case ParamType.text:

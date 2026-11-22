@@ -11,7 +11,10 @@ class OscMessage {
   final List<Object?> args;
 
   /// The type tags that carry an argument (the brackets of an array left out).
-  static List<String> tagsOf(String types) => [for (final c in types.split('')) if (c != '[' && c != ']') c];
+  static List<String> tagsOf(String types) => [
+    for (final c in types.split(''))
+      if (c != '[' && c != ']') c,
+  ];
 
   Uint8List encode() {
     final out = BytesBuilder(copy: false);
@@ -37,7 +40,9 @@ class OscMessage {
         case 'S':
           _string(out, v is String ? v : '$v');
         case 'c':
-          out.add(_int32(v is String && v.isNotEmpty ? v.codeUnitAt(0) : _asInt(v)));
+          out.add(
+            _int32(v is String && v.isNotEmpty ? v.codeUnitAt(0) : _asInt(v)),
+          );
         case 'r':
           out.add(_int32(_asInt(v)));
         case 'b':
@@ -100,7 +105,10 @@ OscMessage? _message(ByteData d, int start, int end) {
       e++;
     }
     if (e >= end) throw const FormatException('unterminated string');
-    final s = utf8.decode(d.buffer.asUint8List(d.offsetInBytes + p, e - p), allowMalformed: true);
+    final s = utf8.decode(
+      d.buffer.asUint8List(d.offsetInBytes + p, e - p),
+      allowMalformed: true,
+    );
     p = (e + 4) & ~3; // past the terminator, padded to 4 bytes
     return s;
   }
@@ -137,7 +145,9 @@ OscMessage? _message(ByteData d, int start, int end) {
         final n = d.getInt32(p);
         p += 4;
         if (n < 0 || p + n > end) throw const FormatException('bad blob');
-        args.add(Uint8List.fromList(d.buffer.asUint8List(d.offsetInBytes + p, n)));
+        args.add(
+          Uint8List.fromList(d.buffer.asUint8List(d.offsetInBytes + p, n)),
+        );
         p = (p + n + 3) & ~3;
       case 'T':
         args.add(true);
@@ -153,17 +163,23 @@ OscMessage? _message(ByteData d, int start, int end) {
 void _string(BytesBuilder out, String s) {
   final b = utf8.encode(s);
   out.add(b);
-  out.add(Uint8List(4 - b.length % 4)); // the terminator and the padding, together
+  out.add(
+    Uint8List(4 - b.length % 4),
+  ); // the terminator and the padding, together
 }
 
-int _asInt(Object? v) => v is num ? (v.isFinite ? v.round() : 0) : (v is bool ? (v ? 1 : 0) : 0);
+int _asInt(Object? v) =>
+    v is num ? (v.isFinite ? v.round() : 0) : (v is bool ? (v ? 1 : 0) : 0);
 
-double _asDouble(Object? v) => v is num ? v.toDouble() : (v is bool ? (v ? 1.0 : 0.0) : 0.0);
+double _asDouble(Object? v) =>
+    v is num ? v.toDouble() : (v is bool ? (v ? 1.0 : 0.0) : 0.0);
 
 Uint8List _int32(int v) => (ByteData(4)..setInt32(0, v)).buffer.asUint8List();
 
 Uint8List _int64(int v) => (ByteData(8)..setInt64(0, v)).buffer.asUint8List();
 
-Uint8List _float32(double v) => (ByteData(4)..setFloat32(0, v)).buffer.asUint8List();
+Uint8List _float32(double v) =>
+    (ByteData(4)..setFloat32(0, v)).buffer.asUint8List();
 
-Uint8List _float64(double v) => (ByteData(8)..setFloat64(0, v)).buffer.asUint8List();
+Uint8List _float64(double v) =>
+    (ByteData(8)..setFloat64(0, v)).buffer.asUint8List();

@@ -8,12 +8,14 @@ import 'json.dart';
 
 class Body {
   Body(int n)
-      : pos = List.filled(n, 0),
-        vel = List.filled(n, 0),
-        target = List.filled(n, 0),
-        hand = List.filled(n, false);
+    : pos = List.filled(n, 0),
+      vel = List.filled(n, 0),
+      target = List.filled(n, 0),
+      hand = List.filled(n, false);
 
-  final List<double> pos, vel, target; // 0..1 of each number's range (vel per second)
+  final List<double> pos,
+      vel,
+      target; // 0..1 of each number's range (vel per second)
   final List<bool> hand; // which numbers the hand holds
   bool held = false;
 
@@ -29,23 +31,24 @@ class Body {
   return (c.min, c.max);
 }
 
-Physics physicsFor(Control c, int i) => c.kind == ControlKind.points ? c.physicsOf(i ~/ 2) : c.physics;
+Physics physicsFor(Control c, int i) =>
+    c.kind == ControlKind.points ? c.physicsOf(i ~/ 2) : c.physics;
 
 List<double> toUnits(Control c, List<double> numbers) => [
-      for (var i = 0; i < numbers.length; i++)
-        () {
-          final (lo, hi) = rangeOf(c, i);
-          return hi > lo ? clampD((numbers[i] - lo) / (hi - lo), 0, 1) : 0.0;
-        }(),
-    ];
+  for (var i = 0; i < numbers.length; i++)
+    () {
+      final (lo, hi) = rangeOf(c, i);
+      return hi > lo ? clampD((numbers[i] - lo) / (hi - lo), 0, 1) : 0.0;
+    }(),
+];
 
 List<double> fromUnits(Control c, List<double> units) => [
-      for (var i = 0; i < units.length; i++)
-        () {
-          final (lo, hi) = rangeOf(c, i);
-          return lo + clampD(units[i], 0, 1) * (hi - lo);
-        }(),
-    ];
+  for (var i = 0; i < units.length; i++)
+    () {
+      final (lo, hi) = rangeOf(c, i);
+      return lo + clampD(units[i], 0, 1) * (hi - lo);
+    }(),
+];
 
 /// One step of [dt] seconds. True while something still moves (or is held by the hand and not there yet).
 bool stepBody(Control c, Body b, double dt) {

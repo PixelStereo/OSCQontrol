@@ -13,13 +13,26 @@ void main() {
       ..max = 1;
     var v = 0.2;
     late StateSetter set;
-    await tester.pumpWidget(Directionality(
-      textDirection: TextDirection.ltr,
-      child: StatefulBuilder(builder: (context, s) {
-        set = s;
-        return SizedBox(width: 40, height: 200, child: Meter(args: ControlBodyArgs(c, app.engine, const Color(0xFF00FFFF), [v]), vertical: true));
-      }),
-    ));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: StatefulBuilder(
+          builder: (context, s) {
+            set = s;
+            return SizedBox(
+              width: 40,
+              height: 200,
+              child: Meter(
+                args: ControlBodyArgs(c, app.engine, const Color(0xFF00FFFF), [
+                  v,
+                ]),
+                vertical: true,
+              ),
+            );
+          },
+        ),
+      ),
+    );
     for (final x in [0.9, 0.3, 0.6, 0.1, 0.8, 0.0]) {
       set(() => v = x);
       await tester.pump(const Duration(milliseconds: 50));

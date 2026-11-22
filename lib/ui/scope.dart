@@ -8,7 +8,8 @@ class AppScope extends InheritedWidget {
 
   final AppState app;
 
-  static AppState of(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.app;
+  static AppState of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()!.app;
 
   @override
   bool updateShouldNotify(AppScope old) => old.app != app;

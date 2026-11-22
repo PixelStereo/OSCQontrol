@@ -7,24 +7,104 @@ import 'dart:math' as math;
 import 'json.dart';
 
 enum FilterKind {
-  average('average', 'Average', 'Smoothing', 'The mean of what was set over a window of time: a steadier value.'),
-  weightedAverage('weighted_average', 'Weighted Average', 'Smoothing', 'Follows what is set with a soft lag: the smoothing is the time to get there.'),
-  pulseDetection('pulse_detection', 'Pulse Detection', 'Trigger', 'A sudden rise gives a pulse that fades.'),
-  attackRelease('attack_release', 'Attack Release', 'Smoothing', 'Rises in the attack time and falls in the release time.'),
-  damper('damper', 'Damper', 'Smoothing', 'A spring: follows with a little life; damping 1 does not overshoot.'),
-  curve('curve', 'Curve', 'Shape', 'Reshapes the value with a curve (the presets are the usual ones).'),
-  math('math', 'Math', 'Shape', 'An operation on the value: add, multiply, power, round, invert…'),
-  clamp('clamp', 'Clamp', 'Shape', "Keeps the value between two limits (0 to 1 of the tile's range)."),
+  average(
+    'average',
+    'Average',
+    'Smoothing',
+    'The mean of what was set over a window of time: a steadier value.',
+  ),
+  weightedAverage(
+    'weighted_average',
+    'Weighted Average',
+    'Smoothing',
+    'Follows what is set with a soft lag: the smoothing is the time to get there.',
+  ),
+  pulseDetection(
+    'pulse_detection',
+    'Pulse Detection',
+    'Trigger',
+    'A sudden rise gives a pulse that fades.',
+  ),
+  attackRelease(
+    'attack_release',
+    'Attack Release',
+    'Smoothing',
+    'Rises in the attack time and falls in the release time.',
+  ),
+  damper(
+    'damper',
+    'Damper',
+    'Smoothing',
+    'A spring: follows with a little life; damping 1 does not overshoot.',
+  ),
+  curve(
+    'curve',
+    'Curve',
+    'Shape',
+    'Reshapes the value with a curve (the presets are the usual ones).',
+  ),
+  math(
+    'math',
+    'Math',
+    'Shape',
+    'An operation on the value: add, multiply, power, round, invert…',
+  ),
+  clamp(
+    'clamp',
+    'Clamp',
+    'Shape',
+    "Keeps the value between two limits (0 to 1 of the tile's range).",
+  ),
   steps('steps', 'Steps', 'Shape', 'Rounds the value to a number of steps.'),
-  threshold('threshold', 'Threshold', 'Shape', 'On above the threshold, off below, with a margin so that it does not flicker.'),
+  threshold(
+    'threshold',
+    'Threshold',
+    'Shape',
+    'On above the threshold, off below, with a margin so that it does not flicker.',
+  ),
   delay('delay', 'Delay', 'Timing', 'What is set arrives later.'),
-  speed('speed', 'Speed', 'Timing', 'The speed of the value (how fast it moves) instead of the value.'),
-  remap('remap', 'Remap', 'Shape', 'Takes a part of the range (In) and spreads it over another (Out).'),
-  toggle('toggle', 'Toggle', 'Trigger', 'Each time the value goes over the threshold, it flips between on and off.'),
-  envelope('envelope', 'Envelope', 'Trigger', 'A trigger gives an ADSR: attack, decay, sustain, release.'),
-  hold('hold', 'Hold', 'Timing', 'A fall is held for a time before it follows.'),
-  debounce('debounce', 'Debounce', 'Timing', 'Follows once the value has stopped changing for a time: a flicker is ignored.'),
-  autoReturn('return', 'Auto Return', 'Timing', 'Leaves its rest value for a time, then goes back to it.');
+  speed(
+    'speed',
+    'Speed',
+    'Timing',
+    'The speed of the value (how fast it moves) instead of the value.',
+  ),
+  remap(
+    'remap',
+    'Remap',
+    'Shape',
+    'Takes a part of the range (In) and spreads it over another (Out).',
+  ),
+  toggle(
+    'toggle',
+    'Toggle',
+    'Trigger',
+    'Each time the value goes over the threshold, it flips between on and off.',
+  ),
+  envelope(
+    'envelope',
+    'Envelope',
+    'Trigger',
+    'A trigger gives an ADSR: attack, decay, sustain, release.',
+  ),
+  hold(
+    'hold',
+    'Hold',
+    'Timing',
+    'A fall is held for a time before it follows.',
+  ),
+  debounce(
+    'debounce',
+    'Debounce',
+    'Timing',
+    'Follows once the value has stopped changing for a time: a flicker is ignored.',
+  ),
+  autoReturn(
+    'return',
+    'Auto Return',
+    'Timing',
+    'Leaves its rest value for a time, then goes back to it.',
+  );
 
   const FilterKind(this.key, this.title, this.group, this.about);
   final String key;
@@ -48,35 +128,58 @@ const kFiltersMax = 8;
 
 /// The settings (a, b, c, d) a filter has, in order.
 List<FilterSetting> filterSettings(FilterKind k) => switch (k) {
-      FilterKind.average => [const FilterSetting('Window', ' s', 0.01, 5, 0.2)],
-      FilterKind.weightedAverage => [const FilterSetting('Smoothing', ' s', 0.01, 5, 0.2)],
-      FilterKind.pulseDetection => [const FilterSetting('Threshold', '', 0.01, 1, 0.2), const FilterSetting('Decay', ' s', 0.01, 5, 0.3)],
-      FilterKind.attackRelease => [const FilterSetting('Attack', ' s', 0.001, 5, 0.05), const FilterSetting('Release', ' s', 0.001, 5, 0.5)],
-      FilterKind.damper => [const FilterSetting('Response', ' s', 0.02, 5, 0.4), const FilterSetting('Damping', '', 0.05, 2, 0.4)],
-      FilterKind.curve => const [],
-      FilterKind.math => [const FilterSetting('Value', '', -100, 100, 1)],
-      FilterKind.clamp => [const FilterSetting('Min', '', 0, 1, 0), const FilterSetting('Max', '', 0, 1, 1)],
-      FilterKind.steps => [const FilterSetting('Steps', '', 2, 64, 4)],
-      FilterKind.threshold => [const FilterSetting('Threshold', '', 0, 1, 0.5), const FilterSetting('Margin', '', 0, 0.5, 0.05)],
-      FilterKind.delay => [const FilterSetting('Delay', ' s', 0, 10, 0.5)],
-      FilterKind.speed => [const FilterSetting('Full scale', ' /s', 0.01, 100, 1), const FilterSetting('Smoothing', ' s', 0.001, 5, 0.1)],
-      FilterKind.toggle => [const FilterSetting('Threshold', '', 0, 1, 0.5)],
-      FilterKind.hold => [const FilterSetting('Hold', ' s', 0, 10, 0.5)],
-      FilterKind.debounce => [const FilterSetting('Settle', ' s', 0, 10, 0.1)],
-      FilterKind.autoReturn => [const FilterSetting('After', ' s', 0.01, 60, 1), const FilterSetting('Back to', '', -1000, 1000, 0)],
-      FilterKind.envelope => [
-          const FilterSetting('Attack', ' s', 0.001, 5, 0.005),
-          const FilterSetting('Decay', ' s', 0.001, 10, 0.3),
-          const FilterSetting('Sustain', '', 0, 1, 0),
-          const FilterSetting('Release', ' s', 0.001, 10, 0.3),
-        ],
-      FilterKind.remap => [
-          const FilterSetting('In Min', '', 0, 1, 0),
-          const FilterSetting('In Max', '', 0, 1, 1),
-          const FilterSetting('Out Min', '', 0, 1, 0),
-          const FilterSetting('Out Max', '', 0, 1, 1),
-        ],
-    };
+  FilterKind.average => [const FilterSetting('Window', ' s', 0.01, 5, 0.2)],
+  FilterKind.weightedAverage => [
+    const FilterSetting('Smoothing', ' s', 0.01, 5, 0.2),
+  ],
+  FilterKind.pulseDetection => [
+    const FilterSetting('Threshold', '', 0.01, 1, 0.2),
+    const FilterSetting('Decay', ' s', 0.01, 5, 0.3),
+  ],
+  FilterKind.attackRelease => [
+    const FilterSetting('Attack', ' s', 0.001, 5, 0.05),
+    const FilterSetting('Release', ' s', 0.001, 5, 0.5),
+  ],
+  FilterKind.damper => [
+    const FilterSetting('Response', ' s', 0.02, 5, 0.4),
+    const FilterSetting('Damping', '', 0.05, 2, 0.4),
+  ],
+  FilterKind.curve => const [],
+  FilterKind.math => [const FilterSetting('Value', '', -100, 100, 1)],
+  FilterKind.clamp => [
+    const FilterSetting('Min', '', 0, 1, 0),
+    const FilterSetting('Max', '', 0, 1, 1),
+  ],
+  FilterKind.steps => [const FilterSetting('Steps', '', 2, 64, 4)],
+  FilterKind.threshold => [
+    const FilterSetting('Threshold', '', 0, 1, 0.5),
+    const FilterSetting('Margin', '', 0, 0.5, 0.05),
+  ],
+  FilterKind.delay => [const FilterSetting('Delay', ' s', 0, 10, 0.5)],
+  FilterKind.speed => [
+    const FilterSetting('Full scale', ' /s', 0.01, 100, 1),
+    const FilterSetting('Smoothing', ' s', 0.001, 5, 0.1),
+  ],
+  FilterKind.toggle => [const FilterSetting('Threshold', '', 0, 1, 0.5)],
+  FilterKind.hold => [const FilterSetting('Hold', ' s', 0, 10, 0.5)],
+  FilterKind.debounce => [const FilterSetting('Settle', ' s', 0, 10, 0.1)],
+  FilterKind.autoReturn => [
+    const FilterSetting('After', ' s', 0.01, 60, 1),
+    const FilterSetting('Back to', '', -1000, 1000, 0),
+  ],
+  FilterKind.envelope => [
+    const FilterSetting('Attack', ' s', 0.001, 5, 0.005),
+    const FilterSetting('Decay', ' s', 0.001, 10, 0.3),
+    const FilterSetting('Sustain', '', 0, 1, 0),
+    const FilterSetting('Release', ' s', 0.001, 10, 0.3),
+  ],
+  FilterKind.remap => [
+    const FilterSetting('In Min', '', 0, 1, 0),
+    const FilterSetting('In Max', '', 0, 1, 1),
+    const FilterSetting('Out Min', '', 0, 1, 0),
+    const FilterSetting('Out Max', '', 0, 1, 1),
+  ],
+};
 
 enum MathOp {
   add('add', 'x + a'),
@@ -98,11 +201,12 @@ enum MathOp {
   final String title;
 
   bool get usesValue => switch (this) {
-        MathOp.abs || MathOp.oneMinus => false,
-        _ => true,
-      };
+    MathOp.abs || MathOp.oneMinus => false,
+    _ => true,
+  };
 
-  static MathOp fromKey(String k) => values.firstWhere((o) => o.key == k, orElse: () => MathOp.multiply);
+  static MathOp fromKey(String k) =>
+      values.firstWhere((o) => o.key == k, orElse: () => MathOp.multiply);
 }
 
 double applyMathOp(MathOp op, double x, double a) {
@@ -161,7 +265,15 @@ double easeCurve(double t, int curve) {
 }
 
 class AnimKey {
-  AnimKey({this.t = 0, this.v = 0, this.curve = 0, this.inDt = 0, this.inDv = 0, this.outDt = 0, this.outDv = 0});
+  AnimKey({
+    this.t = 0,
+    this.v = 0,
+    this.curve = 0,
+    this.inDt = 0,
+    this.inDv = 0,
+    this.outDt = 0,
+    this.outDv = 0,
+  });
 
   double t, v;
   int curve; // towards the next key: an easing (0 linear, 1 in, 2 out, 3 in-out, 4 in cubic, 5 out cubic), kAnimBezier or kAnimHold
@@ -170,7 +282,15 @@ class AnimKey {
   bool get hasIn => inDt != 0 || inDv != 0;
   bool get hasOut => outDt != 0 || outDv != 0;
 
-  AnimKey clone() => AnimKey(t: t, v: v, curve: curve, inDt: inDt, inDv: inDv, outDt: outDt, outDv: outDv);
+  AnimKey clone() => AnimKey(
+    t: t,
+    v: v,
+    curve: curve,
+    inDt: inDt,
+    inDv: inDv,
+    outDt: outDt,
+    outDv: outDv,
+  );
 
   Json toJson() {
     final o = <String, dynamic>{'t': t, 'v': v, 'curve': curve};
@@ -224,7 +344,8 @@ double? curveValueAt(List<AnimKey> keys, double position) {
       }
       return _cubic(a.v, v1, v2, b.v, (lo + hi) / 2);
     }
-    return a.v + (b.v - a.v) * easeCurve((position - a.t) / (b.t - a.t), a.curve);
+    return a.v +
+        (b.v - a.v) * easeCurve((position - a.t) / (b.t - a.t), a.curve);
   }
   return keys.last.v;
 }
@@ -233,23 +354,19 @@ List<AnimKey> straightCurve() => [AnimKey(t: 0, v: 0), AnimKey(t: 1, v: 1)];
 
 /// The usual curves, as presets for the Curve filter.
 List<(String, List<AnimKey>)> curvePresets() => [
-      ('Linear', [AnimKey(t: 0, v: 0, curve: 0), AnimKey(t: 1, v: 1)]),
-      ('Ease in', [AnimKey(t: 0, v: 0, curve: 1), AnimKey(t: 1, v: 1)]),
-      ('Ease out', [AnimKey(t: 0, v: 0, curve: 2), AnimKey(t: 1, v: 1)]),
-      ('Ease in-out', [AnimKey(t: 0, v: 0, curve: 3), AnimKey(t: 1, v: 1)]),
-      ('Cubic in', [AnimKey(t: 0, v: 0, curve: 4), AnimKey(t: 1, v: 1)]),
-      ('Cubic out', [AnimKey(t: 0, v: 0, curve: 5), AnimKey(t: 1, v: 1)]),
-      ('Inverted', [AnimKey(t: 0, v: 1, curve: 0), AnimKey(t: 1, v: 0)]),
-    ];
+  ('Linear', [AnimKey(t: 0, v: 0, curve: 0), AnimKey(t: 1, v: 1)]),
+  ('Ease in', [AnimKey(t: 0, v: 0, curve: 1), AnimKey(t: 1, v: 1)]),
+  ('Ease out', [AnimKey(t: 0, v: 0, curve: 2), AnimKey(t: 1, v: 1)]),
+  ('Ease in-out', [AnimKey(t: 0, v: 0, curve: 3), AnimKey(t: 1, v: 1)]),
+  ('Cubic in', [AnimKey(t: 0, v: 0, curve: 4), AnimKey(t: 1, v: 1)]),
+  ('Cubic out', [AnimKey(t: 0, v: 0, curve: 5), AnimKey(t: 1, v: 1)]),
+  ('Inverted', [AnimKey(t: 0, v: 1, curve: 0), AnimKey(t: 1, v: 0)]),
+];
 
 // ---- a stage
 
 class FilterStage {
-  FilterStage(this.kind)
-      : a = 0,
-        b = 0,
-        c = 0,
-        d = 0 {
+  FilterStage(this.kind) : a = 0, b = 0, c = 0, d = 0 {
     final s = filterSettings(kind);
     for (var i = 0; i < s.length; i++) {
       setting(i, s[i].def);
@@ -264,7 +381,12 @@ class FilterStage {
   MathOp op = MathOp.multiply;
   List<AnimKey> curve = [];
 
-  double getSetting(int i) => switch (i) { 0 => a, 1 => b, 2 => c, _ => d };
+  double getSetting(int i) => switch (i) {
+    0 => a,
+    1 => b,
+    2 => c,
+    _ => d,
+  };
 
   void setSetting(int i, double v) => setting(i, v);
 
@@ -290,7 +412,9 @@ class FilterStage {
       o[String.fromCharCode(97 + i)] = getSetting(i);
     }
     if (kind == FilterKind.math) o['op'] = op.key;
-    if (kind == FilterKind.curve) o['curve'] = [for (final k in curve) k.toJson()];
+    if (kind == FilterKind.curve) {
+      o['curve'] = [for (final k in curve) k.toJson()];
+    }
     return o;
   }
 
@@ -303,11 +427,19 @@ class FilterStage {
       ..enabled = boolOf(o['enabled'], true);
     final defs = filterSettings(kind);
     for (var i = 0; i < defs.length; i++) {
-      s.setting(i, clampD(numOf(o[String.fromCharCode(97 + i)], defs[i].def), defs[i].min, defs[i].max));
+      s.setting(
+        i,
+        clampD(
+          numOf(o[String.fromCharCode(97 + i)], defs[i].def),
+          defs[i].min,
+          defs[i].max,
+        ),
+      );
     }
     if (kind == FilterKind.math) s.op = MathOp.fromKey(strOf(o['op']));
     if (kind == FilterKind.curve) {
-      s.curve = [for (final k in listOf(o['curve'])) AnimKey.fromJson(mapOf(k))]..sort((x, y) => x.t.compareTo(y.t));
+      s.curve = [for (final k in listOf(o['curve'])) AnimKey.fromJson(mapOf(k))]
+        ..sort((x, y) => x.t.compareTo(y.t));
       if (s.curve.isEmpty) s.curve = straightCurve();
     }
     return s;
@@ -324,13 +456,15 @@ List<Json> cleanFilters(List<Json> filters) {
   return out;
 }
 
-bool movesOverTime(List<FilterStage> stages) => stages.any((f) =>
-    f.enabled &&
-    f.kind != FilterKind.curve &&
-    f.kind != FilterKind.math &&
-    f.kind != FilterKind.clamp &&
-    f.kind != FilterKind.steps &&
-    f.kind != FilterKind.threshold);
+bool movesOverTime(List<FilterStage> stages) => stages.any(
+  (f) =>
+      f.enabled &&
+      f.kind != FilterKind.curve &&
+      f.kind != FilterKind.math &&
+      f.kind != FilterKind.clamp &&
+      f.kind != FilterKind.steps &&
+      f.kind != FilterKind.threshold,
+);
 
 // ---- the processor
 
@@ -359,7 +493,8 @@ class FilterProcessor {
     _fresh = true;
   }
 
-  double _toward(double dt, double from, double to, double tau) => from + (to - from) * (1.0 - math.exp(-dt / tau));
+  double _toward(double dt, double from, double to, double tau) =>
+      from + (to - from) * (1.0 - math.exp(-dt / tau));
 
   double? step(List<FilterStage> filters, double dt) {
     final level = _level;
@@ -381,10 +516,19 @@ class FilterProcessor {
       }
       final x = y;
       if (!st.started) {
-        st.y = f.kind == FilterKind.pulseDetection || f.kind == FilterKind.speed || f.kind == FilterKind.envelope ? 0.0 : x;
+        st.y =
+            f.kind == FilterKind.pulseDetection ||
+                f.kind == FilterKind.speed ||
+                f.kind == FilterKind.envelope
+            ? 0.0
+            : x;
         st.slow = st.prev = x;
         st.v = 0;
-        st.high = f.kind != FilterKind.toggle && f.kind != FilterKind.envelope && f.kind != FilterKind.autoReturn && x >= f.a;
+        st.high =
+            f.kind != FilterKind.toggle &&
+            f.kind != FilterKind.envelope &&
+            f.kind != FilterKind.autoReturn &&
+            x >= f.a;
         st.started = true;
       }
       final a = math.max(1e-3, f.a), b = math.max(1e-3, f.b);
@@ -448,10 +592,14 @@ class FilterProcessor {
           y = st.window.first.$2;
         case FilterKind.remap:
           final span = f.b - f.a;
-          final n = span.abs() < 1e-12 ? (x >= f.b ? 1.0 : 0.0) : clampD((x - f.a) / span, 0, 1);
+          final n = span.abs() < 1e-12
+              ? (x >= f.b ? 1.0 : 0.0)
+              : clampD((x - f.a) / span, 0, 1);
           y = f.c + n * (f.d - f.c);
         case FilterKind.envelope:
-          final attack = math.max(1e-3, f.a), decay = math.max(1e-3, f.b), release = math.max(1e-3, f.d);
+          final attack = math.max(1e-3, f.a),
+              decay = math.max(1e-3, f.b),
+              release = math.max(1e-3, f.d);
           final sustain = clampD(f.c, 0, 1);
           final gate = x > 1e-3;
           if (gate && !st.high) {
