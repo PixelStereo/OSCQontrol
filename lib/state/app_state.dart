@@ -79,6 +79,7 @@ class AppState extends ChangeNotifier {
 
   // what the operator is doing
   bool editing = false;
+  bool multiSelect = false; // a tap adds to the selection instead of replacing it
   int pageId = 0; // the page shown (a top-level group's id; 0: the controls that are on no page)
   final Set<int> selected = {};
   List<Control> clipboard = [];
@@ -143,13 +144,21 @@ class AppState extends ChangeNotifier {
   void setEditing(bool on) {
     if (editing == on) return;
     editing = on;
-    if (!on) selected.clear();
+    if (!on) {
+      selected.clear();
+      multiSelect = false;
+    }
     notifyListeners();
   }
 
   void select(int id, {bool additive = false}) {
     if (!additive) selected.clear();
     if (!selected.add(id) && additive) selected.remove(id);
+    notifyListeners();
+  }
+
+  void setMultiSelect(bool on) {
+    multiSelect = on;
     notifyListeners();
   }
 

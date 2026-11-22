@@ -193,6 +193,19 @@ class Store extends ChangeNotifier {
     return remove(ids);
   }
 
+  /// Moves a page one place (-1 before, 1 after) among the pages.
+  bool movePage(int page, int delta) {
+    final tops = [for (final c in controls) if (c.isGroup && c.group == 0) c];
+    final i = tops.indexWhere((c) => c.id == page);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= tops.length) return false;
+    final a = controls.indexOf(tops[i]), b = controls.indexOf(tops[j]);
+    final t = controls[a];
+    controls[a] = controls[b];
+    controls[b] = t;
+    return true;
+  }
+
   void renamePage(int page, String name) {
     final c = byId(page);
     if (c == null || name.trim().isEmpty) return;
