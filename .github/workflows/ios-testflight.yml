@@ -10,7 +10,7 @@ name: iOS TestFlight
 on:
   push:
     branches:
-      - codex/mobile-foundation
+      - main
   workflow_dispatch:
 
 permissions:
