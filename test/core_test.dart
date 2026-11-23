@@ -3,14 +3,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadran/core/control.dart';
-import 'package:kadran/core/filters.dart';
-import 'package:kadran/core/json.dart';
-import 'package:kadran/core/layout.dart';
-import 'package:kadran/core/mapping.dart';
-import 'package:kadran/core/osc.dart';
-import 'package:kadran/core/physics.dart';
-import 'package:kadran/core/tree.dart';
+import 'package:osckadran/core/control.dart';
+import 'package:osckadran/core/filters.dart';
+import 'package:osckadran/core/json.dart';
+import 'package:osckadran/core/layout.dart';
+import 'package:osckadran/core/mapping.dart';
+import 'package:osckadran/core/osc.dart';
+import 'package:osckadran/core/physics.dart';
+import 'package:osckadran/core/tree.dart';
 
 void main() {
   group('OSC', () {

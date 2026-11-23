@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:kadran/net/oscquery_server.dart';
+import 'package:osckadran/net/oscquery_server.dart';
 
 OscQueryServer buildFakeDevice() {
   final s = OscQueryServer('Fake Media Server');
