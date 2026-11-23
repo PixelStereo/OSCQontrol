@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.pixelstereo.kadran"
+    namespace = "com.pixelstereo.osckadran"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

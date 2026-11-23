@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadran/core/control.dart';
-import 'package:kadran/state/app_state.dart';
-import 'package:kadran/state/devices.dart';
-import 'package:kadran/ui/explorer.dart';
-import 'package:kadran/ui/scope.dart';
+import 'package:osckadran/core/control.dart';
+import 'package:osckadran/state/app_state.dart';
+import 'package:osckadran/state/devices.dart';
+import 'package:osckadran/ui/explorer.dart';
+import 'package:osckadran/ui/scope.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadran/core/control.dart';
-import 'package:kadran/state/app_state.dart';
-import 'package:kadran/ui/controls/sliders.dart';
+import 'package:osckadran/core/control.dart';
+import 'package:osckadran/state/app_state.dart';
+import 'package:osckadran/ui/controls/sliders.dart';
 
 void main() {
   testWidgets('a meter follows a value that goes up and down', (tester) async {

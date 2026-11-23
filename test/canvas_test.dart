@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadran/core/control.dart';
-import 'package:kadran/state/app_state.dart';
-import 'package:kadran/ui/canvas.dart';
-import 'package:kadran/ui/scope.dart';
-import 'package:kadran/ui/tile.dart';
+import 'package:osckadran/core/control.dart';
+import 'package:osckadran/state/app_state.dart';
+import 'package:osckadran/ui/canvas.dart';
+import 'package:osckadran/ui/scope.dart';
+import 'package:osckadran/ui/tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<AppState> page(

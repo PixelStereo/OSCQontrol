@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadran/core/control.dart';
-import 'package:kadran/core/filters.dart';
-import 'package:kadran/net/oscquery_server.dart';
-import 'package:kadran/state/app_state.dart';
-import 'package:kadran/state/devices.dart';
+import 'package:osckadran/core/control.dart';
+import 'package:osckadran/core/filters.dart';
+import 'package:osckadran/net/oscquery_server.dart';
+import 'package:osckadran/state/app_state.dart';
+import 'package:osckadran/state/devices.dart';
 
 import '../tool/fake_device.dart';
 
