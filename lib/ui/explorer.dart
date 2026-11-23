@@ -1,0 +1,851 @@
+// The explorer: the devices of the network and their namespaces. A parameter is tapped to be put on the page (with the
+// widget of your choice), added with its + button, dragged onto the page (iPad), or several are selected and made one
+// control (an XY pad, or a macro that sends to all of them).
+import 'package:material_ui/material_ui.dart';
+
+import '../core/control.dart';
+import '../core/tree.dart';
+import '../state/app_state.dart';
+import '../state/devices.dart';
+import 'dialogs.dart';
+import 'scope.dart';
+import 'theme.dart';
+
+/// What is dragged from the explorer to the page.
+class DropPayload {
+  const DropPayload(this.scope, this.path, {this.node = false});
+
+  final int scope;
+  final String path;
+  final bool node; // a whole node of the namespace
+}
+
+class Explorer extends StatefulWidget {
+  const Explorer({
+    super.key,
+    this.onDone,
+    this.onPick,
+    this.draggable = false,
+    this.dense = false,
+  });
+
+  /// Called after something was put on the page (a phone closes the explorer).
+  final VoidCallback? onDone;
+
+  /// Pick mode: tapping a parameter gives it to the caller instead of putting it on the page.
+  final void Function(int scope, String path)? onPick;
+  final bool draggable;
+  final bool dense;
+
+  @override
+  State<Explorer> createState() => _ExplorerState();
+}
+
+class _Entry {
+  _Entry(this.scope, this.node, this.depth);
+  final int scope;
+  final RemoteNode node;
+  final int depth;
+}
+
+class _ExplorerState extends State<Explorer> {
+  final _find = TextEditingController();
+  final Set<String> _open = {}; // "scope:path" of what is unfolded
+  final Set<int> _devicesOpen = {};
+  final Map<String, (int, String)> _picked = {};
+  bool _selecting = false;
+  bool _autoOpened = false;
+  int _added = 0; // what was put on the page since the explorer opened (the page is under it on a phone)
+  String _lastAdded = '';
+
+  AppState get app => AppScope.of(context);
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  String _key(int scope, String path) => '$scope:$path';
+
+  bool _controllable(RemoteNode n) {
+    final i = n.toParamInfo();
+    return i != null &&
+        i.type != ParamType.text &&
+        !(i.type == ParamType.trigger && !i.canWrite);
+  }
+
+  // ---- what is shown
+
+  List<_Entry> _entries(Device d, String filter) {
+    final out = <_Entry>[];
+    final f = filter.toLowerCase();
+    bool matches(RemoteNode n) =>
+        n.path.toLowerCase().contains(f) ||
+        n.description.toLowerCase().contains(f);
+    bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
+    final resets = app.resetPaths(d.id);
+    void walk(RemoteNode n, int depth) {
+      for (final c in n.children.values) {
+        if (c.isLeaf && resets.contains(c.path)) {
+          continue; // a reset address is not a parameter to put on a page
+        }
+        if (f.isNotEmpty && !any(c)) continue;
+        out.add(_Entry(d.id, c, depth));
+        final open = f.isNotEmpty || _open.contains(_key(d.id, c.path));
+        if (c.isContainer && open) walk(c, depth + 1);
+      }
+    }
+
+    walk(d.tree.root, 0);
+    return out;
+  }
+
+  // ---- actions
+
+  Future<void> _tapLeaf(Device d, RemoteNode n) async {
+    if (widget.onPick != null) {
+      widget.onPick!(d.id, n.path);
+      return;
+    }
+    if (_selecting) {
+      setState(() {
+        final k = _key(d.id, n.path);
+        if (_picked.remove(k) == null && _controllable(n)) {
+          _picked[k] = (d.id, n.path);
+        }
+      });
+      return;
+    }
+    final widgets = app.widgetsFor(d.id, n.path);
+    if (widgets.isEmpty) {
+      app.say('Nothing on the page can show this one');
+      return;
+    }
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) =>
+          _AddSheet(app: app, scope: d.id, node: n, widgets: widgets),
+    );
+    if (i == null) return;
+    final id = app.addParam(d.id, n.path, widget: i >= 0 ? widgets[i] : '');
+    if (id != 0) {
+      K.bump();
+      _noted(n.name);
+    }
+  }
+
+  void _noted(String name) {
+    if (widget.onDone == null) {
+      app.say('Added $name');
+      return;
+    }
+    setState(() {
+      _added++;
+      _lastAdded = name;
+    });
+  }
+
+  void _quickAdd(Device d, RemoteNode n) {
+    if (n.isContainer) {
+      _addNode(d, n);
+      return;
+    }
+    final id = app.addParam(d.id, n.path);
+    if (id != 0) {
+      K.bump();
+      _noted(n.name);
+    } else {
+      app.say('Nothing on the page can show this one');
+    }
+  }
+
+  Future<void> _addNode(Device d, RemoteNode n) async {
+    final count = app.countNode(d.id, n.path);
+    if (count == 0) {
+      app.say('Nothing to add in ${n.name}');
+      return;
+    }
+    final c = await choose(
+      context,
+      '${n.name.isEmpty ? d.name : n.name}: $count controls',
+      [
+        ('In a section of this page', 'A title, then the controls'),
+        ('In a page of their own', 'A new page named after it'),
+      ],
+    );
+    if (c == null) return;
+    final added = app.addNode(d.id, n.path, asPage: c == 1);
+    app.say('Added $added controls');
+    widget.onDone?.call();
+  }
+
+  List<(int, String)> get _targets => _picked.values.toList();
+
+  bool get _canPad {
+    final t = _targets;
+    if (t.length != 2 || t[0].$1 != t[1].$1) return false;
+    return t.every((e) => app.devices.info(e.$1, e.$2)?.isNumber ?? false);
+  }
+
+  Future<void> _addSelected() async {
+    var n = 0;
+    for (final (scope, path) in _targets) {
+      if (app.addParam(scope, path) != 0) n++;
+    }
+    _finishSelect('Added $n controls');
+  }
+
+  void _addPad() {
+    final t = _targets;
+    final id = app.addPad(t[0].$1, t[0].$2, t[1].$2);
+    _finishSelect(id != 0 ? 'Added an XY pad' : 'Not possible');
+  }
+
+  bool get _canBalls {
+    final t = _targets;
+    if (t.length < 4 || t.length.isOdd || t.any((e) => e.$1 != t.first.$1)) {
+      return false;
+    }
+    return t.every((e) => app.devices.info(e.$1, e.$2)?.isNumber ?? false);
+  }
+
+  void _addBalls() {
+    final t = _targets;
+    final id = app.addBalls(t.first.$1, [for (final e in t) e.$2]);
+    _finishSelect(
+      id != 0 ? 'Added a pad of ${t.length ~/ 2} balls' : 'Not possible',
+    );
+  }
+
+  Future<void> _addMacro() async {
+    final i = await choose(
+      context,
+      'One control for ${_targets.length} parameters',
+      [
+        (
+          'Fader',
+          'Its position goes to every parameter, each in its own range',
+        ),
+        ('Switch', 'On and off for all of them'),
+        ('Scene button', 'Sends the high values once when pressed'),
+        ('Hold button', 'High values while held, low ones when let go'),
+      ],
+    );
+    if (i == null) return;
+    final id = app.addMacro(
+      _targets,
+      const ['slider', 'switch', 'button', 'hold'][i],
+    );
+    _finishSelect(
+      id != 0 ? 'Added a multi-target control' : 'Nothing there can be set',
+    );
+  }
+
+  void _finishSelect(String text) {
+    setState(() {
+      _picked.clear();
+      _selecting = false;
+    });
+    app.say(text);
+    widget.onDone?.call();
+  }
+
+  // ---- drawing
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: app.devices,
+      builder: (context, _) {
+        final devices = app.devices.devices;
+        if (!_autoOpened && devices.length == 1 && devices.first.ready) {
+          _autoOpened = true;
+          _devicesOpen.add(devices.first.id);
+        }
+        final f = _find.text.trim();
+        final rows = <Widget>[];
+        for (final d in devices) {
+          rows.add(_deviceRow(d));
+          if (!_devicesOpen.contains(d.id) && f.isEmpty) continue;
+          if (d.kind == DeviceKind.osc) rows.add(_addPointRow(d));
+          if (d.ready || d.kind == DeviceKind.osc) {
+            final entries = _entries(d, f);
+            if (entries.isEmpty && d.kind == DeviceKind.query && f.isEmpty) {
+              rows.add(_note('Nothing in its namespace.'));
+            }
+            for (final e in entries) {
+              rows.add(_nodeRow(d, e));
+            }
+          } else if (d.state == DeviceState.failed) {
+            rows.add(_note(d.failure.isEmpty ? 'Cannot reach it.' : d.failure));
+          } else {
+            rows.add(_note('Connecting…'));
+          }
+        }
+        final nearby = app.devices.nearby.values
+            .where(
+              (s) => !devices.any(
+                (d) =>
+                    d.kind == DeviceKind.osc &&
+                    d.host == s.host &&
+                    d.port == s.port,
+              ),
+            )
+            .toList();
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 10, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.onPick != null ? 'Pick a parameter' : 'Devices',
+                      style: K.label(size: 22),
+                    ),
+                  ),
+                  if (widget.onPick == null)
+                    KButton(
+                      icon: _selecting
+                          ? Icons.check_circle_rounded
+                          : Icons.checklist_rounded,
+                      on: _selecting,
+                      size: 38,
+                      tooltip: 'Select several',
+                      onTap: () => setState(() {
+                        _selecting = !_selecting;
+                        _picked.clear();
+                      }),
+                    ),
+                  if (widget.onPick == null) const SizedBox(width: 6),
+                  KButton(
+                    icon: Icons.refresh_rounded,
+                    size: 38,
+                    tooltip: 'Search the network again',
+                    onTap: () => app.devices.rescan(),
+                  ),
+                  const SizedBox(width: 6),
+                  KButton(
+                    icon: Icons.add_rounded,
+                    label: 'Device',
+                    size: 38,
+                    onTap: () => showAddDevice(context, app),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: TextField(
+                controller: _find,
+                onChanged: (_) => setState(() {}),
+                autocorrect: false,
+                decoration: InputDecoration(
+                  hintText: 'Filter the addresses',
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: K.dim,
+                  ),
+                  suffixIcon: f.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: K.dim,
+                          ),
+                          onPressed: () => setState(_find.clear),
+                        ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: rows.isEmpty && nearby.isEmpty
+                  ? _empty()
+                  : ListView(
+                      padding: const EdgeInsets.only(bottom: 90),
+                      children: [
+                        ...rows,
+                        if (nearby.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                            child: Text(
+                              'OSC ON THE NETWORK',
+                              style: K.caption(size: 11),
+                            ),
+                          ),
+                          for (final s in nearby)
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.sensors_rounded,
+                                color: K.dim,
+                              ),
+                              title: Text(s.name),
+                              subtitle: Text('${s.host}:${s.port}'),
+                              trailing: KButton(
+                                icon: Icons.add_rounded,
+                                size: 34,
+                                onTap: () {
+                                  final id = app.devices.addOscDevice(
+                                    s.name,
+                                    s.host,
+                                    s.port,
+                                  );
+                                  setState(() => _devicesOpen.add(id));
+                                },
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+            ),
+            if (_selecting)
+              _selectionBar()
+            else if (_added > 0 && widget.onDone != null)
+              _addedBar(),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _empty() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.wifi_find_rounded, size: 44, color: K.dim),
+          const SizedBox(height: 14),
+          Text('Looking for devices…', style: K.label(size: 18)),
+          const SizedBox(height: 8),
+          Text(
+            'OSCQuery devices of your network appear here by themselves. Allow Kadran to use the local network when iOS asks. You can also add one by its address.',
+            textAlign: TextAlign.center,
+            style: K.label(size: 14, color: K.dim, weight: FontWeight.w400),
+          ),
+          const SizedBox(height: 16),
+          KButton(
+            icon: Icons.add_rounded,
+            label: 'Add a device',
+            size: 42,
+            onTap: () => showAddDevice(context, app),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(44, 4, 16, 8),
+    child: Text(
+      text,
+      style: K.label(size: 13, color: K.dim, weight: FontWeight.w400),
+    ),
+  );
+
+  Color _stateColor(DeviceState s) => switch (s) {
+    DeviceState.ready => K.ok,
+    DeviceState.connecting => K.warn,
+    DeviceState.failed => K.bad,
+    DeviceState.idle => K.dim2,
+  };
+
+  Widget _deviceRow(Device d) {
+    final open = _devicesOpen.contains(d.id) || _find.text.isNotEmpty;
+    return InkWell(
+      onTap: () {
+        setState(
+          () => open ? _devicesOpen.remove(d.id) : _devicesOpen.add(d.id),
+        );
+        if (d.kind == DeviceKind.query &&
+            (d.state == DeviceState.failed || d.state == DeviceState.idle)) {
+          app.devices.open(d.id);
+        }
+      },
+      child: Container(
+        height: 54,
+        padding: const EdgeInsets.only(left: 14, right: 4),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: K.line, width: 0.5)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _stateColor(d.state),
+                boxShadow: d.ready ? K.glow(K.ok, blur: 6, alpha: 0.6) : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    d.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.label(size: 16),
+                  ),
+                  Text(
+                    '${d.kind == DeviceKind.osc ? 'OSC · ' : ''}${d.where}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.caption(size: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: K.dim,
+            ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_horiz_rounded, color: K.dim),
+              color: K.panel2,
+              onSelected: (v) => _deviceMenu(d, v),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                if (d.kind == DeviceKind.query)
+                  const PopupMenuItem(
+                    value: 'reconnect',
+                    child: Text('Reconnect'),
+                  ),
+                if (d.kind == DeviceKind.osc)
+                  const PopupMenuItem(
+                    value: 'point',
+                    child: Text('Add an address'),
+                  ),
+                const PopupMenuItem(value: 'remove', child: Text('Remove')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deviceMenu(Device d, String v) async {
+    switch (v) {
+      case 'rename':
+        final n = await promptText(context, 'Rename', initial: d.name);
+        if (n != null && n.isNotEmpty) app.devices.rename(d.id, n);
+      case 'reconnect':
+        app.devices.open(d.id);
+      case 'point':
+        await showAddPoint(context, app, d);
+      case 'remove':
+        if (!app.devices.remove(d.id)) {
+          app.say(
+            'A control still shows ${d.name}: remove it from the page first',
+          );
+        }
+    }
+  }
+
+  Widget _addPointRow(Device d) => InkWell(
+    onTap: () => showAddPoint(context, app, d),
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 40),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: [
+          const Icon(Icons.add_rounded, size: 18, color: K.acc),
+          const SizedBox(width: 8),
+          Text('Address…', style: K.label(size: 14, color: K.acc)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _nodeRow(Device d, _Entry e) {
+    final n = e.node;
+    final leaf = n.isLeaf;
+    final ok = leaf ? _controllable(n) : true;
+    final key = _key(d.id, n.path);
+    final open = _find.text.isNotEmpty || _open.contains(key);
+    final picked = _picked.containsKey(key);
+    final tag = leaf ? n.type : '';
+    Widget row = InkWell(
+      onTap: leaf
+          ? (ok ? () => _tapLeaf(d, n) : null)
+          : () => setState(() => open ? _open.remove(key) : _open.add(key)),
+      child: Container(
+        height: widget.dense ? 40 : 46,
+        padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
+        color: picked ? K.acc.withValues(alpha: 0.14) : null,
+        child: Row(
+          children: [
+            if (_selecting && leaf)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(
+                  picked ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 22,
+                  color: picked ? K.acc : (ok ? K.dim : K.dim2),
+                ),
+              )
+            else
+              SizedBox(
+                width: 22,
+                child: leaf
+                    ? null
+                    : Icon(
+                        open
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 20,
+                        color: K.dim,
+                      ),
+              ),
+            Expanded(
+              child: Text(
+                n.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: K.label(
+                  size: 15,
+                  color: ok ? (leaf ? K.text : K.text) : K.dim2,
+                  weight: leaf ? FontWeight.w400 : FontWeight.w600,
+                ),
+              ),
+            ),
+            if (tag.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(_tagName(n), style: K.mono),
+              ),
+            if (!_selecting && ok && widget.onPick == null)
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    leaf
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.library_add_outlined,
+                    size: 22,
+                    color: K.acc,
+                  ),
+                  tooltip: leaf ? 'Add to the page' : 'Add all of it',
+                  onPressed: () => _quickAdd(d, n),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (widget.draggable && !_selecting && ok && widget.onPick == null) {
+      row = LongPressDraggable<DropPayload>(
+        data: DropPayload(d.id, n.path, node: !leaf),
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Transform.translate(
+          offset: const Offset(-60, -24),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: K.acc,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: K.glow(K.acc, blur: 16),
+            ),
+            child: Text(n.name, style: K.label(size: 15, color: K.onAcc)),
+          ),
+        ),
+        onDragStarted: K.bump,
+        child: row,
+      );
+    }
+    return row;
+  }
+
+  String _tagName(RemoteNode n) {
+    final i = n.toParamInfo();
+    if (i == null) return n.type;
+    return switch (i.type) {
+      ParamType.float => i.signal ? 'f · signal' : 'f',
+      ParamType.int => i.signal ? 'i · signal' : 'i',
+      ParamType.bool => i.signal ? 'T · signal' : 'T',
+      ParamType.choice => 'menu',
+      ParamType.text => 's',
+      ParamType.trigger => 'N',
+    };
+  }
+
+  Widget _addedBar() {
+    return Frosted(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: K.ok, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _added == 1
+                      ? 'Added $_lastAdded'
+                      : '$_added added, the last: $_lastAdded',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: K.label(size: 15),
+                ),
+              ),
+              KButton(label: 'Done', on: true, size: 40, onTap: widget.onDone),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectionBar() {
+    final n = _picked.length;
+    return Frosted(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 110),
+                child: Text(
+                  n == 0 ? 'Select parameters' : '$n selected',
+                  style: K.label(size: 15),
+                ),
+              ),
+              if (n >= 2)
+                KButton(label: 'One control', size: 38, onTap: _addMacro),
+              if (_canPad) KButton(label: 'XY pad', size: 38, onTap: _addPad),
+              if (_canBalls)
+                KButton(label: 'Balls', size: 38, onTap: _addBalls),
+              KButton(
+                label: n == 0 ? 'Add' : 'Add $n',
+                on: n > 0,
+                size: 38,
+                onTap: n == 0 ? null : _addSelected,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddSheet extends StatelessWidget {
+  const _AddSheet({
+    required this.app,
+    required this.scope,
+    required this.node,
+    required this.widgets,
+  });
+
+  final AppState app;
+  final int scope;
+  final RemoteNode node;
+  final List<String> widgets;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = node.toParamInfo();
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(node.name, style: K.label(size: 20)),
+            const SizedBox(height: 2),
+            Text(node.path, style: K.mono),
+            if (node.description.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  node.description,
+                  style: K.label(
+                    size: 13.5,
+                    color: K.dim,
+                    weight: FontWeight.w400,
+                  ),
+                ),
+              ),
+            if (info != null && info.isNumber)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '${info.min} to ${info.max}${info.unit.isEmpty ? '' : ' ${info.unit}'}',
+                  style: K.caption(size: 12),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Text('PUT ON THE PAGE AS', style: K.caption(size: 11)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < widgets.length; i++)
+                  KButton(
+                    label: Control.widgetNames[widgets[i]] ?? widgets[i],
+                    size: 44,
+                    on: i == 0,
+                    onTap: () => Navigator.pop(context, i),
+                  ),
+              ],
+            ),
+            if (app.devices.device(scope)?.kind == DeviceKind.osc) ...[
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: () {
+                  final ok = app.devices.removePoint(
+                    scope,
+                    node.path,
+                    used: (id, path) => app.store.controls.any(
+                      (c) =>
+                          (c.boundScope == id && c.boundPaths.contains(path)) ||
+                          c.targets.any((t) => t.scope == id && t.path == path),
+                    ),
+                  );
+                  Navigator.pop(context);
+                  app.say(
+                    ok
+                        ? 'Address removed'
+                        : 'A control still uses this address',
+                  );
+                },
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: K.bad,
+                  size: 20,
+                ),
+                label: const Text(
+                  'Remove this address',
+                  style: TextStyle(color: K.bad),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

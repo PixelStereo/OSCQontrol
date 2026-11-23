@@ -16,3 +16,7 @@ ios/Flutter/ephemeral/
 ios/Pods/
 android/.gradle/
 android/app/build/
+
+# local desktop harness (not shipped)
+macos/
+.flutter-plugins-dependencies
