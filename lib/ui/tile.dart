@@ -157,7 +157,6 @@ class _Face extends StatelessWidget {
     final c = control;
     final nums = app.engine.numbers(c);
     final value = headerValue(c, nums);
-    final canReset = !editing && app.engine.canReset(c);
     final viewOnly = c.isViewWidget && c.kind == ControlKind.slider;
     return LayoutBuilder(
       builder: (context, box) {
@@ -200,7 +199,7 @@ class _Face extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if ((value != null || c.signal || canReset) && !narrow)
+                      if ((value != null || c.signal) && !narrow)
                         ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: box.maxWidth * 0.58,
@@ -244,22 +243,6 @@ class _Face extends StatelessWidget {
                                     ),
                                   ),
                                 ],
-                                if (canReset)
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      K.bump();
-                                      app.engine.reset(c);
-                                    },
-                                    child: const Padding(
-                                      padding: EdgeInsets.only(left: 8),
-                                      child: Icon(
-                                        Icons.restart_alt_rounded,
-                                        size: 18,
-                                        color: K.dim,
-                                      ),
-                                    ),
-                                  ),
                               ],
                             ),
                           ),

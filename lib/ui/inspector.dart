@@ -51,7 +51,12 @@ Future<void> showInspector(BuildContext context, AppState app, int id) {
 }
 
 class InspectorPanel extends StatelessWidget {
-  const InspectorPanel({super.key, required this.id, this.onClose, this.scroll});
+  const InspectorPanel({
+    super.key,
+    required this.id,
+    this.onClose,
+    this.scroll,
+  });
 
   /// The control shown; 0: what is selected.
   final int id;
@@ -94,7 +99,12 @@ class _Nothing extends StatelessWidget {
 }
 
 class _Several extends StatelessWidget {
-  const _Several({required this.app, required this.ids, this.onClose, this.scroll});
+  const _Several({
+    required this.app,
+    required this.ids,
+    this.onClose,
+    this.scroll,
+  });
 
   final AppState app;
   final List<int> ids;

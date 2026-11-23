@@ -18,6 +18,7 @@ class ServerNode {
   String type = '';
   int access = 0; // 1 read, 2 write, 3 both
   String description = '';
+  String resetPath = ''; // the address that puts this parameter back to its default (NYXMAP_RESET)
   double? min, max;
   List<String>? vals;
   List<Object?> value = const [];
@@ -30,6 +31,7 @@ class ServerNode {
     if (description.isNotEmpty) o['DESCRIPTION'] = description;
     if (isLeaf) {
       o['TYPE'] = type;
+      if (resetPath.isNotEmpty) o['NYXMAP_RESET'] = resetPath;
       o['ACCESS'] = access;
       if (min != null && max != null) {
         final n = type.length.clamp(1, 8);

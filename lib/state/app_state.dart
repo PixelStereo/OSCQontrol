@@ -408,7 +408,11 @@ class AppState extends ChangeNotifier {
   /// A pad of balls over numeric parameters of one device: each pair (X, Y) is a ball.
   int addBalls(int scope, List<String> paths, {int? page, (int, int)? at}) {
     final nums = [for (final p in paths) ?devices.info(scope, p)];
-    if (nums.length != paths.length || paths.length < 2 || nums.any((i) => !i.isNumber)) return 0;
+    if (nums.length != paths.length ||
+        paths.length < 2 ||
+        nums.any((i) => !i.isNumber)) {
+      return 0;
+    }
     final count = (paths.length ~/ 2).clamp(1, Control.pointsMax);
     final c = Control(kind: ControlKind.points, name: 'Balls')
       ..boundScope = scope
@@ -421,15 +425,17 @@ class AppState extends ChangeNotifier {
       ..gh = phoneLayout ? 6 : 4;
     for (var i = 0; i < count; i++) {
       final ix = nums[2 * i], iy = nums[2 * i + 1];
-      c.balls.add(Ball(
-        name: '${ix.label} / ${iy.label}',
-        px: paths[2 * i],
-        py: paths[2 * i + 1],
-        minX: ix.min,
-        maxX: ix.max,
-        minY: iy.min,
-        maxY: iy.max,
-      ));
+      c.balls.add(
+        Ball(
+          name: '${ix.label} / ${iy.label}',
+          px: paths[2 * i],
+          py: paths[2 * i + 1],
+          minX: ix.min,
+          maxX: ix.max,
+          minY: iy.min,
+          maxY: iy.max,
+        ),
+      );
       c.points.add([(ix.min + ix.max) / 2, (iy.min + iy.max) / 2]);
     }
     c.readOnly = nums.any((i) => !i.canWrite);
@@ -590,11 +596,24 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// The addresses a device gives to put other parameters back to their default: they are known to whoever knows the
+  /// path (a double tap uses them), they are not offered as parameters.
+  Set<String> resetPaths(int scope) {
+    final d = devices.device(scope);
+    if (d == null) return const {};
+    return {
+      for (final l in d.tree.leaves())
+        if (l.resetPath.isNotEmpty) l.resetPath,
+    };
+  }
+
   /// How many controls a node of a namespace makes.
   int countNode(int scope, String path) {
     final n = devices.node(scope, path);
     if (n == null) return 0;
+    final resets = resetPaths(scope);
     return devices.device(scope)!.tree.leaves(n).where((l) {
+      if (resets.contains(l.path)) return false;
       final i = l.toParamInfo();
       return i != null &&
           i.type != ParamType.text &&
@@ -607,7 +626,9 @@ class AppState extends ChangeNotifier {
     final d = devices.device(scope);
     final n = d?.tree.find(path);
     if (d == null || n == null) return 0;
+    final resets = resetPaths(scope);
     final leaves = d.tree.leaves(n).where((l) {
+      if (resets.contains(l.path)) return false;
       final i = l.toParamInfo();
       return i != null &&
           i.type != ParamType.text &&

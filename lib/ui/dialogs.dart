@@ -265,8 +265,8 @@ Future<void> showAddDevice(BuildContext context, AppState app) async {
                 } else {
                   final id = app.devices.addDevice(n, h, p);
                   app.devices.device(id)
-                  ?..online = true
-                  ..manual = true;
+                    ?..online = true
+                    ..manual = true;
                   app.devices.open(id);
                 }
                 Navigator.pop(ctx);

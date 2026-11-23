@@ -84,8 +84,12 @@ class _ExplorerState extends State<Explorer> {
         n.path.toLowerCase().contains(f) ||
         n.description.toLowerCase().contains(f);
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
+    final resets = app.resetPaths(d.id);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
+        if (c.isLeaf && resets.contains(c.path)) {
+          continue; // a reset address is not a parameter to put on a page
+        }
         if (f.isNotEmpty && !any(c)) continue;
         out.add(_Entry(d.id, c, depth));
         final open = f.isNotEmpty || _open.contains(_key(d.id, c.path));
@@ -816,14 +820,27 @@ class _AddSheet extends StatelessWidget {
                     scope,
                     node.path,
                     used: (id, path) => app.store.controls.any(
-                      (c) => (c.boundScope == id && c.boundPaths.contains(path)) || c.targets.any((t) => t.scope == id && t.path == path),
+                      (c) =>
+                          (c.boundScope == id && c.boundPaths.contains(path)) ||
+                          c.targets.any((t) => t.scope == id && t.path == path),
                     ),
                   );
                   Navigator.pop(context);
-                  app.say(ok ? 'Address removed' : 'A control still uses this address');
+                  app.say(
+                    ok
+                        ? 'Address removed'
+                        : 'A control still uses this address',
+                  );
                 },
-                icon: const Icon(Icons.delete_outline_rounded, color: K.bad, size: 20),
-                label: const Text('Remove this address', style: TextStyle(color: K.bad)),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: K.bad,
+                  size: 20,
+                ),
+                label: const Text(
+                  'Remove this address',
+                  style: TextStyle(color: K.bad),
+                ),
               ),
             ],
           ],

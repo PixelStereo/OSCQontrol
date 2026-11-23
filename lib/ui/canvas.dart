@@ -55,7 +55,8 @@ class _PageCanvasState extends State<PageCanvas> {
     _autoScroll = Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (_moving.isEmpty || !_scroll.hasClients || !mounted) return;
       final box = context.findRenderObject() as RenderBox;
-      final top = box.localToGlobal(Offset.zero).dy, bottom = top + box.size.height;
+      final top = box.localToGlobal(Offset.zero).dy,
+          bottom = top + box.size.height;
       var dir = 0.0;
       if (_lastGlobal.dy < top + 70) {
         dir = -1;
@@ -63,7 +64,11 @@ class _PageCanvasState extends State<PageCanvas> {
         dir = 1;
       }
       if (dir == 0) return;
-      final next = clampD(_scroll.offset + dir * 9, 0, _scroll.position.maxScrollExtent);
+      final next = clampD(
+        _scroll.offset + dir * 9,
+        0,
+        _scroll.position.maxScrollExtent,
+      );
       if (next == _scroll.offset) return;
       _scroll.jumpTo(next);
       _updateMove(app, _dragBase, _lastGlobal);
@@ -268,7 +273,13 @@ class _PageCanvasState extends State<PageCanvas> {
             _rowH = _cell < 40 ? 64 : clampD(_cell, 46, 84);
             final rows = rowsOf(shown);
             final fit = app.prefs.fitPage && !editing && base.isNotEmpty;
-            if (fit) _rowH = clampD((box.maxHeight - 16) / rows, 28, 200);
+            // fit only squeezes a page that is too tall: it never makes the tiles bigger than they are when editing
+            if (fit) {
+              _rowH = math.min(
+                _rowH,
+                clampD((box.maxHeight - 16) / rows, 28, 200),
+              );
+            }
             final contentH = fit
                 ? box.maxHeight
                 : math.max(
@@ -294,8 +305,9 @@ class _PageCanvasState extends State<PageCanvas> {
                 p.w * _cell,
                 p.h * _rowH,
               );
+              Rect at = rect;
               if (isMoving) {
-                // the ghost where it will land, the tile under the finger
+                // the ghost where it will land; the tile itself follows the finger (and stays the same widget, so that its gesture goes on)
                 children.add(
                   Positioned.fromRect(
                     rect: rect.deflate(5),
@@ -312,34 +324,18 @@ class _PageCanvasState extends State<PageCanvas> {
                   ),
                 );
                 final o = _origin[c.id]!;
-                final floating = Rect.fromLTWH(
+                at = Rect.fromLTWH(
                   o.x * _cell + _delta.dx,
                   o.y * _rowH + _delta.dy,
                   o.w * _cell,
                   o.h * _rowH,
                 );
-                dragged.add(
-                  Positioned.fromRect(
-                    rect: floating,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: 0.92,
-                        child: ControlTile(
-                          control: c,
-                          editing: true,
-                          selected: true,
-                          dragging: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-                continue;
               }
               Widget tile = ControlTile(
                 control: c,
                 editing: editing,
-                selected: selected,
+                selected: selected || isMoving,
+                dragging: isMoving,
               );
               if (editing) {
                 tile = _EditGestures(
@@ -361,19 +357,19 @@ class _PageCanvasState extends State<PageCanvas> {
                 );
               }
               final isResizing = _resizing == c.id;
-              children.add(
-                AnimatedPositioned(
-                  duration: _preview == null
-                      ? Duration.zero
-                      : const Duration(milliseconds: 140),
-                  curve: Curves.easeOutCubic,
-                  left: rect.left,
-                  top: rect.top,
-                  width: rect.width,
-                  height: rect.height,
-                  child: tile,
-                ),
+              final positioned = AnimatedPositioned(
+                key: ValueKey(c.id),
+                duration: _preview == null || isMoving
+                    ? Duration.zero
+                    : const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                left: at.left,
+                top: at.top,
+                width: at.width,
+                height: at.height,
+                child: tile,
               );
+              (isMoving ? dragged : children).add(positioned);
               if (editing &&
                       selected &&
                       app.selected.length == 1 &&
@@ -427,7 +423,10 @@ class _PageCanvasState extends State<PageCanvas> {
                       padding: const EdgeInsets.symmetric(horizontal: hpad),
                       child: SizedBox(
                         height: contentH,
-                        child: Stack(clipBehavior: Clip.none, children: children),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: children,
+                        ),
                       ),
                     ),
                   ),
