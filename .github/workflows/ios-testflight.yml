@@ -71,7 +71,7 @@ jobs:
       - name: Build signed iOS app
         run: |
           flutter build ipa --release \
-            --build-number=$((100 + ${{ github.run_number }})) \
+            --build-number=$((200 + ${{ github.run_number }})) \
             --export-options-plist="$HOME/export_options.plist"
 
       - name: Upload to TestFlight
