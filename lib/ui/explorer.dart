@@ -387,17 +387,22 @@ class _ExplorerState extends State<Explorer> {
                               ),
                               title: Text(s.name),
                               subtitle: Text('${s.host}:${s.port}'),
-                              trailing: KButton(
-                                icon: Icons.add_rounded,
-                                size: 34,
-                                onTap: () {
-                                  final id = app.devices.addOscDevice(
-                                    s.name,
-                                    s.host,
-                                    s.port,
-                                  );
-                                  setState(() => _devicesOpen.add(id));
-                                },
+                              // KButton fills the width it is given, so the
+                              // trailing slot must be sized or it takes the row.
+                              trailing: SizedBox(
+                                width: 34,
+                                child: KButton(
+                                  icon: Icons.add_rounded,
+                                  size: 34,
+                                  onTap: () {
+                                    final id = app.devices.addOscDevice(
+                                      s.name,
+                                      s.host,
+                                      s.port,
+                                    );
+                                    setState(() => _devicesOpen.add(id));
+                                  },
+                                ),
                               ),
                             ),
                         ],
