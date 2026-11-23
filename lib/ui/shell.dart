@@ -368,7 +368,7 @@ class _TopBar extends StatelessWidget {
     final ready = app.devices.devices.where((d) => d.ready).length;
     final total = app.devices.devices.length;
     final title = app.store.activeView.isEmpty
-        ? 'Kadran'
+        ? 'OSCKadran'
         : app.store.activeView;
     return Frosted(
       border: false,
