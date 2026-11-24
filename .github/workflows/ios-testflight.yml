@@ -56,6 +56,12 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Let pub read the private pxs repositories (pxs-flutter, pxs-core)
+        env:
+          PXS_READ_TOKEN: ${{ secrets.PXS_READ_TOKEN }}
+        run: |
+          test -n "$PXS_READ_TOKEN" || { echo "The secret PXS_READ_TOKEN (read access to PixelStereo/pxs-flutter and pxs-core) is not set" >&2; exit 1; }
+          git config --global url."https://x-access-token:${PXS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
       - name: Install Flutter packages
         run: flutter pub get
 
