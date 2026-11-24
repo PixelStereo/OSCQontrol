@@ -12,20 +12,24 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:nsd/nsd.dart' as nsd;
+import 'package:pxs_flutter/pxs_flutter.dart'
+    show PxsFoundService, PxsOscQueryService, PxsTree;
 
 import '../core/control.dart';
 import '../core/layout.dart';
-import '../net/discovery.dart';
-import '../net/oscquery_server.dart';
 import 'app_state.dart';
 
+/// Kadran's own device: a pxs-core tree (the nodes, what a client is told of them, how OSC is applied to them) served by pxs-flutter (the
+/// sockets and Bonjour). Every value is read from the app when asked: nothing is kept here.
 class KadranDevice {
-  KadranDevice(this.app) : server = OscQueryServer(_deviceName());
+  KadranDevice(this.app) : name = _deviceName(), tree = PxsTree() {
+    service = PxsOscQueryService(tree, name: name);
+  }
 
   final AppState app;
-  final OscQueryServer server;
-  nsd.Registration? _registration, _oscRegistration;
+  final String name;
+  final PxsTree tree;
+  late final PxsOscQueryService service;
   String _signature = '';
   Timer? _rebuild;
   final Map<int, VoidCallback> _watching = {};
@@ -43,54 +47,35 @@ class KadranDevice {
   }
 
   bool get running => _started;
-  String get name => server.name;
-  int get httpPort => server.httpPort;
-  int get oscPort => server.oscPort;
+  int get httpPort => service.httpPort;
+  int get oscPort => service.oscPort;
 
   /// Is this service of the network Kadran itself?
-  bool isSelf(FoundService s) => s.oscQuery
-      ? (s.name == (_registration?.service.name ?? server.name) ||
-            (s.port == server.httpPort && server.httpPort != 0))
-      : (s.port == server.oscPort && server.oscPort != 0);
+  bool isSelf(PxsFoundService s) => s.oscQuery
+      ? (s.name == (service.announcedName ?? name) ||
+            (s.port == httpPort && httpPort != 0))
+      : (s.port == oscPort && oscPort != 0);
 
   Future<void> start() async {
     if (_started) return;
     try {
       try {
-        await server.start(httpPort: 47802, oscPort: 47801);
+        await service.start(httpPort: 47802, oscPort: 47801);
       } on Object {
-        await server.stop();
-        await server.start();
+        await service.stop();
+        await service.start();
       }
       _started = true;
-      app.selfName = server.name;
-      app.selfHttp = server.httpPort;
-      app.selfOsc = server.oscPort;
+      app.selfName = name;
+      app.selfHttp = service.httpPort;
+      app.selfOsc = service.oscPort;
       app.setPrefs(app.prefs);
       app.addListener(_changed);
       app.store.addListener(_changed);
       _build();
-      unawaited(_announce());
     } on Object catch (e) {
       debugPrint('Kadran device: not started ($e)');
-      await server.stop();
-    }
-  }
-
-  Future<void> _announce() async {
-    try {
-      _registration = await nsd.register(
-        nsd.Service(
-          name: server.name,
-          type: '_oscjson._tcp',
-          port: server.httpPort,
-        ),
-      );
-      _oscRegistration = await nsd.register(
-        nsd.Service(name: server.name, type: '_osc._udp', port: server.oscPort),
-      );
-    } on Object catch (e) {
-      debugPrint('Kadran device: not announced ($e)');
+      await service.stop();
     }
   }
 
@@ -104,15 +89,8 @@ class KadranDevice {
       app.engine.notifierOf(e.key).removeListener(e.value);
     }
     _watching.clear();
-    try {
-      if (_registration != null) await nsd.unregister(_registration!);
-      if (_oscRegistration != null) await nsd.unregister(_oscRegistration!);
-    } on Object {
-      // already gone
-    }
-    _registration = _oscRegistration = null;
-    await server.stop();
-    server.root.children.clear();
+    await service.stop();
+    tree.remove('/kadran');
     app.selfHttp = app.selfOsc = 0;
     app.setPrefs(app.prefs);
   }
@@ -164,80 +142,53 @@ class KadranDevice {
     }
     _watching.clear();
     _paths.clear();
-    server.clearBelow('/kadran');
+    tree.remove('/kadran');
     final pages = app.pages;
-    server.add(
+    tree.addNode(
       '/kadran/page',
-      type: 'i',
-      min: 1,
-      max: pages.isEmpty ? 1 : pages.length.toDouble(),
-      value: [_pageIndex(pages)],
+      'i',
       description: 'The page shown',
-      onSet: (v) {
+      min: [1],
+      max: [pages.isEmpty ? 1 : pages.length.toDouble()],
+      defaults: [1],
+      get: () => [_pageIndex(app.pages)],
+      set: (v) {
         final i = v.isNotEmpty && v[0] is num ? (v[0] as num).round() : 0;
         final ps = app.pages;
-        if (i >= 1 && i <= ps.length) app.showPage(ps[i - 1].id);
+        if (i < 1 || i > ps.length) return false;
+        app.showPage(ps[i - 1].id);
+        return true;
       },
     );
-    server.add(
-      '/kadran/pages/next',
-      type: 'N',
-      access: 2,
-      description: 'The next page',
-      onSet: (_) => _step(1),
-    );
-    server.add(
-      '/kadran/pages/prev',
-      type: 'N',
-      access: 2,
-      description: 'The previous page',
-      onSet: (_) => _step(-1),
-    );
+    _action('/kadran/pages/next', 'The next page', () => _step(1));
+    _action('/kadran/pages/prev', 'The previous page', () => _step(-1));
     final taken = <String>{'next', 'prev'};
     for (final p in pages) {
       final key = _unique(slug(p.name), taken);
-      server.add(
-        '/kadran/pages/$key',
-        type: 'N',
-        access: 2,
-        description: 'Show ${p.name}',
-        onSet: (_) => app.showPage(p.id),
-      );
+      _action('/kadran/pages/$key', 'Show ${p.name}', () => app.showPage(p.id));
     }
     final names = app.store.viewNames;
-    server.add(
+    tree.addNode(
       '/kadran/view',
-      type: 's',
-      vals: names.isEmpty ? null : names,
-      value: [app.store.activeView],
+      's',
       description: 'The view shown',
-      onSet: (v) {
-        if (v.isNotEmpty && v[0] is String) {
-          app.store.recallView(v[0] as String);
-        }
+      vals: names,
+      get: () => [app.store.activeView],
+      set: (v) {
+        if (v.isEmpty || v[0] is! String) return false;
+        app.store.recallView(v[0] as String);
+        return true;
       },
     );
-    server.add(
-      '/kadran/views/next',
-      type: 'N',
-      access: 2,
-      onSet: (_) => _stepView(1),
-    );
-    server.add(
-      '/kadran/views/prev',
-      type: 'N',
-      access: 2,
-      onSet: (_) => _stepView(-1),
-    );
+    _action('/kadran/views/next', 'The next view', () => _stepView(1));
+    _action('/kadran/views/prev', 'The previous view', () => _stepView(-1));
     final vtaken = <String>{'next', 'prev'};
     for (final n in names) {
       final key = _unique(slug(n), vtaken);
-      server.add(
+      _action(
         '/kadran/views/$key',
-        type: 'N',
-        access: 2,
-        description: 'Show the view $n',
-        onSet: (_) => app.store.recallView(n),
+        'Show the view $n',
+        () => app.store.recallView(n),
       );
     }
     final byId = {for (final c in app.store.controls) c.id: c};
@@ -257,6 +208,16 @@ class KadranDevice {
       _watching[c.id] = listener;
       app.engine.notifierOf(c.id).addListener(listener);
     }
+    service
+        .notifyStructureChanged(); // whoever listens reads the namespace again
+  }
+
+  /// An action with no value.
+  void _action(String path, String description, void Function() run) {
+    tree.addAction(path, 'N', (_) {
+      run();
+      return true;
+    });
   }
 
   String _unique(String base, Set<String> taken) {
@@ -289,90 +250,106 @@ class KadranDevice {
     );
   }
 
+  /// A widget as a node of the device: read, it is what the widget shows now; written, it goes to the device the widget shows.
   void _addControl(String path, Control c) {
     final id = c.id;
     Control? now() => app.store.byId(id);
+    List<double> shown() {
+      final x = now();
+      return x == null ? const [0.0] : app.engine.numbers(x);
+    }
+
+    final access = c.signal || c.readOnly ? 1 : 3;
     switch (c.kind) {
       case ControlKind.slider:
-        server.add(
+        tree.addNode(
           path,
-          type: 'f',
-          min: c.min,
-          max: c.max,
-          value: [app.engine.raw(c).first],
+          'f',
           description: c.name,
-          access: c.signal || c.readOnly ? 1 : 3,
-          onSet: (v) {
+          access: access,
+          min: [c.min],
+          max: [c.max],
+          defaults: [c.def],
+          get: () => [shown().first],
+          set: (v) {
             final x = now();
-            if (x != null && v.isNotEmpty && v[0] is num) {
-              app.engine.external(x, [(v[0] as num).toDouble()]);
-            }
+            if (x == null || v.isEmpty || v[0] is! num) return false;
+            app.engine.external(x, [(v[0] as num).toDouble()]);
+            return true;
           },
         );
       case ControlKind.toggle:
-        server.add(
+        tree.addNode(
           path,
-          type: 'T',
-          value: [app.engine.raw(c).first >= 0.5],
+          'T',
           description: c.name,
-          access: c.signal || c.readOnly ? 1 : 3,
-          onSet: (v) {
+          access: access,
+          defaults: [false],
+          get: () => [shown().first >= 0.5],
+          set: (v) {
             final x = now();
-            if (x != null && v.isNotEmpty) {
-              app.engine.external(x, [
-                v[0] == true || (v[0] is num && v[0] != 0) ? 1 : 0,
-              ]);
-            }
+            if (x == null || v.isEmpty) return false;
+            app.engine.external(x, [
+              v[0] == true || (v[0] is num && v[0] != 0) ? 1 : 0,
+            ]);
+            return true;
           },
         );
       case ControlKind.choice:
-        final i = app.engine.raw(c).first.round();
-        server.add(
+        tree.addNode(
           path,
-          type: 's',
-          vals: List.of(c.choices),
-          value: [i >= 0 && i < c.choices.length ? c.choices[i] : ''],
+          's',
           description: c.name,
-          onSet: (v) {
+          vals: List.of(c.choices),
+          get: () {
             final x = now();
-            if (x == null || v.isEmpty) return;
+            final i = shown().first.round();
+            return [
+              x != null && i >= 0 && i < x.choices.length ? x.choices[i] : '',
+            ];
+          },
+          set: (v) {
+            final x = now();
+            if (x == null || v.isEmpty) return false;
             final k = x.choices.indexOf('${v[0]}');
-            if (k >= 0) app.engine.external(x, [k.toDouble()]);
+            if (k < 0) return false;
+            app.engine.external(x, [k.toDouble()]);
+            return true;
           },
         );
       case ControlKind.button:
-        server.add(
-          path,
-          type: 'N',
-          access: 2,
-          description: c.name,
-          onSet: (_) {
-            final x = now();
-            if (x == null) return;
-            app.engine.press(x, true);
-            Timer(
-              const Duration(milliseconds: 60),
-              () => app.engine.press(x, false),
-            );
-          },
-        );
+        tree.addAction(path, 'N', (_) {
+          final x = now();
+          if (x == null) return false;
+          app.engine.press(x, true);
+          Timer(
+            const Duration(milliseconds: 60),
+            () => app.engine.press(x, false),
+          );
+          return true;
+        });
       case ControlKind.pad:
-        final n = app.engine.raw(c);
-        server.add(
+        tree.addNode(
           path,
-          type: 'ff',
-          min: c.min,
-          max: c.max,
-          value: [n[0], n[1]],
+          'ff',
           description: c.name,
-          onSet: (v) {
+          min: [c.min, c.min],
+          max: [c.max, c.max],
+          defaults: [c.def, c.def],
+          get: () {
+            final n = shown();
+            return [n[0], n.length > 1 ? n[1] : n[0]];
+          },
+          set: (v) {
             final x = now();
-            if (x != null && v.length >= 2 && v[0] is num && v[1] is num) {
-              app.engine.external(x, [
-                (v[0] as num).toDouble(),
-                (v[1] as num).toDouble(),
-              ]);
+            if (x == null || v.length < 2 || v[0] is! num || v[1] is! num) {
+              return false;
             }
+            app.engine.external(x, [
+              (v[0] as num).toDouble(),
+              (v[1] as num).toDouble(),
+            ]);
+            return true;
           },
         );
       default:
@@ -380,20 +357,16 @@ class KadranDevice {
     }
   }
 
+  /// A widget's value changed: whoever listens to its node is told.
   void _pushControl(String path, int id) {
     final c = app.store.byId(id);
     if (c == null) return;
-    final n = app.engine.numbers(c);
     switch (c.kind) {
       case ControlKind.slider:
-        server.set(path, [n.first]);
       case ControlKind.toggle:
-        server.set(path, [n.first >= 0.5]);
       case ControlKind.choice:
-        final i = n.first.round();
-        server.set(path, [i >= 0 && i < c.choices.length ? c.choices[i] : '']);
       case ControlKind.pad:
-        if (n.length > 1) server.set(path, [n[0], n[1]]);
+        tree.changed(path);
       default:
         break;
     }
@@ -401,8 +374,7 @@ class KadranDevice {
 
   /// The page and view shown, told to whoever listens.
   void _pump() {
-    final pages = app.pages;
-    server.set('/kadran/page', [_pageIndex(pages)]);
-    server.set('/kadran/view', [app.store.activeView]);
+    tree.changed('/kadran/page');
+    tree.changed('/kadran/view');
   }
 }

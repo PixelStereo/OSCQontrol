@@ -5,8 +5,8 @@ import 'dart:io';
 
 import 'package:nsd/nsd.dart' as nsd;
 
-class FoundService {
-  const FoundService({
+class PxsFoundService {
+  const PxsFoundService({
     required this.name,
     required this.host,
     required this.port,
@@ -23,11 +23,11 @@ class FoundService {
   String get key => '${oscQuery ? 'q' : 'o'}:$name';
 }
 
-class NetDiscovery {
-  NetDiscovery({required this.onFound, required this.onLost});
+class PxsDiscovery {
+  PxsDiscovery({required this.onFound, required this.onLost});
 
-  final void Function(FoundService s) onFound;
-  final void Function(FoundService s) onLost;
+  final void Function(PxsFoundService s) onFound;
+  final void Function(PxsFoundService s) onLost;
 
   nsd.Discovery? _query, _osc;
   bool _running = false;
@@ -96,7 +96,7 @@ class NetDiscovery {
     final address = v4.isNotEmpty ? v4.first.address : host;
     if (status == nsd.ServiceStatus.lost) {
       onLost(
-        FoundService(
+        PxsFoundService(
           name: name,
           host: address,
           port: port ?? 0,
@@ -108,7 +108,7 @@ class NetDiscovery {
     }
     if (port == null || address.isEmpty) return;
     onFound(
-      FoundService(
+      PxsFoundService(
         name: name,
         host: address,
         port: port,

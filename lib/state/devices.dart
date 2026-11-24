@@ -6,12 +6,17 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:pxs_flutter/pxs_flutter.dart'
-    show PxsClientState, PxsOscQueryClient, PxsUdpSender, pxsResolveHost;
+    show
+        OscMessage,
+        PxsClientState,
+        PxsDiscovery,
+        PxsFoundService,
+        PxsOscQueryClient,
+        PxsUdpSender,
+        pxsResolveHost;
 
 import '../core/json.dart';
-import '../core/osc.dart';
 import '../core/tree.dart';
-import '../net/discovery.dart';
 
 enum DeviceKind { query, osc }
 
@@ -155,14 +160,14 @@ class Device {
 /// The list of devices, their state and their values. Tells what changed: the list, a namespace, a value.
 class DeviceManager extends ChangeNotifier {
   DeviceManager() {
-    _discovery = NetDiscovery(onFound: _found, onLost: _lost);
+    _discovery = PxsDiscovery(onFound: _found, onLost: _lost);
     _retry = Timer.periodic(const Duration(seconds: 4), (_) => _retryFailed());
   }
 
   final List<Device> devices = [];
-  final Map<String, FoundService> nearby =
+  final Map<String, PxsFoundService> nearby =
       {}; // plain OSC services of the network, by key
-  late final NetDiscovery _discovery;
+  late final PxsDiscovery _discovery;
   late final Timer _retry;
   int _nextId = 1;
 
@@ -176,7 +181,7 @@ class DeviceManager extends ChangeNotifier {
   bool Function(int id)? referenced;
 
   /// What a device of the network is called to be found again: its own name, or where it is.
-  bool Function(FoundService s)? isSelf;
+  bool Function(PxsFoundService s)? isSelf;
 
   Device? device(int id) {
     for (final d in devices) {
@@ -204,7 +209,7 @@ class DeviceManager extends ChangeNotifier {
 
   // ---- the network
 
-  void _found(FoundService s) {
+  void _found(PxsFoundService s) {
     if (isSelf?.call(s) ?? false) return;
     if (s.oscQuery) {
       final d = _byName(s.name) ?? _byHost(s.host, s.port);
@@ -232,7 +237,7 @@ class DeviceManager extends ChangeNotifier {
     }
   }
 
-  void _lost(FoundService s) {
+  void _lost(PxsFoundService s) {
     if (s.oscQuery) {
       final d = _byName(s.name);
       if (d != null && d.kind == DeviceKind.query) {

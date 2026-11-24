@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osckadran/core/control.dart';
 import 'package:osckadran/core/filters.dart';
-import 'package:osckadran/net/oscquery_server.dart';
 import 'package:osckadran/state/app_state.dart';
 import 'package:osckadran/state/devices.dart';
 
@@ -18,7 +17,7 @@ Future<void> until(bool Function() ok, {int ms = 4000}) async {
 }
 
 void main() {
-  late OscQueryServer server;
+  late FakeDevice server;
   late AppState app;
   late int dev;
   final received = <String, List<Object?>>{};
@@ -29,7 +28,7 @@ void main() {
     received.clear();
     server = buildFakeDevice();
     server.onRemoteSet = (p, v) => received[p] = v;
-    await server.start(address: InternetAddress.loopbackIPv4);
+    await server.start();
     app = AppState();
     dev = app.devices.addDevice('Fake', '127.0.0.1', server.httpPort);
     app.devices.open(dev);

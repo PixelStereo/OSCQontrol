@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osckadran/core/control.dart';
@@ -8,60 +7,10 @@ import 'package:osckadran/core/filters.dart';
 import 'package:osckadran/core/json.dart';
 import 'package:osckadran/core/layout.dart';
 import 'package:osckadran/core/mapping.dart';
-import 'package:osckadran/core/osc.dart';
 import 'package:osckadran/core/physics.dart';
 import 'package:osckadran/core/tree.dart';
 
 void main() {
-  group('OSC', () {
-    test('a message round-trips', () {
-      final m = OscMessage('/layer/1/opacity', 'ifsTFN', [
-        3,
-        0.5,
-        'héllo',
-        true,
-        false,
-        null,
-      ]);
-      final d = OscMessage.decode(m.encode());
-      expect(d, hasLength(1));
-      expect(d[0].address, '/layer/1/opacity');
-      expect(d[0].types, 'ifsTFN');
-      expect(d[0].args[0], 3);
-      expect(d[0].args[1], 0.5);
-      expect(d[0].args[2], 'héllo');
-      expect(d[0].args[3], true);
-      expect(d[0].args[4], false);
-      expect(d[0].args[5], isNull);
-    });
-
-    test('the encoding is padded to 4 bytes', () {
-      final b = const OscMessage('/a', 'f', [1.0]).encode();
-      expect(b.length % 4, 0);
-      expect(b.length, 4 + 4 + 4); // "/a\0\0" ",f\0\0" float
-    });
-
-    test('a bundle is opened', () {
-      final a = const OscMessage('/a', 'i', [1]).encode(),
-          c = const OscMessage('/b', 'i', [2]).encode();
-      final out = BytesBuilder()
-        ..add(utf8.encode('#bundle'))
-        ..add([0])
-        ..add(Uint8List(8));
-      for (final m in [a, c]) {
-        out.add((ByteData(4)..setInt32(0, m.length)).buffer.asUint8List());
-        out.add(m);
-      }
-      final d = OscMessage.decode(out.toBytes());
-      expect(d.map((m) => m.address), ['/a', '/b']);
-    });
-
-    test('garbage gives nothing', () {
-      expect(OscMessage.decode(Uint8List.fromList([1, 2, 3, 4, 5])), isEmpty);
-      expect(OscMessage.decode(Uint8List(0)), isEmpty);
-    });
-  });
-
   group('OSCQuery tree', () {
     final doc = {
       'FULL_PATH': '/',
