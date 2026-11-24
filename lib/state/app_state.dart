@@ -122,6 +122,12 @@ class AppState extends ChangeNotifier {
     devices.referenced = referenced;
   }
 
+  // The explorer, as it was left: what is unfolded and where the list was scrolled to.
+  final Set<String> explorerOpen = {}; // "scope:path" of the nodes
+  final Set<int> explorerDevicesOpen = {};
+  bool explorerAutoOpened = false;
+  double explorerScroll = 0;
+
   late final Store store;
   late final DeviceManager devices;
   late final Engine engine;

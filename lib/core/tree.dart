@@ -56,6 +56,10 @@ class RemoteNode {
   final Map<String, RemoteNode> children = {};
 
   bool get isLeaf => children.isEmpty && type.isNotEmpty;
+
+  /// A parameter: it has a type, whether it has children too or not (a value and its enable switch, a color and its
+  /// r, g, b).
+  bool get isParam => type.isNotEmpty;
   bool get isContainer => children.isNotEmpty;
 
   /// A parameter a control can show (a one-argument type); null for the rest.
@@ -248,11 +252,11 @@ class RemoteTree {
     return b.toString();
   }
 
-  /// Every leaf under [from] (the whole tree by default), in order.
+  /// Every parameter under [from] (the whole tree by default), in order.
   List<RemoteNode> leaves([RemoteNode? from]) {
     final out = <RemoteNode>[];
     void walk(RemoteNode n) {
-      if (n.isLeaf) out.add(n);
+      if (n.isParam) out.add(n);
       for (final c in n.children.values) {
         walk(c);
       }
