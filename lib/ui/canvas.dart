@@ -224,6 +224,7 @@ class _PageCanvasState extends State<PageCanvas> {
     final y = math.max(0, ((local.dy + scrollY) / _rowH).floor());
     if (p.node) {
       final n = app.addNode(p.scope, p.path, asPage: false);
+      if (n == 0 && !app.store.canAdd(1)) return; // the paywall is open
       app.say(n == 0 ? 'Nothing to add there' : 'Added $n controls');
       return;
     }

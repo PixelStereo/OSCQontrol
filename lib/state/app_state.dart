@@ -15,6 +15,7 @@ import '../core/layout.dart';
 import '../core/tree.dart';
 import 'devices.dart';
 import 'engine.dart';
+import 'pro.dart';
 import 'store.dart';
 
 /// What a new control is by default: the widget of each type, and the size of each widget.
@@ -112,10 +113,14 @@ class Prefs {
 }
 
 class AppState extends ChangeNotifier {
-  AppState() {
+  /// [pro]: the purchase that lifts the limit of widgets. Without one (tests, tools) there is no limit.
+  AppState({this.pro}) {
     store = Store();
     devices = DeviceManager();
     engine = Engine(devices, store);
+    engine.onLocked = requestPaywall;
+    pro?.addListener(_applyLimit);
+    _applyLimit();
     store.addListener(_storeChanged);
     store.onChanged = _scheduleSave;
     devices.addListener(_devicesChanged);
@@ -127,6 +132,30 @@ class AppState extends ChangeNotifier {
   final Set<int> explorerDevicesOpen = {};
   bool explorerAutoOpened = false;
   double explorerScroll = 0;
+
+  final ProState? pro;
+
+  /// The screen that offers the purchase (set by the shell: it needs a context).
+  void Function()? onPaywall;
+
+  void requestPaywall() => onPaywall?.call();
+
+  bool get unlocked => pro == null || pro!.owned;
+
+  void _applyLimit() {
+    final limit = unlocked ? null : Store.freeWidgets;
+    if (store.widgetLimit == limit) return;
+    store.widgetLimit = limit;
+    engine.bumpAll(); // the tiles show or lose their padlock
+    notifyListeners();
+  }
+
+  /// Room for [n] more widgets, else the paywall opens.
+  bool room(int n) {
+    if (n <= 0 || store.canAdd(n)) return true;
+    requestPaywall();
+    return false;
+  }
 
   late final Store store;
   late final DeviceManager devices;
@@ -373,7 +402,7 @@ class AppState extends ChangeNotifier {
     (int, int)? at,
   }) {
     final c = controlFor(scope, path, widget: widget);
-    if (c == null) return 0;
+    if (c == null || !room(1)) return 0;
     _sized(c);
     store.checkpoint();
     final id = store.add(c, page: page ?? pageId, at: at);
@@ -391,6 +420,7 @@ class AppState extends ChangeNotifier {
   }) {
     final ix = devices.info(scope, pathX), iy = devices.info(scope, pathY);
     if (ix == null || iy == null || !ix.isNumber || !iy.isNumber) return 0;
+    if (!room(1)) return 0;
     final c = Control(kind: ControlKind.pad, name: '${ix.label} / ${iy.label}')
       ..boundScope = scope
       ..boundParam = pathX
@@ -419,6 +449,7 @@ class AppState extends ChangeNotifier {
         nums.any((i) => !i.isNumber)) {
       return 0;
     }
+    if (!room(1)) return 0;
     final count = (paths.length ~/ 2).clamp(1, Control.pointsMax);
     final c = Control(kind: ControlKind.points, name: 'Balls')
       ..boundScope = scope
@@ -458,6 +489,7 @@ class AppState extends ChangeNotifier {
     int? page,
     (int, int)? at,
   }) {
+    if (!room(1)) return 0;
     final c =
         Control(
             kind: kind == 'switch'
@@ -626,6 +658,8 @@ class AppState extends ChangeNotifier {
           !(i.type == ParamType.trigger && !i.canWrite);
     }).toList();
     if (leaves.isEmpty) return 0;
+    // all or nothing: no section with two tiles in it
+    if (!room(math.min(leaves.length, 300))) return 0;
     store.checkpoint();
     var parent = pageId;
     int? section;
@@ -695,6 +729,13 @@ class AppState extends ChangeNotifier {
 
   void duplicateSelected() {
     if (selected.isEmpty) return;
+    final more = store.controls
+        .where(
+          (c) =>
+              store.withChildren(selected).contains(c.id) && Store.isWidget(c),
+        )
+        .length;
+    if (!room(more)) return;
     store.checkpoint();
     final copies = store.copies(selected, dx: 0, dy: 2);
     final items = layoutOf(pageItems(store.controls, pageId), store.sizeOf);
@@ -737,6 +778,7 @@ class AppState extends ChangeNotifier {
 
   void paste() {
     if (clipboard.isEmpty) return;
+    if (!room(clipboard.where(Store.isWidget).length)) return;
     store.checkpoint();
     final map = <int, int>{};
     final fresh = <Control>[];

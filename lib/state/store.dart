@@ -28,6 +28,33 @@ class Store extends ChangeNotifier {
   /// Something changed that is to be kept (a listener saves).
   VoidCallback? onChanged;
 
+  /// How many widgets the page may hold (a section or a page is not one): null is no limit (the app is unlocked).
+  /// Past it, a layout that was loaded keeps all its widgets, only the first ones answer to a hand.
+  int? widgetLimit;
+
+  /// What the free app holds.
+  static const freeWidgets = 2;
+
+  static bool isWidget(Control c) => !c.isGroup;
+
+  int get widgetCount => controls.where(isWidget).length;
+
+  /// Room for [n] more widgets.
+  bool canAdd(int n) => widgetLimit == null || widgetCount + n <= widgetLimit!;
+
+  /// A widget answers to a hand and to the network when it is among the first [widgetLimit] of the page, in order.
+  bool isActive(Control c) {
+    final limit = widgetLimit;
+    if (limit == null || !isWidget(c)) return true;
+    var seen = 0;
+    for (final x in controls) {
+      if (!isWidget(x)) continue;
+      if (x.id == c.id) return seen < limit;
+      if (++seen >= limit) return false;
+    }
+    return true;
+  }
+
   Control? byId(int id) {
     for (final c in controls) {
       if (c.id == id) return c;

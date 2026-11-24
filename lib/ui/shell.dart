@@ -15,6 +15,7 @@ import 'dialogs.dart';
 import 'explorer.dart';
 import 'inspector.dart';
 import 'scope.dart';
+import 'paywall.dart';
 import 'sheets.dart';
 import 'theme.dart';
 
@@ -35,6 +36,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = AppScope.of(context);
+      app.onPaywall = () {
+        if (mounted) unawaited(showPaywall(context, app));
+      };
+    });
     final sheet = kDebugMode ? Platform.environment['KADRAN_SHEET'] : null;
     if (sheet != null) {
       Future<void>.delayed(const Duration(milliseconds: 2500), () {
