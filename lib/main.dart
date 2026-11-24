@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:pxs_flutter/pxs_flutter.dart' show Pxs;
+
 import 'debug.dart';
 import 'state/app_state.dart';
 import 'state/kadran_device.dart';
@@ -12,6 +14,7 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Pxs.open(); // pxs-core, built into the app (iOS: the static library is in the process)
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarBrightness: Brightness.dark,

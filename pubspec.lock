@@ -533,6 +533,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  pxs_core:
+    dependency: "direct overridden"
+    description:
+      path: "../pxs-core/dart"
+      relative: true
+    source: path
+    version: "0.10.0"
+  pxs_flutter:
+    dependency: "direct main"
+    description:
+      path: "../pxs-flutter"
+      relative: true
+    source: path
+    version: "0.1.0"
   record_use:
     dependency: transitive
     description:

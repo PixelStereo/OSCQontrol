@@ -20,3 +20,6 @@ android/app/build/
 # local desktop harness (not shipped)
 macos/
 .flutter-plugins-dependencies
+
+# local overrides of the pxs packages
+pubspec_overrides.yaml

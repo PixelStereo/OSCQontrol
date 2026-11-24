@@ -1,16 +1,17 @@
 // The devices Kadran talks to: OSCQuery ones (found on the network or typed in, a client each) and plain OSC ones
 // (an address and a UDP port; the addresses they take are declared by hand).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:pxs_flutter/pxs_flutter.dart'
+    show PxsClientState, PxsOscQueryClient, PxsUdpSender, pxsResolveHost;
 
 import '../core/json.dart';
 import '../core/osc.dart';
 import '../core/tree.dart';
 import '../net/discovery.dart';
-import '../net/oscquery_client.dart';
-import '../net/udp.dart';
 
 enum DeviceKind { query, osc }
 
@@ -49,25 +50,36 @@ class Device {
   int port; // OSCQuery: the HTTP port; OSC: the UDP port
   bool manual = false; // typed in by the operator: kept between launches even when nothing uses it
   bool online = false; // announced on the network, or typed in and reachable
-  OscQueryClient? client;
+  PxsOscQueryClient? client;
   final List<OscPoint> points = [];
   final RemoteTree local =
       RemoteTree(); // OSC: what the points make, and the values sent
   InternetAddress? address;
   int treeRevision = 0;
 
-  RemoteTree get tree =>
-      kind == DeviceKind.query ? (client?.tree ?? local) : local;
+  RemoteTree? _view;
+  PxsOscQueryClient? _viewOf;
+
+  /// What the device says of itself: its client's tree (pxs-core's), or what the points of a plain OSC device make.
+  RemoteTree get tree {
+    final c = client;
+    if (kind != DeviceKind.query || c == null) return local;
+    if (_viewOf != c) {
+      _viewOf = c;
+      _view = RemoteTree(c.tree);
+    }
+    return _view!;
+  }
 
   DeviceState get state {
     if (kind == DeviceKind.osc) {
       return address != null ? DeviceState.ready : DeviceState.connecting;
     }
-    return switch (client?.state ?? ClientState.idle) {
-      ClientState.idle => DeviceState.idle,
-      ClientState.connecting => DeviceState.connecting,
-      ClientState.ready => DeviceState.ready,
-      ClientState.failed => DeviceState.failed,
+    return switch (client?.state ?? PxsClientState.idle) {
+      PxsClientState.idle => DeviceState.idle,
+      PxsClientState.connecting => DeviceState.connecting,
+      PxsClientState.ready => DeviceState.ready,
+      PxsClientState.failed => DeviceState.failed,
     };
   }
 
@@ -77,49 +89,52 @@ class Device {
 
   String get where => '$host:$port';
 
-  /// The namespace of a plain OSC device, from its points.
+  /// The namespace of a plain OSC device, from its points: what a device would answer to GET /, read by pxs-core like any other.
   void rebuild() {
-    final root = RemoteNode('')..path = '/';
+    final kept = <String, List<dynamic>>{}; // the values already sent are kept
+    final types = <String, String>{};
+    for (final leaf in local.leaves()) {
+      kept[leaf.path] = leaf.value;
+      types[leaf.path] = leaf.type;
+    }
+    final root = <String, dynamic>{
+      'FULL_PATH': '/',
+      'ACCESS': 0,
+      'CONTENTS': <String, dynamic>{},
+    };
     for (final p in points) {
       var n = root;
       var path = '';
       for (final part in p.path.split('/').where((s) => s.isNotEmpty)) {
         path += '/$part';
-        n = n.children.putIfAbsent(part, () => RemoteNode(part)..path = path);
+        final contents = n['CONTENTS'] as Map<String, dynamic>;
+        n = contents.putIfAbsent(
+          part,
+          () => <String, dynamic>{
+            'FULL_PATH': path,
+            'ACCESS': 0,
+            'CONTENTS': <String, dynamic>{},
+          },
+        ) as Map<String, dynamic>;
       }
-      n.type = p.type;
-      n.access = p.type == 'N' ? 2 : 3;
-      if (p.type == 'N') n.kind = 'action';
+      n
+        ..['TYPE'] = p.type
+        ..['ACCESS'] = p.type == 'N' ? 2 : 3;
       if (p.type == 'f' || p.type == 'i') {
-        n.range = [
+        n['RANGE'] = [
           {'MIN': p.min, 'MAX': p.max},
         ];
       }
-      if (n.value.isEmpty && p.type != 'N') {
-        n.value = [p.type == 'T' ? false : (p.type == 's' ? '' : p.min)];
+      if (p.type != 'N') {
+        final old = kept[p.path];
+        n['VALUE'] = old != null && old.isNotEmpty && types[p.path] == p.type
+            ? old
+            : [p.type == 'T' ? false : (p.type == 's' ? '' : p.min)];
       }
+      if ((n['CONTENTS'] as Map).isEmpty) n.remove('CONTENTS');
     }
-    // the values already sent are kept
-    for (final leaf in local.leaves()) {
-      final again = root.children.isEmpty ? null : _find(root, leaf.path);
-      if (again != null && leaf.value.isNotEmpty && again.type == leaf.type) {
-        again.value = leaf.value;
-      }
-    }
-    local
-      ..root = root
-      ..loaded = true;
+    local.loadText(jsonEncode(root));
     treeRevision++;
-  }
-
-  static RemoteNode? _find(RemoteNode root, String path) {
-    var n = root;
-    for (final part in path.split('/').where((s) => s.isNotEmpty)) {
-      final c = n.children[part];
-      if (c == null) return null;
-      n = c;
-    }
-    return n;
   }
 
   Json toJson({bool withPoints = true}) {
@@ -324,7 +339,8 @@ class DeviceManager extends ChangeNotifier {
   }
 
   Future<void> _resolveOsc(Device d) async {
-    d.address = await resolveHost(d.host);
+    d.address = await pxsResolveHost(d.host);
+    unawaited(PxsUdpSender.shared.ensure());
     notifyListeners();
   }
 
@@ -332,7 +348,7 @@ class DeviceManager extends ChangeNotifier {
     final d = device(id);
     if (d == null || d.kind != DeviceKind.query) return;
     d.client?.close();
-    final c = OscQueryClient(
+    final c = PxsOscQueryClient(
       onReady: () {
         d.treeRevision++;
         notifyListeners();
@@ -456,12 +472,16 @@ class DeviceManager extends ChangeNotifier {
     final n = d.local.find(path);
     final addr = d.address;
     if (n == null || addr == null) return false;
-    final ok = UdpSender.shared.sendMessage(
-      OscQueryClient.toMessage(n, values),
+    final m = PxsOscQueryClient.message(n.type, values);
+    if (m == null) return false;
+    final ok = PxsUdpSender.shared.sendMessage(
+      n.path,
+      m.types,
+      m.args,
       addr,
       d.port,
     );
-    if (n.type != 'N') n.value = values;
+    if (n.type != 'N') d.local.setValue(path, values);
     onValue?.call(scope, path);
     return ok;
   }
@@ -520,6 +540,7 @@ class DeviceManager extends ChangeNotifier {
 
   OscMessage? debugMessage(int scope, String path, List<dynamic> values) {
     final n = node(scope, path);
-    return n == null ? null : OscQueryClient.toMessage(n, values);
+    final m = n == null ? null : PxsOscQueryClient.message(n.type, values);
+    return n == null || m == null ? null : OscMessage(n.path, m.types, m.args);
   }
 }
