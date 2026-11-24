@@ -534,19 +534,23 @@ packages:
     source: hosted
     version: "2.2.1"
   pxs_core:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../pxs-core/dart"
-      relative: true
-    source: path
-    version: "0.10.0"
+      path: dart
+      ref: "v0.11.0"
+      resolved-ref: "6d4215fcc235d88cd2b1421926ce53fd279d6f92"
+      url: "https://github.com/PixelStereo/pxs-core.git"
+    source: git
+    version: "0.11.0"
   pxs_flutter:
     dependency: "direct main"
     description:
-      path: "../pxs-flutter"
-      relative: true
-    source: path
-    version: "0.1.0"
+      path: "."
+      ref: "v0.2.0"
+      resolved-ref: "44617fb43e5403bc692eea95ff8b88a214f4ff16"
+      url: "https://github.com/PixelStereo/pxs-flutter.git"
+    source: git
+    version: "0.2.0"
   record_use:
     dependency: transitive
     description:

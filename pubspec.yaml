@@ -16,17 +16,9 @@ dependencies:
   pxs_flutter:
     git:
       url: https://github.com/PixelStereo/pxs-flutter.git
-      ref: feat/oscquery-client # a tag, when pxs-core and pxs-flutter are released
+      ref: v0.2.0
   share_plus: ^13.3.1
   wakelock_plus: ^1.8.2
-
-# pxs-flutter's own pin of pxs-core is older than the remote tree it needs: until the release, the branch that has it
-dependency_overrides:
-  pxs_core:
-    git:
-      url: https://github.com/PixelStereo/pxs-core.git
-      path: dart
-      ref: feat/remote-tree
 
 dev_dependencies:
   flutter_test:
