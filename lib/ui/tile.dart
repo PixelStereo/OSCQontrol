@@ -131,8 +131,32 @@ class ControlTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ListenableBuilder(
           listenable: app.engine.notifierOf(c.id),
-          builder: (context, _) =>
-              _Face(control: c, app: app, editing: editing, accent: accent),
+          builder: (context, _) {
+            final face = _Face(
+              control: c,
+              app: app,
+              editing: editing,
+              accent: accent,
+            );
+            if (app.store.isActive(c)) return face;
+            // past the free limit: the widget is kept, it waits for the unlock
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(opacity: 0.35, child: IgnorePointer(child: face)),
+                IgnorePointer(
+                  ignoring: editing,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: app.requestPaywall,
+                    child: const Center(
+                      child: Icon(Icons.lock_rounded, color: K.dim, size: 22),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

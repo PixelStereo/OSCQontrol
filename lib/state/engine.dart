@@ -229,7 +229,18 @@ class Engine {
 
   // ---- the hand
 
+  /// A widget past the free limit does not answer: the hand is told (the paywall opens) and nothing goes out.
+  bool _locked(Control c) {
+    if (store.isActive(c)) return false;
+    onLocked?.call();
+    return true;
+  }
+
+  /// Tells a listener that a locked widget was played.
+  void Function()? onLocked;
+
   void begin(Control c) {
+    if (_locked(c)) return;
     _pressed.add(c.id);
     if (c.kind == ControlKind.button) bump(c.id);
     final b = _bodies[c.id];
@@ -238,7 +249,7 @@ class Engine {
 
   /// The hand moves the control to [nums] (a Points control: the ball [ball] only).
   void input(Control c, List<double> nums, {int? ball}) {
-    if (c.signal || c.readOnly) return;
+    if (c.signal || c.readOnly || !store.isActive(c)) return;
     if (c.moving) {
       final b = _bodies.putIfAbsent(c.id, () {
         final n = raw(c).length;
@@ -293,6 +304,10 @@ class Engine {
 
   /// A button pressed or let go.
   void press(Control c, bool down) {
+    if (!store.isActive(c)) {
+      if (down) onLocked?.call();
+      return;
+    }
     if (down) {
       begin(c);
       _deliver(c, [1]);
@@ -304,6 +319,8 @@ class Engine {
 
   /// A value that comes from outside (Kadran's own OSC device): set as if by hand.
   void external(Control c, List<double> nums) {
+    // from the network: nothing to tell the hand
+    if (!store.isActive(c)) return;
     begin(c);
     input(c, nums);
     end(c);
@@ -311,6 +328,7 @@ class Engine {
 
   /// What a control shows goes back to its default: the DEFAULT_VALUE the device announces, written to it (there is no reset address).
   void reset(Control c) {
+    if (_locked(c)) return;
     if (c.boundParam.isNotEmpty) {
       final info = devices.info(c.boundScope, c.boundParam);
       if (info != null && info.defaultValue != null) {

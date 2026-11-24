@@ -8,6 +8,7 @@ import 'package:pxs_flutter/pxs_flutter.dart' show Pxs;
 import 'debug.dart';
 import 'state/app_state.dart';
 import 'state/kadran_device.dart';
+import 'state/pro.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -23,7 +24,9 @@ Future<void> main() async {
     ),
   );
   await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-  final app = AppState();
+  final pro = ProState(PlatformProStore());
+  await pro.load();
+  final app = AppState(pro: pro);
   await app.load();
   final self = KadranDevice(app);
   app.devices.isSelf = self.isSelf;

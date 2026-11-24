@@ -167,6 +167,7 @@ class _ExplorerState extends State<Explorer> {
       app.say('Nothing to add in ${n.name}');
       return;
     }
+    if (!app.room(count)) return;
     final c = await choose(
       context,
       '${n.name.isEmpty ? d.name : n.name}: $count controls',
@@ -177,6 +178,7 @@ class _ExplorerState extends State<Explorer> {
     );
     if (c == null) return;
     final added = app.addNode(d.id, n.path, asPage: c == 1);
+    if (added == 0) return; // no room: the paywall is open
     app.say('Added $added controls');
     widget.onDone?.call();
   }
@@ -190,6 +192,7 @@ class _ExplorerState extends State<Explorer> {
   }
 
   Future<void> _addSelected() async {
+    if (!app.room(_targets.length)) return; // all or nothing: the paywall opens
     var n = 0;
     for (final (scope, path) in _targets) {
       if (app.addParam(scope, path) != 0) n++;
