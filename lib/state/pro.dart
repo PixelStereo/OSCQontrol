@@ -9,7 +9,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// The non-consumable product, as created in App Store Connect and in Google Play. An id can never be reused there.
-const proProductId = 'com.pixelstereo.osckadran.pro';
+const proProductId = 'OSCQontrolPRO';
 
 /// What the app needs of a store: tests give a fake one.
 abstract class ProStore {
