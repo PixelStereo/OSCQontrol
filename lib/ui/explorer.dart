@@ -50,18 +50,21 @@ class _Entry {
 
 class _ExplorerState extends State<Explorer> {
   final _find = TextEditingController();
-  final Set<String> _open = {}; // "scope:path" of what is unfolded
-  final Set<int> _devicesOpen = {};
   final Map<String, (int, String)> _picked = {};
   bool _selecting = false;
-  bool _autoOpened = false;
   int _added = 0; // what was put on the page since the explorer opened (the page is under it on a phone)
   String _lastAdded = '';
 
   AppState get app => AppScope.of(context);
 
+  // Where the list was left: the explorer is closed and opened again, it comes back to the same place.
+  ScrollController? _scrollC;
+  ScrollController get _scroll =>
+      _scrollC ??= ScrollController(initialScrollOffset: app.explorerScroll);
+
   @override
   void dispose() {
+    _scrollC?.dispose();
     _find.dispose();
     super.dispose();
   }
@@ -84,15 +87,12 @@ class _ExplorerState extends State<Explorer> {
         n.path.toLowerCase().contains(f) ||
         n.description.toLowerCase().contains(f);
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
-    final resets = app.resetPaths(d.id);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
-        if (c.isLeaf && resets.contains(c.path)) {
-          continue; // a reset address is not a parameter to put on a page
-        }
         if (f.isNotEmpty && !any(c)) continue;
         out.add(_Entry(d.id, c, depth));
-        final open = f.isNotEmpty || _open.contains(_key(d.id, c.path));
+        final open =
+            f.isNotEmpty || app.explorerOpen.contains(_key(d.id, c.path));
         if (c.isContainer && open) walk(c, depth + 1);
       }
     }
@@ -148,7 +148,7 @@ class _ExplorerState extends State<Explorer> {
   }
 
   void _quickAdd(Device d, RemoteNode n) {
-    if (n.isContainer) {
+    if (n.isContainer && !_controllable(n)) {
       _addNode(d, n);
       return;
     }
@@ -261,15 +261,17 @@ class _ExplorerState extends State<Explorer> {
       listenable: app.devices,
       builder: (context, _) {
         final devices = app.devices.devices;
-        if (!_autoOpened && devices.length == 1 && devices.first.ready) {
-          _autoOpened = true;
-          _devicesOpen.add(devices.first.id);
+        if (!app.explorerAutoOpened &&
+            devices.length == 1 &&
+            devices.first.ready) {
+          app.explorerAutoOpened = true;
+          app.explorerDevicesOpen.add(devices.first.id);
         }
         final f = _find.text.trim();
         final rows = <Widget>[];
         for (final d in devices) {
           rows.add(_deviceRow(d));
-          if (!_devicesOpen.contains(d.id) && f.isEmpty) continue;
+          if (!app.explorerDevicesOpen.contains(d.id) && f.isEmpty) continue;
           if (d.kind == DeviceKind.osc) rows.add(_addPointRow(d));
           if (d.ready || d.kind == DeviceKind.osc) {
             final entries = _entries(d, f);
@@ -322,6 +324,21 @@ class _ExplorerState extends State<Explorer> {
                     ),
                   if (widget.onPick == null) const SizedBox(width: 6),
                   KButton(
+                    icon: Icons.unfold_less_rounded,
+                    size: 38,
+                    tooltip: 'Collapse all',
+                    onTap: () {
+                      setState(() {
+                        app.explorerOpen.clear();
+                        app.explorerDevicesOpen.clear();
+                        app.explorerAutoOpened = true;
+                        app.explorerScroll = 0;
+                      });
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  KButton(
                     icon: Icons.refresh_rounded,
                     size: 38,
                     tooltip: 'Search the network again',
@@ -366,47 +383,56 @@ class _ExplorerState extends State<Explorer> {
             Expanded(
               child: rows.isEmpty && nearby.isEmpty
                   ? _empty()
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 90),
-                      children: [
-                        ...rows,
-                        if (nearby.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-                            child: Text(
-                              'OSC ON THE NETWORK',
-                              style: K.caption(size: 11),
-                            ),
-                          ),
-                          for (final s in nearby)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.sensors_rounded,
-                                color: K.dim,
+                  : NotificationListener<ScrollUpdateNotification>(
+                      onNotification: (n) {
+                        if (n.depth == 0) app.explorerScroll = n.metrics.pixels;
+                        return false;
+                      },
+                      child: ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.only(bottom: 90),
+                        children: [
+                          ...rows,
+                          if (nearby.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                              child: Text(
+                                'OSC ON THE NETWORK',
+                                style: K.caption(size: 11),
                               ),
-                              title: Text(s.name),
-                              subtitle: Text('${s.host}:${s.port}'),
-                              // KButton fills the width it is given, so the
-                              // trailing slot must be sized or it takes the row.
-                              trailing: SizedBox(
-                                width: 34,
-                                child: KButton(
-                                  icon: Icons.add_rounded,
-                                  size: 34,
-                                  onTap: () {
-                                    final id = app.devices.addOscDevice(
-                                      s.name,
-                                      s.host,
-                                      s.port,
-                                    );
-                                    setState(() => _devicesOpen.add(id));
-                                  },
+                            ),
+                            for (final s in nearby)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.sensors_rounded,
+                                  color: K.dim,
+                                ),
+                                title: Text(s.name),
+                                subtitle: Text('${s.host}:${s.port}'),
+                                // KButton fills the width it is given, so the
+                                // trailing slot must be sized or it takes the row.
+                                trailing: SizedBox(
+                                  width: 34,
+                                  child: KButton(
+                                    icon: Icons.add_rounded,
+                                    size: 34,
+                                    onTap: () {
+                                      final id = app.devices.addOscDevice(
+                                        s.name,
+                                        s.host,
+                                        s.port,
+                                      );
+                                      setState(
+                                        () => app.explorerDevicesOpen.add(id),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
-                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
             ),
             if (_selecting)
@@ -462,11 +488,14 @@ class _ExplorerState extends State<Explorer> {
   };
 
   Widget _deviceRow(Device d) {
-    final open = _devicesOpen.contains(d.id) || _find.text.isNotEmpty;
+    final open =
+        app.explorerDevicesOpen.contains(d.id) || _find.text.isNotEmpty;
     return InkWell(
       onTap: () {
         setState(
-          () => open ? _devicesOpen.remove(d.id) : _devicesOpen.add(d.id),
+          () => open
+              ? app.explorerDevicesOpen.remove(d.id)
+              : app.explorerDevicesOpen.add(d.id),
         );
         if (d.kind == DeviceKind.query &&
             (d.state == DeviceState.failed || d.state == DeviceState.idle)) {
@@ -576,16 +605,20 @@ class _ExplorerState extends State<Explorer> {
 
   Widget _nodeRow(Device d, _Entry e) {
     final n = e.node;
-    final leaf = n.isLeaf;
+    // A node with a type is a parameter, even when it has children too (a value and its enable switch, a color and
+    // its r, g, b): it is tapped to be put on the page, and unfolded by its arrow.
+    final leaf = n.type.isNotEmpty;
+    final folder = n.isContainer;
     final ok = leaf ? _controllable(n) : true;
     final key = _key(d.id, n.path);
-    final open = _find.text.isNotEmpty || _open.contains(key);
+    final open = _find.text.isNotEmpty || app.explorerOpen.contains(key);
     final picked = _picked.containsKey(key);
     final tag = leaf ? n.type : '';
+    void toggle() => setState(
+      () => open ? app.explorerOpen.remove(key) : app.explorerOpen.add(key),
+    );
     Widget row = InkWell(
-      onTap: leaf
-          ? (ok ? () => _tapLeaf(d, n) : null)
-          : () => setState(() => open ? _open.remove(key) : _open.add(key)),
+      onTap: leaf && ok ? () => _tapLeaf(d, n) : (folder ? toggle : null),
       child: Container(
         height: widget.dense ? 40 : 46,
         padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
@@ -604,15 +637,18 @@ class _ExplorerState extends State<Explorer> {
             else
               SizedBox(
                 width: 22,
-                child: leaf
-                    ? null
-                    : Icon(
-                        open
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_right_rounded,
-                        size: 20,
-                        color: K.dim,
-                      ),
+                child: folder
+                    ? InkResponse(
+                        onTap: toggle,
+                        child: Icon(
+                          open
+                              ? Icons.keyboard_arrow_down_rounded
+                              : Icons.keyboard_arrow_right_rounded,
+                          size: 20,
+                          color: K.dim,
+                        ),
+                      )
+                    : null,
               ),
             Expanded(
               child: Text(
@@ -631,20 +667,20 @@ class _ExplorerState extends State<Explorer> {
                 padding: const EdgeInsets.only(left: 8),
                 child: Text(_tagName(n), style: K.mono),
               ),
-            if (!_selecting && ok && widget.onPick == null)
+            if (!_selecting && (ok || folder) && widget.onPick == null)
               SizedBox(
                 width: 44,
                 height: 44,
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   icon: Icon(
-                    leaf
+                    leaf && ok
                         ? Icons.add_circle_outline_rounded
                         : Icons.library_add_outlined,
                     size: 22,
                     color: K.acc,
                   ),
-                  tooltip: leaf ? 'Add to the page' : 'Add all of it',
+                  tooltip: leaf && ok ? 'Add to the page' : 'Add all of it',
                   onPressed: () => _quickAdd(d, n),
                 ),
               ),
@@ -654,7 +690,7 @@ class _ExplorerState extends State<Explorer> {
     );
     if (widget.draggable && !_selecting && ok && widget.onPick == null) {
       row = LongPressDraggable<DropPayload>(
-        data: DropPayload(d.id, n.path, node: !leaf),
+        data: DropPayload(d.id, n.path, node: !(leaf && ok)),
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: Transform.translate(
           offset: const Offset(-60, -24),

@@ -18,10 +18,11 @@ class ServerNode {
   String type = '';
   int access = 0; // 1 read, 2 write, 3 both
   String description = '';
-  String resetPath = ''; // the address that puts this parameter back to its default (NYXMAP_RESET)
   double? min, max;
   List<String>? vals;
   List<Object?> value = const [];
+  List<Object?> defaultValue =
+      const []; // DEFAULT_VALUE: what a reset is, a client writes it
   void Function(List<Object?> values)? onSet;
 
   bool get isLeaf => type.isNotEmpty;
@@ -31,7 +32,6 @@ class ServerNode {
     if (description.isNotEmpty) o['DESCRIPTION'] = description;
     if (isLeaf) {
       o['TYPE'] = type;
-      if (resetPath.isNotEmpty) o['NYXMAP_RESET'] = resetPath;
       o['ACCESS'] = access;
       if (min != null && max != null) {
         final n = type.length.clamp(1, 8);
@@ -44,6 +44,7 @@ class ServerNode {
         ];
       }
       if (access & 1 != 0 && value.isNotEmpty) o['VALUE'] = value;
+      if (defaultValue.isNotEmpty) o['DEFAULT_VALUE'] = defaultValue;
     } else {
       o['ACCESS'] = 0;
       o['CONTENTS'] = {for (final c in children.values) c.name: c.toJson()};
@@ -97,6 +98,7 @@ class OscQueryServer {
     double? max,
     List<String>? vals,
     List<Object?> value = const [],
+    List<Object?> defaultValue = const [],
     String description = '',
     void Function(List<Object?> values)? onSet,
   }) {
@@ -117,6 +119,7 @@ class OscQueryServer {
       ..max = max
       ..vals = vals
       ..value = value
+      ..defaultValue = defaultValue
       ..description = description
       ..onSet = onSet;
     _structureChanged();

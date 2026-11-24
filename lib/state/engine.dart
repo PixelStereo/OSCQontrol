@@ -309,14 +309,10 @@ class Engine {
     end(c);
   }
 
-  /// What a control shows goes back to its default (the device's own reset address, else its default value).
+  /// What a control shows goes back to its default: the DEFAULT_VALUE the device announces, written to it (there is no reset address).
   void reset(Control c) {
     if (c.boundParam.isNotEmpty) {
       final info = devices.info(c.boundScope, c.boundParam);
-      if (info != null && info.resetPath.isNotEmpty) {
-        devices.write(c.boundScope, info.resetPath, const [null]);
-        return;
-      }
       if (info != null && info.defaultValue != null) {
         final d = info.defaultValue;
         if (d is num) {
@@ -341,11 +337,11 @@ class Engine {
     }
   }
 
-  /// The device has an address of its own to put this parameter back to its default (the tile shows a reset button).
+  /// The device announces a default for this parameter (the tile shows a reset button).
   bool canReset(Control c) {
     if (c.signal || c.readOnly || c.boundParam.isEmpty) return false;
     final info = devices.info(c.boundScope, c.boundParam);
-    return info != null && info.resetPath.isNotEmpty;
+    return info != null && info.defaultValue != null;
   }
 
   // ---- through the filters, then out

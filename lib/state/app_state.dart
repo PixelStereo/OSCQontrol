@@ -122,6 +122,12 @@ class AppState extends ChangeNotifier {
     devices.referenced = referenced;
   }
 
+  // The explorer, as it was left: what is unfolded and where the list was scrolled to.
+  final Set<String> explorerOpen = {}; // "scope:path" of the nodes
+  final Set<int> explorerDevicesOpen = {};
+  bool explorerAutoOpened = false;
+  double explorerScroll = 0;
+
   late final Store store;
   late final DeviceManager devices;
   late final Engine engine;
@@ -596,24 +602,11 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// The addresses a device gives to put other parameters back to their default: they are known to whoever knows the
-  /// path (a double tap uses them), they are not offered as parameters.
-  Set<String> resetPaths(int scope) {
-    final d = devices.device(scope);
-    if (d == null) return const {};
-    return {
-      for (final l in d.tree.leaves())
-        if (l.resetPath.isNotEmpty) l.resetPath,
-    };
-  }
-
   /// How many controls a node of a namespace makes.
   int countNode(int scope, String path) {
     final n = devices.node(scope, path);
     if (n == null) return 0;
-    final resets = resetPaths(scope);
     return devices.device(scope)!.tree.leaves(n).where((l) {
-      if (resets.contains(l.path)) return false;
       final i = l.toParamInfo();
       return i != null &&
           i.type != ParamType.text &&
@@ -626,9 +619,7 @@ class AppState extends ChangeNotifier {
     final d = devices.device(scope);
     final n = d?.tree.find(path);
     if (d == null || n == null) return 0;
-    final resets = resetPaths(scope);
     final leaves = d.tree.leaves(n).where((l) {
-      if (resets.contains(l.path)) return false;
       final i = l.toParamInfo();
       return i != null &&
           i.type != ParamType.text &&

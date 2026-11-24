@@ -117,32 +117,33 @@ void main() {
       expect(t.leaves(), hasLength(5));
     });
 
-    test('a reset address under a parameter does not make it a container', () {
+    test('a value that holds a node is still a parameter', () {
       final t = RemoteTree()
         ..load({
           'FULL_PATH': '/',
           'CONTENTS': {
-            'opacity': {
-              'FULL_PATH': '/opacity',
+            'tint': {
+              'FULL_PATH': '/tint',
               'TYPE': 'f',
               'ACCESS': 3,
-              'VALUE': [1.0],
-              'NYXMAP_RESET': '/opacity/reset',
+              'VALUE': [0.0],
+              'DEFAULT_VALUE': [0.0],
               'CONTENTS': {
-                'reset': {
-                  'FULL_PATH': '/opacity/reset',
-                  'TYPE': 'N',
-                  'ACCESS': 2,
+                'enable': {
+                  'FULL_PATH': '/tint/enable',
+                  'TYPE': 'T',
+                  'ACCESS': 3,
                 },
               },
             },
           },
         });
-      final n = t.find('/opacity')!;
-      expect(n.isLeaf, isTrue);
-      expect(n.resetPath, '/opacity/reset');
+      final n = t.find('/tint')!;
+      expect(n.isParam, isTrue);
+      expect(n.isContainer, isTrue);
       expect(n.toParamInfo()!.type, ParamType.float);
-      expect(t.find('/opacity/reset'), isNull);
+      expect(n.toParamInfo()!.defaultValue, 0.0);
+      expect(t.leaves().map((x) => x.path), ['/tint', '/tint/enable']);
     });
 
     test('the signature does not change with a value', () {
