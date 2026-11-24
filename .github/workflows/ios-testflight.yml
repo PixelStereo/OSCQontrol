@@ -56,12 +56,19 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Let pub read the private pxs repositories (pxs-flutter, pxs-core)
-        env:
-          PXS_READ_TOKEN: ${{ secrets.PXS_READ_TOKEN }}
+      # pxs-flutter is private, and a git dependency of pubspec does not bring its submodules: the iOS package builds pxs-core from
+      # third_party/pxs-core, so it is fetched next to the app (submodules included) and the app depends on it by path, as OMTCam does
+      - uses: actions/checkout@v4
+        with:
+          repository: PixelStereo/pxs-flutter
+          ref: v0.2.1
+          path: pxs-flutter
+          submodules: recursive
+          token: ${{ secrets.PXS_READ_TOKEN }}
+      - name: Depend on the pxs checkouts by path
         run: |
-          test -n "$PXS_READ_TOKEN" || { echo "The secret PXS_READ_TOKEN (read access to PixelStereo/pxs-flutter and pxs-core) is not set" >&2; exit 1; }
-          git config --global url."https://x-access-token:${PXS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          printf '%s\n' 'dependency_overrides:' '  pxs_flutter:' '    path: pxs-flutter' '  pxs_core:' '    path: pxs-flutter/third_party/pxs-core/dart' > pubspec_overrides.yaml
+          cat pubspec_overrides.yaml
       - name: Install Flutter packages
         run: flutter pub get
 
