@@ -87,12 +87,8 @@ class _ExplorerState extends State<Explorer> {
         n.path.toLowerCase().contains(f) ||
         n.description.toLowerCase().contains(f);
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
-    final resets = app.resetPaths(d.id);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
-        if (c.isLeaf && resets.contains(c.path)) {
-          continue; // a reset address is not a parameter to put on a page
-        }
         if (f.isNotEmpty && !any(c)) continue;
         out.add(_Entry(d.id, c, depth));
         final open =

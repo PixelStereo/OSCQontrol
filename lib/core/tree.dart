@@ -20,7 +20,6 @@ class ParamInfo {
     this.choices = const [],
     this.unit = '',
     this.defaultValue,
-    this.resetPath = '',
   });
 
   final String path;
@@ -33,7 +32,6 @@ class ParamInfo {
   final List<String> choices;
   final String unit;
   final Object? defaultValue;
-  final String resetPath;
 
   bool get isNumber => type == ParamType.float || type == ParamType.int;
 }
@@ -45,7 +43,6 @@ class RemoteNode {
   String path = '';
   String type = '';
   String description = '';
-  String resetPath = '';
   int access = 0; // 1 read, 2 write, 3 both
   String kind = ''; // 'action', 'signal' or '' (a parameter or a container)
   List<dynamic> range = const [];
@@ -99,7 +96,6 @@ class RemoteNode {
         unbounded: !bounded,
         unit: u,
         defaultValue: def,
-        resetPath: resetPath,
       );
     }
     if (t == 'T' || t == 'F') {
@@ -112,7 +108,6 @@ class RemoteNode {
         signal: isSignal,
         unit: u,
         defaultValue: def,
-        resetPath: resetPath,
       );
     }
     if (t == 's') {
@@ -126,7 +121,6 @@ class RemoteNode {
         signal: isSignal,
         choices: [for (final v in vals) strOf(v)],
         defaultValue: def,
-        resetPath: resetPath,
       );
     }
     if (t == 'N') {
@@ -136,7 +130,6 @@ class RemoteNode {
         type: ParamType.trigger,
         canRead: false,
         canWrite: true,
-        resetPath: resetPath,
       );
     }
     return null;
@@ -179,7 +172,6 @@ class RemoteTree {
     out.path = strOf(o['FULL_PATH']);
     out.type = strOf(o['TYPE']);
     out.description = strOf(o['DESCRIPTION']);
-    out.resetPath = strOf(o['NYXMAP_RESET']);
     out.access = clampI(intOf(o['ACCESS'], 0), 0, 3);
     if (!o.containsKey('CONTENTS') &&
         !o.containsKey('VALUE') &&
@@ -201,11 +193,6 @@ class RemoteTree {
         child.path = '${out.path == '/' ? '' : out.path}/${e.key}';
       }
       out.children[e.key] = child;
-    }
-    // NyxMap puts the reset address under the parameter it resets (…/opacity/reset). It is kept in resetPath, not in
-    // the tree: as a child it would turn the parameter into a container and leave only the reset to pick.
-    if (out.type.isNotEmpty && out.resetPath.isNotEmpty) {
-      out.children.removeWhere((_, c) => c.path == out.resetPath);
     }
     return true;
   }

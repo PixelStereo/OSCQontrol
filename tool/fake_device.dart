@@ -16,9 +16,9 @@ OscQueryServer buildFakeDevice() {
       min: 0,
       max: 1,
       value: [0.8],
+      defaultValue: [1.0],
       description: 'How opaque layer $i is',
-    ).resetPath = '$p/opacity_reset';
-    s.add('$p/opacity_reset', type: 'N', access: 2);
+    );
     s.add('$p/enable', type: 'T', value: [true]);
     s.add(
       '$p/blend',

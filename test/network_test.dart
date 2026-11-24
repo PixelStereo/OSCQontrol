@@ -172,15 +172,13 @@ void main() {
     expect(received['/layer/2/opacity']![0], closeTo(0.3, 1e-6));
   });
 
-  test('a reset address is known but not offered as a parameter', () async {
-    expect(app.resetPaths(dev), contains('/layer/1/opacity_reset'));
-    expect(
-      app.countNode(dev, '/layer/1'),
-      8,
-    ); // the reset trigger is not one of them
-    // a double tap still puts the parameter back through it
+  test('a reset writes the default value the device announces', () async {
+    expect(app.devices.info(dev, '/layer/1/opacity')!.defaultValue, 1.0);
+    expect(app.countNode(dev, '/layer/1'), 8); // no reset node among them
     final c = app.store.byId(app.addParam(dev, '/layer/1/opacity'))!;
+    expect(app.engine.canReset(c), isTrue);
     app.engine.reset(c);
-    await until(() => received.containsKey('/layer/1/opacity_reset'));
+    await until(() => received.containsKey('/layer/1/opacity'));
+    expect(received['/layer/1/opacity']![0], closeTo(1.0, 1e-6));
   });
 }
