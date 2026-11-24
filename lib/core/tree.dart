@@ -198,6 +198,11 @@ class RemoteTree {
       }
       out.children[e.key] = child;
     }
+    // NyxMap puts the reset address under the parameter it resets (…/opacity/reset). It is kept in resetPath, not in
+    // the tree: as a child it would turn the parameter into a container and leave only the reset to pick.
+    if (out.type.isNotEmpty && out.resetPath.isNotEmpty) {
+      out.children.removeWhere((_, c) => c.path == out.resetPath);
+    }
     return true;
   }
 
