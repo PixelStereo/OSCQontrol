@@ -559,7 +559,7 @@ Future<void> showAbout(BuildContext context) => _sheet<void>(
           ),
         ),
         const SizedBox(height: 16),
-        Text('OSCKadran', style: K.label(size: 28)),
+        Text('OSCQontrol', style: K.label(size: 28)),
         Text('Version $kVersion', style: K.caption(size: 13)),
         const SizedBox(height: 14),
         Text(

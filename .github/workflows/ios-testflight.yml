@@ -25,7 +25,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     env:
-      BUNDLE_ID: com.pixelstereo.osckadran
+      BUNDLE_ID: com.pixelstereo.oscqontrol
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}

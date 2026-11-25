@@ -61,7 +61,7 @@ class KadranApp extends StatelessWidget {
     return AppScope(
       app: app,
       child: MaterialApp(
-        title: 'OSCKadran',
+        title: 'OSCQontrol',
         debugShowCheckedModeBanner: false,
         theme: K.theme(),
         darkTheme: K.theme(),

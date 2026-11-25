@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osckadran/core/control.dart';
-import 'package:osckadran/state/app_state.dart';
-import 'package:osckadran/state/devices.dart';
-import 'package:osckadran/state/pro.dart';
-import 'package:osckadran/state/store.dart';
+import 'package:oscqontrol/core/control.dart';
+import 'package:oscqontrol/state/app_state.dart';
+import 'package:oscqontrol/state/devices.dart';
+import 'package:oscqontrol/state/pro.dart';
+import 'package:oscqontrol/state/store.dart';
 
 class FakeStore implements ProStore {
   final _owned = StreamController<bool>.broadcast();

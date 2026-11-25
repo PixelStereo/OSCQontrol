@@ -43,7 +43,7 @@ class KadranDevice {
     } on Object {
       h = '';
     }
-    return h.isEmpty || h == 'localhost' ? 'OSCKadran' : 'OSCKadran ($h)';
+    return h.isEmpty || h == 'localhost' ? 'OSCQontrol' : 'OSCQontrol ($h)';
   }
 
   bool get running => _started;

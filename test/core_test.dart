@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osckadran/core/control.dart';
-import 'package:osckadran/core/filters.dart';
-import 'package:osckadran/core/json.dart';
-import 'package:osckadran/core/layout.dart';
-import 'package:osckadran/core/mapping.dart';
-import 'package:osckadran/core/physics.dart';
-import 'package:osckadran/core/tree.dart';
+import 'package:oscqontrol/core/control.dart';
+import 'package:oscqontrol/core/filters.dart';
+import 'package:oscqontrol/core/json.dart';
+import 'package:oscqontrol/core/layout.dart';
+import 'package:oscqontrol/core/mapping.dart';
+import 'package:oscqontrol/core/physics.dart';
+import 'package:oscqontrol/core/tree.dart';
 
 void main() {
   group('OSCQuery tree', () {
