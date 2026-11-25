@@ -1,7 +1,9 @@
 // A control: a value the operator makes (a slider, a switch, a selector, a button, a color, an envelope, a row of
 // sliders, a pad with several points) or a view of a parameter of a device, shown on a page. The model and its JSON
-// are the same as the desktop application's (pxs::controls::Control), so an interface file opens on either.
+// are the same as the desktop application's (pxs::controls::Control).
 import 'dart:math' as math;
+
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsPhysics;
 
 import 'json.dart';
 
@@ -84,11 +86,12 @@ class Physics {
         ? clampD((p[k] as num).toDouble(), lo, hi)
         : into;
     if (p['mode'] is num) mode = clampI(intOf(p['mode'], mode), 0, 2);
-    friction = n('friction', 0, 30, friction);
-    attraction = n('attraction', 0, 400, attraction);
-    tension = n('tension', 0, 400, tension);
-    wall = n('wall', 0, 1, wall);
-    rate = n('rate', 0.5, 60, rate);
+    // pxs-core's ranges
+    friction = n('friction', 0, PxsPhysics.frictionMax, friction);
+    attraction = n('attraction', 0, PxsPhysics.attractionMax, attraction);
+    tension = n('tension', 0, PxsPhysics.tensionMax, tension);
+    wall = n('wall', 0, PxsPhysics.wallMax, wall);
+    rate = n('rate', PxsPhysics.rateMin, PxsPhysics.rateMax, rate);
   }
 
   @override

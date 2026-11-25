@@ -1,114 +1,53 @@
-// The filters of a tile (the interaction filters of Pixel Stereo, as the desktop application has them): what a slider or
-// a switch sends goes through its stages in their order, each on or off. The chain works on the tile's range as 0..1.
-// A stage that moves by itself (Average, Damper, Delay, Hold...) goes on after the operator let go: step() is called every frame.
+// The filters of a tile (the interaction filters of Pixel Stereo): what a slider or a switch sends goes through its stages in their
+// order, each on or off. The chain works on the tile's range as 0..1. A stage that moves by itself (Average, Damper, Delay, Hold...)
+// goes on after the operator let go: step() is called every frame.
+//
+// What the filters do, their names, settings and keys, and the curves are pxs-core's (pxs/core/filter/filter.h, through pxs_flutter):
+// the same code as the desktop applications. This keeps a tile's stages and how they are saved.
 import 'dart:convert';
 import 'dart:math' as math;
+
+import 'package:pxs_flutter/pxs_flutter.dart'
+    show PxsCurveKey, PxsFilterChain, PxsFilterStage, PxsFilters;
 
 import 'json.dart';
 
 enum FilterKind {
-  average(
-    'average',
-    'Average',
-    'Smoothing',
-    'The mean of what was set over a window of time: a steadier value.',
-  ),
-  weightedAverage(
-    'weighted_average',
-    'Weighted Average',
-    'Smoothing',
-    'Follows what is set with a soft lag: the smoothing is the time to get there.',
-  ),
-  pulseDetection(
-    'pulse_detection',
-    'Pulse Detection',
-    'Trigger',
-    'A sudden rise gives a pulse that fades.',
-  ),
-  attackRelease(
-    'attack_release',
-    'Attack Release',
-    'Smoothing',
-    'Rises in the attack time and falls in the release time.',
-  ),
-  damper(
-    'damper',
-    'Damper',
-    'Smoothing',
-    'A spring: follows with a little life; damping 1 does not overshoot.',
-  ),
-  curve(
-    'curve',
-    'Curve',
-    'Shape',
-    'Reshapes the value with a curve (the presets are the usual ones).',
-  ),
-  math(
-    'math',
-    'Math',
-    'Shape',
-    'An operation on the value: add, multiply, power, round, invert…',
-  ),
-  clamp(
-    'clamp',
-    'Clamp',
-    'Shape',
-    "Keeps the value between two limits (0 to 1 of the tile's range).",
-  ),
-  steps('steps', 'Steps', 'Shape', 'Rounds the value to a number of steps.'),
-  threshold(
-    'threshold',
-    'Threshold',
-    'Shape',
-    'On above the threshold, off below, with a margin so that it does not flicker.',
-  ),
-  delay('delay', 'Delay', 'Timing', 'What is set arrives later.'),
-  speed(
-    'speed',
-    'Speed',
-    'Timing',
-    'The speed of the value (how fast it moves) instead of the value.',
-  ),
-  remap(
-    'remap',
-    'Remap',
-    'Shape',
-    'Takes a part of the range (In) and spreads it over another (Out).',
-  ),
-  toggle(
-    'toggle',
-    'Toggle',
-    'Trigger',
-    'Each time the value goes over the threshold, it flips between on and off.',
-  ),
-  envelope(
-    'envelope',
-    'Envelope',
-    'Trigger',
-    'A trigger gives an ADSR: attack, decay, sustain, release.',
-  ),
-  hold(
-    'hold',
-    'Hold',
-    'Timing',
-    'A fall is held for a time before it follows.',
-  ),
-  debounce(
-    'debounce',
-    'Debounce',
-    'Timing',
-    'Follows once the value has stopped changing for a time: a flicker is ignored.',
-  ),
-  autoReturn(
-    'return',
-    'Auto Return',
-    'Timing',
-    'Leaves its rest value for a time, then goes back to it.',
-  );
+  average('average'),
+  weightedAverage('weighted_average'),
+  pulseDetection('pulse_detection'),
+  attackRelease('attack_release'),
+  damper('damper'),
+  curve('curve'),
+  math('math'),
+  clamp('clamp'),
+  steps('steps'),
+  threshold('threshold'),
+  delay('delay'),
+  speed('speed'),
+  remap('remap'),
+  toggle('toggle'),
+  envelope('envelope'),
+  hold('hold'),
+  debounce('debounce'),
+  autoReturn('return');
 
-  const FilterKind(this.key, this.title, this.group, this.about);
+  const FilterKind(this.key);
+
+  /// As saved (pxs-core's key).
   final String key;
-  final String title, group, about;
+
+  /// pxs-core's number for it.
+  int get core => _cores[index];
+  static final List<int> _cores = [
+    for (final k in values) PxsFilters.fromKey(k.key)!,
+  ];
+
+  String get title => PxsFilters.name(core);
+
+  /// "Smoothing", "Shape", "Timing" or "Trigger".
+  String get group => PxsFilters.group(core);
+  String get about => PxsFilters.about(core);
 
   static FilterKind? fromKey(String k) {
     for (final f in values) {
@@ -127,142 +66,50 @@ class FilterSetting {
 const kFiltersMax = 8;
 
 /// The settings (a, b, c, d) a filter has, in order.
-List<FilterSetting> filterSettings(FilterKind k) => switch (k) {
-  FilterKind.average => [const FilterSetting('Window', ' s', 0.01, 5, 0.2)],
-  FilterKind.weightedAverage => [
-    const FilterSetting('Smoothing', ' s', 0.01, 5, 0.2),
-  ],
-  FilterKind.pulseDetection => [
-    const FilterSetting('Threshold', '', 0.01, 1, 0.2),
-    const FilterSetting('Decay', ' s', 0.01, 5, 0.3),
-  ],
-  FilterKind.attackRelease => [
-    const FilterSetting('Attack', ' s', 0.001, 5, 0.05),
-    const FilterSetting('Release', ' s', 0.001, 5, 0.5),
-  ],
-  FilterKind.damper => [
-    const FilterSetting('Response', ' s', 0.02, 5, 0.4),
-    const FilterSetting('Damping', '', 0.05, 2, 0.4),
-  ],
-  FilterKind.curve => const [],
-  FilterKind.math => [const FilterSetting('Value', '', -100, 100, 1)],
-  FilterKind.clamp => [
-    const FilterSetting('Min', '', 0, 1, 0),
-    const FilterSetting('Max', '', 0, 1, 1),
-  ],
-  FilterKind.steps => [const FilterSetting('Steps', '', 2, 64, 4)],
-  FilterKind.threshold => [
-    const FilterSetting('Threshold', '', 0, 1, 0.5),
-    const FilterSetting('Margin', '', 0, 0.5, 0.05),
-  ],
-  FilterKind.delay => [const FilterSetting('Delay', ' s', 0, 10, 0.5)],
-  FilterKind.speed => [
-    const FilterSetting('Full scale', ' /s', 0.01, 100, 1),
-    const FilterSetting('Smoothing', ' s', 0.001, 5, 0.1),
-  ],
-  FilterKind.toggle => [const FilterSetting('Threshold', '', 0, 1, 0.5)],
-  FilterKind.hold => [const FilterSetting('Hold', ' s', 0, 10, 0.5)],
-  FilterKind.debounce => [const FilterSetting('Settle', ' s', 0, 10, 0.1)],
-  FilterKind.autoReturn => [
-    const FilterSetting('After', ' s', 0.01, 60, 1),
-    const FilterSetting('Back to', '', -1000, 1000, 0),
-  ],
-  FilterKind.envelope => [
-    const FilterSetting('Attack', ' s', 0.001, 5, 0.005),
-    const FilterSetting('Decay', ' s', 0.001, 10, 0.3),
-    const FilterSetting('Sustain', '', 0, 1, 0),
-    const FilterSetting('Release', ' s', 0.001, 10, 0.3),
-  ],
-  FilterKind.remap => [
-    const FilterSetting('In Min', '', 0, 1, 0),
-    const FilterSetting('In Max', '', 0, 1, 1),
-    const FilterSetting('Out Min', '', 0, 1, 0),
-    const FilterSetting('Out Max', '', 0, 1, 1),
-  ],
-};
+List<FilterSetting> filterSettings(FilterKind k) => [
+  for (var w = 0; w < 4; w++)
+    if (PxsFilters.setting(k.core, w) case final s?)
+      FilterSetting(s.name, s.suffix, s.min, s.max, s.def),
+];
 
 enum MathOp {
-  add('add', 'x + a'),
-  subtract('subtract', 'x − a'),
-  multiply('multiply', 'x × a'),
-  divide('divide', 'x ÷ a'),
-  modulo('modulo', 'x modulo a'),
-  power('power', 'x to the power a'),
-  min('min', 'smaller of x and a'),
-  max('max', 'larger of x and a'),
-  abs('abs', 'absolute x'),
-  floor('floor', 'x down to a step of a'),
-  ceil('ceil', 'x up to a step of a'),
-  round('round', 'x to the nearest step of a'),
-  oneMinus('one_minus', '1 − x');
+  add('add'),
+  subtract('subtract'),
+  multiply('multiply'),
+  divide('divide'),
+  modulo('modulo'),
+  power('power'),
+  min('min'),
+  max('max'),
+  abs('abs'),
+  floor('floor'),
+  ceil('ceil'),
+  round('round'),
+  oneMinus('one_minus');
 
-  const MathOp(this.key, this.title);
+  const MathOp(this.key);
   final String key;
-  final String title;
 
-  bool get usesValue => switch (this) {
-    MathOp.abs || MathOp.oneMinus => false,
-    _ => true,
-  };
+  /// pxs-core's number for it.
+  int get core => _cores[index];
+  static final List<int> _cores = [
+    for (final o in values) PxsFilters.mathOpFromKey(o.key)!,
+  ];
+
+  /// "x + a"…
+  String get title => PxsFilters.mathOpName(core);
+  bool get usesValue => PxsFilters.mathOpUsesValue(core);
 
   static MathOp fromKey(String k) =>
       values.firstWhere((o) => o.key == k, orElse: () => MathOp.multiply);
 }
 
-double applyMathOp(MathOp op, double x, double a) {
-  switch (op) {
-    case MathOp.add:
-      return x + a;
-    case MathOp.subtract:
-      return x - a;
-    case MathOp.multiply:
-      return x * a;
-    case MathOp.divide:
-      return a.abs() < 1e-12 ? x : x / a;
-    case MathOp.modulo:
-      return a.abs() < 1e-12 ? x : x - a * (x / a).floorToDouble();
-    case MathOp.power:
-      final p = math.pow(x.abs(), a).toDouble();
-      return p.isFinite ? (x < 0 ? -p : p) : x;
-    case MathOp.min:
-      return math.min(x, a);
-    case MathOp.max:
-      return math.max(x, a);
-    case MathOp.abs:
-      return x.abs();
-    case MathOp.floor:
-      return a.abs() < 1e-12 ? x : (x / a).floorToDouble() * a;
-    case MathOp.ceil:
-      return a.abs() < 1e-12 ? x : (x / a).ceilToDouble() * a;
-    case MathOp.round:
-      return a.abs() < 1e-12 ? x : (x / a).roundToDouble() * a;
-    case MathOp.oneMinus:
-      return 1 - x;
-  }
-}
+double applyMathOp(MathOp op, double x, double a) =>
+    PxsFilters.mathOpApply(op.core, x, a);
 
 // ---- the curves of the Curve filter
 
 const kAnimBezier = 6, kAnimHold = 100;
-
-double easeCurve(double t, int curve) {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  switch (curve.clamp(0, 5)) {
-    case 0:
-      return t;
-    case 1:
-      return t * t;
-    case 2:
-      return t * (2 - t);
-    case 3:
-      return t * t * (3 - 2 * t);
-    case 4:
-      return t * t * t;
-    default:
-      return 1 - (1 - t) * (1 - t) * (1 - t);
-  }
-}
 
 class AnimKey {
   AnimKey({
@@ -313,42 +160,19 @@ class AnimKey {
   }
 }
 
-double _cubic(double a, double b, double c, double d, double s) {
-  final u = 1 - s;
-  return u * u * u * a + 3 * u * u * s * b + 3 * u * s * s * c + s * s * s * d;
-}
+PxsCurveKey _coreKey(AnimKey k) => PxsCurveKey(
+  k.t,
+  k.v,
+  curve: k.curve,
+  inDt: k.inDt,
+  inDv: k.inDv,
+  outDt: k.outDt,
+  outDv: k.outDv,
+);
 
-/// The value of a keyed curve at [position] (0..1); null: no keys.
-double? curveValueAt(List<AnimKey> keys, double position) {
-  if (keys.isEmpty) return null;
-  if (position <= keys.first.t) return keys.first.v;
-  if (position >= keys.last.t) return keys.last.v;
-  for (var k = 0; k + 1 < keys.length; k++) {
-    final a = keys[k], b = keys[k + 1];
-    if (position >= b.t) continue;
-    if (a.curve == kAnimHold || b.t - a.t <= 1e-9) return a.v;
-    if (a.curve == kAnimBezier) {
-      final span = math.max(0.0, b.t - a.t);
-      final t1 = a.t + (a.hasOut ? clampD(a.outDt, 0, span) : span / 3);
-      final v1 = a.v + (a.hasOut ? a.outDv : 0);
-      final t2 = b.t + (b.hasIn ? clampD(b.inDt, -span, 0) : -span / 3);
-      final v2 = b.v + (b.hasIn ? b.inDv : 0);
-      var lo = 0.0, hi = 1.0;
-      for (var i = 0; i < 40; i++) {
-        final mid = (lo + hi) / 2;
-        if (_cubic(a.t, t1, t2, b.t, mid) < position) {
-          lo = mid;
-        } else {
-          hi = mid;
-        }
-      }
-      return _cubic(a.v, v1, v2, b.v, (lo + hi) / 2);
-    }
-    return a.v +
-        (b.v - a.v) * easeCurve((position - a.t) / (b.t - a.t), a.curve);
-  }
-  return keys.last.v;
-}
+/// The value of a keyed curve at [position] (0..1), as pxs-core computes it; null: no keys.
+double? curveValueAt(List<AnimKey> keys, double position) =>
+    PxsFilters.curveAt([for (final k in keys) _coreKey(k)], position);
 
 List<AnimKey> straightCurve() => [AnimKey(t: 0, v: 0), AnimKey(t: 1, v: 1)];
 
@@ -468,218 +292,35 @@ bool movesOverTime(List<FilterStage> stages) => stages.any(
 
 // ---- the processor
 
-class _StageState {
-  _StageState(this.kind);
-  final FilterKind kind;
-  double y = 0, slow = 0, prev = 0, v = 0, peak = 1;
-  bool high = false, started = false;
-  int phase = 0;
-  final List<(double, double)> window = [];
-}
-
-/// A chain of filters on one value (0..1): input() when the operator sets it, step() as time goes by.
+/// A chain of filters on one value (0..1): input() when the operator sets it, step() as time goes by. pxs-core runs it.
 class FilterProcessor {
-  double? _level;
-  bool _fresh = false;
-  double _time = 0;
-  List<_StageState> _stages = [];
+  final PxsFilterChain _chain = PxsFilterChain();
   List<double> stageOut = [];
 
-  double? get level => _level;
+  double? get level => _chain.level;
 
-  void input(double raw) {
-    if (!raw.isFinite) return;
-    _level = raw;
-    _fresh = true;
-  }
-
-  double _toward(double dt, double from, double to, double tau) =>
-      from + (to - from) * (1.0 - math.exp(-dt / tau));
+  void input(double raw) => _chain.input(raw);
 
   double? step(List<FilterStage> filters, double dt) {
-    final level = _level;
-    if (level == null) return null;
-    dt = clampD(dt, 0, 0.25);
-    _time += dt;
-    var y = level;
-    if (_stages.length != filters.length) {
-      _stages = [for (final f in filters) _StageState(f.kind)];
-    }
-    stageOut = List.filled(filters.length, 0);
-    for (var i = 0; i < filters.length; i++) {
-      final f = filters[i];
-      if (_stages[i].kind != f.kind) _stages[i] = _StageState(f.kind);
-      final st = _stages[i];
-      if (!f.enabled) {
-        stageOut[i] = y;
-        continue;
-      }
-      final x = y;
-      if (!st.started) {
-        st.y =
-            f.kind == FilterKind.pulseDetection ||
-                f.kind == FilterKind.speed ||
-                f.kind == FilterKind.envelope
-            ? 0.0
-            : x;
-        st.slow = st.prev = x;
-        st.v = 0;
-        st.high =
-            f.kind != FilterKind.toggle &&
-            f.kind != FilterKind.envelope &&
-            f.kind != FilterKind.autoReturn &&
-            x >= f.a;
-        st.started = true;
-      }
-      final a = math.max(1e-3, f.a), b = math.max(1e-3, f.b);
-      switch (f.kind) {
-        case FilterKind.average:
-          st.window.add((_time, x));
-          while (st.window.isNotEmpty && st.window.first.$1 < _time - a) {
-            st.window.removeAt(0);
-          }
-          var sum = 0.0;
-          for (final w in st.window) {
-            sum += w.$2;
-          }
-          y = st.window.isEmpty ? x : sum / st.window.length;
-        case FilterKind.weightedAverage:
-          y = st.y = _toward(dt, st.y, x, a / 3.0);
-        case FilterKind.pulseDetection:
-          if (_fresh && x - st.slow > a) {
-            st.y = 1.0;
-          } else {
-            st.y = math.max(0.0, st.y - dt / b);
-          }
-          st.slow = _toward(dt, st.slow, x, 0.25);
-          y = st.y;
-        case FilterKind.attackRelease:
-          y = st.y = _toward(dt, st.y, x, (x > st.y ? a : b) / 3.0);
-        case FilterKind.damper:
-          final w = 2.0 * math.pi / a;
-          final n = math.max(1, (dt / 0.002).ceil());
-          final h = dt / n;
-          for (var k = 0; k < n; k++) {
-            st.v += (w * w * (x - st.y) - 2.0 * b * w * st.v) * h;
-            st.y += st.v * h;
-          }
-          y = st.y;
-        case FilterKind.curve:
-          final c = curveValueAt(f.curve, clampD(x, 0, 1));
-          if (c != null && c.isFinite) y = c;
-        case FilterKind.math:
-          final r = applyMathOp(f.op, x, f.a);
-          if (r.isFinite) y = r;
-        case FilterKind.clamp:
-          y = clampD(x, math.min(f.a, f.b), math.max(f.a, f.b));
-        case FilterKind.steps:
-          final n = clampI(f.a.round(), 2, 1024);
-          y = (clampD(x, 0, 1) * (n - 1)).roundToDouble() / (n - 1);
-        case FilterKind.threshold:
-          final half = math.max(0.0, f.b) / 2;
-          if (x >= f.a + half) {
-            st.high = true;
-          } else if (x < f.a - half) {
-            st.high = false;
-          }
-          y = st.high ? 1.0 : 0.0;
-        case FilterKind.delay:
-          st.window.add((_time, x));
-          final then = _time - math.max(0.0, f.a);
-          while (st.window.length > 1 && st.window[1].$1 <= then) {
-            st.window.removeAt(0);
-          }
-          y = st.window.first.$2;
-        case FilterKind.remap:
-          final span = f.b - f.a;
-          final n = span.abs() < 1e-12
-              ? (x >= f.b ? 1.0 : 0.0)
-              : clampD((x - f.a) / span, 0, 1);
-          y = f.c + n * (f.d - f.c);
-        case FilterKind.envelope:
-          final attack = math.max(1e-3, f.a),
-              decay = math.max(1e-3, f.b),
-              release = math.max(1e-3, f.d);
-          final sustain = clampD(f.c, 0, 1);
-          final gate = x > 1e-3;
-          if (gate && !st.high) {
-            st.phase = 1;
-            st.peak = clampD(x, 0, 1);
-          } else if (!gate && st.high && st.phase != 0) {
-            st.phase = 4;
-          }
-          st.high = gate;
-          void fall(double to, double time) {
-            st.y += (to - st.y) * (1.0 - math.exp(-dt * 4.6 / time));
-            if ((st.y - to).abs() < 1e-3) st.y = to;
-          }
-          switch (st.phase) {
-            case 1:
-              st.y += dt / attack;
-              if (st.y >= 1.0) {
-                st.y = 1.0;
-                st.phase = 2;
-              }
-            case 2:
-              fall(sustain, decay);
-              if (st.y == sustain) st.phase = sustain > 0 ? 3 : 0;
-            case 3:
-              st.y = sustain;
-            case 4:
-              fall(0.0, release);
-              if (st.y == 0.0) st.phase = 0;
-            default:
-              break;
-          }
-          y = st.y * st.peak;
-        case FilterKind.hold:
-          if (x >= st.y) {
-            st.y = x;
-            st.v = 0;
-          } else {
-            st.v += dt;
-            if (st.v >= f.a) {
-              st.y = x;
-              st.v = 0;
-            }
-          }
-          y = st.y;
-        case FilterKind.debounce:
-          if ((x - st.prev).abs() > 1e-9) {
-            st.prev = x;
-            st.v = 0;
-          } else {
-            st.v += dt;
-          }
-          if (st.v >= f.a) st.y = x;
-          y = st.y;
-        case FilterKind.autoReturn:
-          if ((x - f.b).abs() <= 1e-9) {
-            st.high = false;
-            st.v = 0;
-            y = x;
-          } else {
-            if (!st.high) st.v += dt;
-            if (st.v >= f.a) st.high = true;
-            y = st.high ? f.b : x;
-          }
-        case FilterKind.toggle:
-          final above = x > f.a;
-          if (above && !st.high) st.v = st.v > 0.5 ? 0.0 : 1.0;
-          st.high = above;
-          y = st.v;
-        case FilterKind.speed:
-          final rate = dt > 0 ? (x - st.prev).abs() / dt : 0.0;
-          st.prev = x;
-          st.y = _toward(dt, st.y, clampD(rate / a, 0, 1), b);
-          y = st.y;
-      }
-      if (!y.isFinite) y = x;
-      stageOut[i] = y;
-    }
-    _fresh = false;
+    final y = _chain.step([
+      for (final f in filters)
+        PxsFilterStage(
+          f.kind.core,
+          enabled: f.enabled,
+          a: f.a,
+          b: f.b,
+          c: f.c,
+          d: f.d,
+          op: f.op.core,
+          curve: [for (final k in f.curve) _coreKey(k)],
+        ),
+    ], dt);
+    stageOut = _chain.stageOutputs;
     return y;
   }
+
+  /// Its native chain is freed now (otherwise when it is collected).
+  void dispose() => _chain.dispose();
 }
 
 class _Run {
@@ -747,7 +388,12 @@ class FilterRunner {
 
   bool get active => _runs.values.any((r) => r.live);
 
-  void forget(int id) => _runs.remove(id);
+  void forget(int id) => _runs.remove(id)?.processor.dispose();
 
-  void clear() => _runs.clear();
+  void clear() {
+    for (final r in _runs.values) {
+      r.processor.dispose();
+    }
+    _runs.clear();
+  }
 }
