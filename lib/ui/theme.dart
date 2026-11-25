@@ -1,4 +1,4 @@
-// The look of Kadran: graphite, one accent, soft glows. The same tokens as Kadran for desktop (so a page looks
+// The look of OSCQontrol: graphite, one accent, soft glows. The same tokens as the desktop application (so a page looks
 // the same on every screen), with iOS manners: big radii, frosted bars, haptics.
 import 'dart:ui' as ui;
 

@@ -43,7 +43,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (mounted) unawaited(showPaywall(context, app));
       };
     });
-    final sheet = kDebugMode ? Platform.environment['KADRAN_SHEET'] : null;
+    final sheet = kDebugMode ? Platform.environment['OSCQONTROL_SHEET'] : null;
     if (sheet != null) {
       Future<void>.delayed(const Duration(milliseconds: 2500), () {
         if (!mounted) return;

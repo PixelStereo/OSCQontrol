@@ -7,7 +7,7 @@ import 'package:pxs_flutter/pxs_flutter.dart' show Pxs;
 
 import 'debug.dart';
 import 'state/app_state.dart';
-import 'state/kadran_device.dart';
+import 'state/oscqontrol_device.dart';
 import 'state/pro.dart';
 import 'ui/scope.dart';
 import 'ui/shell.dart';
@@ -28,7 +28,7 @@ Future<void> main() async {
   await pro.load();
   final app = AppState(pro: pro);
   await app.load();
-  final self = KadranDevice(app);
+  final self = OSCQontrolDevice(app);
   app.devices.isSelf = self.isSelf;
   void syncSelf() {
     if (app.prefs.deviceOn && !self.running) {
@@ -47,12 +47,12 @@ Future<void> main() async {
   app.addListener(syncSelf);
   syncSelf();
   unawaited(app.devices.startSearch());
-  runApp(KadranApp(app: app));
+  runApp(OSCQontrolApp(app: app));
   unawaited(debugSetup(app));
 }
 
-class KadranApp extends StatelessWidget {
-  const KadranApp({super.key, required this.app});
+class OSCQontrolApp extends StatelessWidget {
+  const OSCQontrolApp({super.key, required this.app});
 
   final AppState app;
 

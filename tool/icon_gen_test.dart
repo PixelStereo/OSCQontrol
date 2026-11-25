@@ -1,4 +1,4 @@
-// Draws the app icon (the Kadran dial) as a 1024 x 1024 image: flutter test tool/icon_gen_test.dart --update-goldens
+// Draws the app icon (the OSCQontrol dial) as a 1024 x 1024 image: flutter test tool/icon_gen_test.dart --update-goldens
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 

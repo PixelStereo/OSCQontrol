@@ -12,14 +12,14 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Kadran interface</string>
+			<string>OSCQontrol interface</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>fr.pixelstereo.kadran.interface</string>
+				<string>fr.pixelstereo.oscqontrol.interface</string>
 			</array>
 		</dict>
 	</array>
@@ -51,7 +51,7 @@
 		<string>_osc._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Kadran talks to the OSC and OSCQuery devices of your local network (lighting, video and audio software, controllers).</string>
+	<string>OSCQontrol talks to the OSC and OSCQuery devices of your local network (lighting, video and audio software, controllers).</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -107,18 +107,18 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Kadran interface</string>
+			<string>OSCQontrol interface</string>
 			<key>UTTypeIdentifier</key>
-			<string>fr.pixelstereo.kadran.interface</string>
+			<string>fr.pixelstereo.oscqontrol.interface</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
 				<array>
-					<string>kadran</string>
+					<string>oscqontrol</string>
 				</array>
 				<key>public.mime-type</key>
 				<array>
-					<string>application/x-kadran</string>
+					<string>application/x-oscqontrol</string>
 				</array>
 			</dict>
 		</dict>

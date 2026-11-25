@@ -60,6 +60,6 @@
       "port": 8010
     }
   ],
-  "format": "kadran",
+  "format": "oscqontrol",
   "version": 1
 }

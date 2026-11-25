@@ -37,7 +37,7 @@ class Engine {
   final Stopwatch _clock = Stopwatch();
   int _frame = 0;
 
-  /// Tells a listener (the Kadran device) that an own value was set from the page.
+  /// Tells a listener (the OSCQontrol device) that an own value was set from the page.
   void Function(Control c)? onControlSet;
 
   ValueNotifier<int> notifierOf(int id) =>
@@ -317,7 +317,7 @@ class Engine {
     }
   }
 
-  /// A value that comes from outside (Kadran's own OSC device): set as if by hand.
+  /// A value that comes from outside (OSCQontrol's own OSC device): set as if by hand.
   void external(Control c, List<double> nums) {
     // from the network: nothing to tell the hand
     if (!store.isActive(c)) return;

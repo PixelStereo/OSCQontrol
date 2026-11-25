@@ -28,7 +28,7 @@ class FakeStore implements ProStore {
 
 void main() {
   late Directory dir;
-  setUp(() => dir = Directory.systemTemp.createTempSync('kadran_pro'));
+  setUp(() => dir = Directory.systemTemp.createTempSync('oscqontrol_pro'));
   tearDown(() => dir.deleteSync(recursive: true));
 
   Future<(AppState, ProState, int)> free() async {

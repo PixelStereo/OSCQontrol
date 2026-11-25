@@ -67,13 +67,13 @@ Future<void> showMainMenu(BuildContext context, AppState app) async {
     (
       Icons.folder_open_rounded,
       'Open…',
-      'A .kadran file',
+      'A .oscqontrol file',
       () => openInterface(context, app),
     ),
     (
       Icons.ios_share_rounded,
       'Share or save…',
-      'Send this interface as a .kadran file',
+      'Send this interface as a .oscqontrol file',
       () => shareInterface(context, app),
     ),
     if (app.editing)
@@ -91,7 +91,7 @@ Future<void> showMainMenu(BuildContext context, AppState app) async {
     ),
     (
       Icons.info_outline_rounded,
-      'About Kadran',
+      'About OSCQontrol',
       null,
       () => showAbout(context),
     ),
@@ -485,7 +485,7 @@ class _PrefsSheetState extends State<_PrefsSheet> {
         const Divider(height: 28),
         SwitchListTile(
           title: const Text('Keep the screen awake'),
-          subtitle: const Text('While Kadran is open'),
+          subtitle: const Text('While OSCQontrol is open'),
           value: p.keepAwake,
           onChanged: (v) {
             p.keepAwake = v;
@@ -507,7 +507,9 @@ class _PrefsSheetState extends State<_PrefsSheet> {
           title: const Text('Be an OSCQuery device'),
           subtitle: Text(
             widget.app.selfHttp == 0
-                ? 'Other software can find Kadran and drive its pages and controls'
+                ? 'Other software can find OSCQontrol and drive its pages and controls'
+                : widget.app.selfAnnounceError.isNotEmpty
+                ? 'Not announced on the network: ${widget.app.selfAnnounceError}. Allow OSCQontrol to use the local network in Settings.'
                 : '${widget.app.selfName} · UDP ${widget.app.selfOsc} · HTTP ${widget.app.selfHttp}',
           ),
           value: p.deviceOn,
@@ -563,7 +565,7 @@ Future<void> showAbout(BuildContext context) => _sheet<void>(
         Text('Version $kVersion', style: K.caption(size: 13)),
         const SizedBox(height: 14),
         Text(
-          'Explore the OSCQuery devices of your network and play them on a page of touch controls. A Pixel Stereo application, the same as Kadran for desktop, for iPhone and iPad.',
+          'Explore the OSCQuery devices of your network and play them on a page of touch controls. A Pixel Stereo application, the same as the desktop application, for iPhone and iPad.',
           textAlign: TextAlign.center,
           style: K.label(size: 15, color: K.dim, weight: FontWeight.w400),
         ),
@@ -581,7 +583,7 @@ Future<void> showAbout(BuildContext context) => _sheet<void>(
 
 Future<void> openInterface(BuildContext context, AppState app) async {
   try {
-    final f = await FilePicker.pickFile(dialogTitle: 'Open a Kadran interface');
+    final f = await FilePicker.pickFile(dialogTitle: 'Open a OSCQontrol interface');
     if (f == null) return;
     final bytes = await f.readAsBytes();
     final o = mapOf(jsonDecode(utf8.decode(bytes)));
@@ -609,14 +611,14 @@ Future<void> shareInterface(BuildContext context, AppState app) async {
     final names = app.store.activeView.isEmpty
         ? 'Interface'
         : app.store.activeView.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_');
-    final file = File('${dir.path}/$names.kadran');
+    final file = File('${dir.path}/$names.oscqontrol');
     await file.writeAsString(app.exportText());
     if (!context.mounted) return;
     final box = context.findRenderObject() as RenderBox?;
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/json')],
-        subject: 'Kadran interface',
+        subject: 'OSCQontrol interface',
         sharePositionOrigin: box == null
             ? null
             : box.localToGlobal(Offset.zero) & box.size,

@@ -1,4 +1,4 @@
-// The filters of a tile (the interaction filters of Pixel Stereo, as Kadran for desktop has them): what a slider or
+// The filters of a tile (the interaction filters of Pixel Stereo, as the desktop application has them): what a slider or
 // a switch sends goes through its stages in their order, each on or off. The chain works on the tile's range as 0..1.
 // A stage that moves by itself (Average, Damper, Delay, Hold...) goes on after the operator let go: step() is called every frame.
 import 'dart:convert';

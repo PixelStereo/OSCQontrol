@@ -1,12 +1,12 @@
-// Kadran as an OSCQuery device itself, like every Pixel Stereo application: other software (Companion, QLab, a script,
-// another Kadran) finds it on the network and drives it.
-//   /kadran/page                  the page shown (1, 2, 3...), read and written
-//   /kadran/pages/next, prev      the page after, the page before
-//   /kadran/pages/<name>          show that page (one per page)
-//   /kadran/view                  the view shown (its name), read and written
-//   /kadran/views/next, prev      the view after, the view before
-//   /kadran/views/<name>          show that view (one per view)
-//   /kadran/controls/<page>/<key> the value of a widget: a slider (f), a switch (T), a choice (s), a button (an action), an XY pad (ff).
+// OSCQontrol as an OSCQuery device itself, like every Pixel Stereo application: other software (Companion, QLab, a script,
+// another OSCQontrol) finds it on the network and drives it.
+//   /oscqontrol/page                  the page shown (1, 2, 3...), read and written
+//   /oscqontrol/pages/next, prev      the page after, the page before
+//   /oscqontrol/pages/<name>          show that page (one per page)
+//   /oscqontrol/view                  the view shown (its name), read and written
+//   /oscqontrol/views/next, prev      the view after, the view before
+//   /oscqontrol/views/<name>          show that view (one per view)
+//   /oscqontrol/controls/<page>/<key> the value of a widget: a slider (f), a switch (T), a choice (s), a button (an action), an XY pad (ff).
 //                                 Written, it goes to the device the widget shows; read, it is what the widget shows
 import 'dart:async';
 import 'dart:io';
@@ -19,10 +19,10 @@ import '../core/control.dart';
 import '../core/layout.dart';
 import 'app_state.dart';
 
-/// Kadran's own device: a pxs-core tree (the nodes, what a client is told of them, how OSC is applied to them) served by pxs-flutter (the
+/// OSCQontrol's own device: a pxs-core tree (the nodes, what a client is told of them, how OSC is applied to them) served by pxs-flutter (the
 /// sockets and Bonjour). Every value is read from the app when asked: nothing is kept here.
-class KadranDevice {
-  KadranDevice(this.app) : name = _deviceName(), tree = PxsTree() {
+class OSCQontrolDevice {
+  OSCQontrolDevice(this.app) : name = _deviceName(), tree = PxsTree() {
     service = PxsOscQueryService(tree, name: name);
   }
 
@@ -50,7 +50,7 @@ class KadranDevice {
   int get httpPort => service.httpPort;
   int get oscPort => service.oscPort;
 
-  /// Is this service of the network Kadran itself?
+  /// Is this service of the network OSCQontrol itself?
   bool isSelf(PxsFoundService s) => s.oscQuery
       ? (s.name == (service.announcedName ?? name) ||
             (s.port == httpPort && httpPort != 0))
@@ -69,12 +69,13 @@ class KadranDevice {
       app.selfName = name;
       app.selfHttp = service.httpPort;
       app.selfOsc = service.oscPort;
+      app.selfAnnounceError = service.advertiseError ?? '';
       app.setPrefs(app.prefs);
       app.addListener(_changed);
       app.store.addListener(_changed);
       _build();
     } on Object catch (e) {
-      debugPrint('Kadran device: not started ($e)');
+      debugPrint('OSCQontrol device: not started ($e)');
       await service.stop();
     }
   }
@@ -90,8 +91,9 @@ class KadranDevice {
     }
     _watching.clear();
     await service.stop();
-    tree.remove('/kadran');
+    tree.remove('/oscqontrol');
     app.selfHttp = app.selfOsc = 0;
+    app.selfAnnounceError = '';
     app.setPrefs(app.prefs);
   }
 
@@ -142,10 +144,10 @@ class KadranDevice {
     }
     _watching.clear();
     _paths.clear();
-    tree.remove('/kadran');
+    tree.remove('/oscqontrol');
     final pages = app.pages;
     tree.addNode(
-      '/kadran/page',
+      '/oscqontrol/page',
       'i',
       description: 'The page shown',
       min: [1],
@@ -160,16 +162,16 @@ class KadranDevice {
         return true;
       },
     );
-    _action('/kadran/pages/next', 'The next page', () => _step(1));
-    _action('/kadran/pages/prev', 'The previous page', () => _step(-1));
+    _action('/oscqontrol/pages/next', 'The next page', () => _step(1));
+    _action('/oscqontrol/pages/prev', 'The previous page', () => _step(-1));
     final taken = <String>{'next', 'prev'};
     for (final p in pages) {
       final key = _unique(slug(p.name), taken);
-      _action('/kadran/pages/$key', 'Show ${p.name}', () => app.showPage(p.id));
+      _action('/oscqontrol/pages/$key', 'Show ${p.name}', () => app.showPage(p.id));
     }
     final names = app.store.viewNames;
     tree.addNode(
-      '/kadran/view',
+      '/oscqontrol/view',
       's',
       description: 'The view shown',
       vals: names,
@@ -180,13 +182,13 @@ class KadranDevice {
         return true;
       },
     );
-    _action('/kadran/views/next', 'The next view', () => _stepView(1));
-    _action('/kadran/views/prev', 'The previous view', () => _stepView(-1));
+    _action('/oscqontrol/views/next', 'The next view', () => _stepView(1));
+    _action('/oscqontrol/views/prev', 'The previous view', () => _stepView(-1));
     final vtaken = <String>{'next', 'prev'};
     for (final n in names) {
       final key = _unique(slug(n), vtaken);
       _action(
-        '/kadran/views/$key',
+        '/oscqontrol/views/$key',
         'Show the view $n',
         () => app.store.recallView(n),
       );
@@ -201,7 +203,7 @@ class KadranDevice {
         c.key.isEmpty ? slug(c.name) : c.key,
         used.putIfAbsent(pageName, () => {}),
       );
-      final path = '/kadran/controls/$pageName/$key';
+      final path = '/oscqontrol/controls/$pageName/$key';
       _paths[path] = c.id;
       _addControl(path, c);
       void listener() => _pushControl(path, c.id);
@@ -374,7 +376,7 @@ class KadranDevice {
 
   /// The page and view shown, told to whoever listens.
   void _pump() {
-    tree.changed('/kadran/page');
-    tree.changed('/kadran/view');
+    tree.changed('/oscqontrol/page');
+    tree.changed('/oscqontrol/view');
   }
 }

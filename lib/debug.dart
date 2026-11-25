@@ -1,5 +1,5 @@
 // Debug builds only: set the app up from the environment, to look at a screen without touching it
-// (KADRAN_DEMO=1 builds a page from tool/fake_device.dart; KADRAN_EDIT=1, KADRAN_SELECT=<n> select the nth control).
+// (OSCQONTROL_DEMO=1 builds a page from tool/fake_device.dart; OSCQONTROL_EDIT=1, OSCQONTROL_SELECT=<n> select the nth control).
 import 'dart:async';
 import 'dart:io';
 
@@ -13,7 +13,7 @@ Future<void> debugSetup(AppState app) async {
   if (!kDebugMode) return;
   final env = Platform.environment;
   await Future<void>.delayed(const Duration(milliseconds: 600));
-  if (env['KADRAN_DEMO'] == '1') {
+  if (env['OSCQONTROL_DEMO'] == '1') {
     final id = app.devices.addDevice('Fake Media Server', '127.0.0.1', 5678);
     app.devices.device(id)?.online = true;
     app.devices.open(id);
@@ -47,9 +47,9 @@ Future<void> debugSetup(AppState app) async {
     app.store.newView('Opening');
     app.showPage(p1);
   }
-  if (env['KADRAN_EDIT'] == '1') {
+  if (env['OSCQONTROL_EDIT'] == '1') {
     app.setEditing(true);
-    final n = int.tryParse(env['KADRAN_SELECT'] ?? '');
+    final n = int.tryParse(env['OSCQONTROL_SELECT'] ?? '');
     if (n != null) {
       final items = app.store.controls
           .where((c) => c.group == app.pageId && c.kind != ControlKind.group)

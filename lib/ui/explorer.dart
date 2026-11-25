@@ -459,7 +459,7 @@ class _ExplorerState extends State<Explorer> {
           Text('Looking for devices…', style: K.label(size: 18)),
           const SizedBox(height: 8),
           Text(
-            'OSCQuery devices of your network appear here by themselves. Allow Kadran to use the local network when iOS asks. You can also add one by its address.',
+            'OSCQuery devices of your network appear here by themselves. Allow OSCQontrol to use the local network when iOS asks. You can also add one by its address.',
             textAlign: TextAlign.center,
             style: K.label(size: 14, color: K.dim, weight: FontWeight.w400),
           ),

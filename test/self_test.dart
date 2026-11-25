@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oscqontrol/core/control.dart';
 import 'package:oscqontrol/state/app_state.dart';
-import 'package:oscqontrol/state/kadran_device.dart';
+import 'package:oscqontrol/state/oscqontrol_device.dart';
 
 Future<void> until(bool Function() ok, {int ms = 4000}) async {
   final end = DateTime.now().add(Duration(milliseconds: ms));
@@ -16,7 +16,7 @@ Future<void> until(bool Function() ok, {int ms = 4000}) async {
 void main() {
   setUpAll(() => HttpOverrides.global = null);
 
-  test('Kadran drives itself through its own OSCQuery device', () async {
+  test('OSCQontrol drives itself through its own OSCQuery device', () async {
     final app = AppState();
     final p1 = app.store.addPage('One');
     final p2 = app.store.addPage('Two');
@@ -28,7 +28,7 @@ void main() {
     app.store.add(sw, page: p2);
     app.store.changed();
     app.pageId = p1;
-    final self = KadranDevice(app);
+    final self = OSCQontrolDevice(app);
     await self.start();
     addTearDown(() async {
       await self.stop();
@@ -41,32 +41,32 @@ void main() {
     other.devices.open(id);
     await until(() => other.devices.device(id)!.ready);
 
-    expect(other.devices.info(id, '/kadran/page'), isNotNull);
-    expect(other.devices.info(id, '/kadran/controls/one/master')!.max, 1);
+    expect(other.devices.info(id, '/oscqontrol/page'), isNotNull);
+    expect(other.devices.info(id, '/oscqontrol/controls/one/master')!.max, 1);
     expect(
-      other.devices.number(id, '/kadran/controls/one/master'),
+      other.devices.number(id, '/oscqontrol/controls/one/master'),
       closeTo(0.25, 1e-9),
     );
-    expect(other.devices.node(id, '/kadran/controls/two/lamp')!.type, 'T');
+    expect(other.devices.node(id, '/oscqontrol/controls/two/lamp')!.type, 'T');
 
-    // another Kadran sets the fader
-    other.devices.write(id, '/kadran/controls/one/master', [0.8]);
+    // another OSCQontrol sets the fader
+    other.devices.write(id, '/oscqontrol/controls/one/master', [0.8]);
     await until(() => (app.engine.raw(fader).first - 0.8).abs() < 1e-6);
 
     // and changes the page
-    other.devices.write(id, '/kadran/page', [2]);
+    other.devices.write(id, '/oscqontrol/page', [2]);
     await until(() => app.pageId == p2);
 
     // what is done on the page is told back
-    other.devices.listen(id, '/kadran/controls/one/master');
+    other.devices.listen(id, '/oscqontrol/controls/one/master');
     app.engine.set(fader, 0.4);
     await until(
       () =>
-          (other.devices.number(id, '/kadran/controls/one/master') ?? 0) == 0.4,
+          (other.devices.number(id, '/oscqontrol/controls/one/master') ?? 0) == 0.4,
     );
 
     // the next page
-    other.devices.write(id, '/kadran/pages/next', const [null]);
+    other.devices.write(id, '/oscqontrol/pages/next', const [null]);
     await until(() => app.pageId == p1);
   });
 }

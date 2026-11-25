@@ -1,5 +1,5 @@
-// Kadran as a whole: the devices, the page, the engine that plays it, what the operator has selected, the
-// preferences, and the interface kept between launches (and opened from / saved to a .kadran file).
+// OSCQontrol as a whole: the devices, the page, the engine that plays it, what the operator has selected, the
+// preferences, and the interface kept between launches (and opened from / saved to a .oscqontrol file).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -170,9 +170,11 @@ class AppState extends ChangeNotifier {
   int pageId = 0; // the page shown (a top-level group's id; 0: the controls that are on no page)
   final Set<int> selected = {};
   List<Control> clipboard = [];
-  // Kadran's own OSCQuery device (kadran_device.dart tells)
+  // OSCQontrol's own OSCQuery device (oscqontrol_device.dart tells)
   String selfName = '';
   int selfHttp = 0, selfOsc = 0;
+  /// Why the device is not announced on the network (Bonjour refused it), empty when it is, or when it is not running.
+  String selfAnnounceError = '';
 
   /// What to do when the app comes back to the front (the network may have changed).
   final List<Future<void> Function()> resumeHooks = [];
@@ -867,7 +869,7 @@ class AppState extends ChangeNotifier {
       }
     }
     return {
-      'format': 'kadran',
+      'format': 'oscqontrol',
       'version': 1,
       'devices': [for (final id in devs) ?devices.device(id)?.toJson()],
       'controls': [for (final c in controls) c.toJson()],
@@ -884,9 +886,9 @@ class AppState extends ChangeNotifier {
     return o;
   }
 
-  /// Controls of a document, their devices made here. null: it is not a Kadran interface.
+  /// Controls of a document, their devices made here. null: it is not a OSCQontrol interface.
   (List<Control>, List<int>)? _parse(Json o, Map<int, int> scopes) {
-    if (strOf(o['format']) != 'kadran') return null;
+    if (strOf(o['format']) != 'oscqontrol') return null;
     final list = listOf(o['controls']);
     if (list.length > 5000) return null;
     for (final v in listOf(o['devices'])) {
@@ -930,7 +932,7 @@ class AppState extends ChangeNotifier {
   String? loadDocument(Json o) {
     final scopes = <int, int>{};
     final main = _parse(o, scopes);
-    if (main == null) return 'Not a Kadran interface';
+    if (main == null) return 'Not a OSCQontrol interface';
     final views = <ViewDoc>[];
     for (final v in listOf(o['views'])) {
       final d = mapOf(v);
@@ -967,7 +969,7 @@ class AppState extends ChangeNotifier {
   Future<File> _store() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    return _file ??= File('${dir.path}/last.kadran');
+    return _file ??= File('${dir.path}/last.oscqontrol');
   }
 
   void _scheduleSave() {
@@ -992,7 +994,7 @@ class AppState extends ChangeNotifier {
       await tmp.writeAsString(jsonEncode(doc), flush: true);
       await tmp.rename(f.path);
     } on Object catch (e) {
-      debugPrint('Kadran: could not save the interface: $e');
+      debugPrint('OSCQontrol: could not save the interface: $e');
     }
   }
 
@@ -1019,7 +1021,7 @@ class AppState extends ChangeNotifier {
         if (match != null) pageId = match.id;
       }
     } on Object catch (e) {
-      debugPrint('Kadran: could not read the last interface: $e');
+      debugPrint('OSCQontrol: could not read the last interface: $e');
     }
     if (store.controls.isEmpty && store.views.isEmpty) {
       final p = store.addPage('Page 1');

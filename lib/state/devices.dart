@@ -1,4 +1,4 @@
-// The devices Kadran talks to: OSCQuery ones (found on the network or typed in, a client each) and plain OSC ones
+// The devices OSCQontrol talks to: OSCQuery ones (found on the network or typed in, a client each) and plain OSC ones
 // (an address and a UDP port; the addresses they take are declared by hand).
 import 'dart:async';
 import 'dart:convert';

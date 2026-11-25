@@ -144,7 +144,7 @@ class ProState extends ChangeNotifier {
         owned = o is Map && o['pro'] == true;
       }
     } on Object catch (e) {
-      debugPrint('Kadran: could not read the purchase: $e');
+      debugPrint('OSCQontrol: could not read the purchase: $e');
     }
     notifyListeners();
     unawaited(refreshPrice());
@@ -170,7 +170,7 @@ class ProState extends ChangeNotifier {
           flush: true,
         );
       } on Object catch (e) {
-        debugPrint('Kadran: could not keep the purchase: $e');
+        debugPrint('OSCQontrol: could not keep the purchase: $e');
       }
     }());
   }

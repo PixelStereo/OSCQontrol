@@ -1,4 +1,4 @@
-// Small helpers to read JSON the way Kadran's C++ side does: a wrong type gives the fallback, never an exception.
+// Small helpers to read JSON the way the desktop application's C++ side does: a wrong type gives the fallback, never an exception.
 import 'dart:math' as math;
 
 typedef Json = Map<String, dynamic>;
@@ -13,7 +13,7 @@ bool boolOf(Object? v, bool fallback) => v is bool ? v : fallback;
 
 String strOf(Object? v, [String fallback = '']) => v is String ? v : fallback;
 
-/// Ids are written as decimal strings in `.kadran` files (64 bit in C++).
+/// Ids are written as decimal strings in `.oscqontrol` files (64 bit in C++).
 int idOf(Object? v) {
   if (v is String) return int.tryParse(v) ?? 0;
   if (v is num && v.isFinite) return v.truncate();

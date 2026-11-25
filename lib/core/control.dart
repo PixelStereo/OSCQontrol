@@ -1,6 +1,6 @@
 // A control: a value the operator makes (a slider, a switch, a selector, a button, a color, an envelope, a row of
 // sliders, a pad with several points) or a view of a parameter of a device, shown on a page. The model and its JSON
-// are the same as Kadran for desktop's (pxs::controls::Control), so an interface file opens on either.
+// are the same as the desktop application's (pxs::controls::Control), so an interface file opens on either.
 import 'dart:math' as math;
 
 import 'json.dart';
@@ -372,7 +372,7 @@ class Control {
   /// A view: it shows the value, it does not set it.
   bool get isViewWidget => viewWidgets.contains(widgetName);
 
-  /// The size a new control of this widget takes (cells), as Kadran's preferences leave it.
+  /// The size a new control of this widget takes (cells), as the desktop application's preferences leave it.
   static (int, int) defaultSize(String widget, ControlKind kind) {
     if (kind == ControlKind.group) return (12, 1);
     switch (widget) {
@@ -536,7 +536,7 @@ class Control {
     return c;
   }
 
-  // ---- JSON (the .kadran document)
+  // ---- JSON (the .oscqontrol document)
 
   Json toJson() {
     final o = <String, dynamic>{

@@ -104,8 +104,8 @@ void main() {
   });
 
   group('Control', () {
-    test('a Kadran file keeps what it holds', () {
-      final text = File('test/fixtures/madmapper.kadran').readAsStringSync();
+    test('a OSCQontrol file keeps what it holds', () {
+      final text = File('test/fixtures/madmapper.oscqontrol').readAsStringSync();
       final o = mapOf(jsonDecode(text));
       final list = listOf(o['controls']);
       expect(list, isNotEmpty);
