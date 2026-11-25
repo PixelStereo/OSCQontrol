@@ -35,6 +35,7 @@ class OSCQontrolDevice {
   final Map<int, VoidCallback> _watching = {};
   final Map<String, int> _paths = {}; // node path -> control id
   bool _started = false;
+  Future<void>? _starting; // a start under way: a second one waits for it instead of racing it for the ports
 
   static String _deviceName() {
     var h = '';
@@ -56,8 +57,12 @@ class OSCQontrolDevice {
             (s.port == httpPort && httpPort != 0))
       : (s.port == oscPort && oscPort != 0);
 
-  Future<void> start() async {
-    if (_started) return;
+  Future<void> start() {
+    if (_started) return Future.value();
+    return _starting ??= _start().whenComplete(() => _starting = null);
+  }
+
+  Future<void> _start() async {
     try {
       try {
         await service.start(httpPort: 47802, oscPort: 47801);
@@ -81,8 +86,10 @@ class OSCQontrolDevice {
   }
 
   Future<void> stop() async {
+    await _starting;
     if (!_started) return;
     _started = false;
+    _signature = ''; // the nodes are removed below: the next start builds them again
     app.removeListener(_changed);
     app.store.removeListener(_changed);
     _rebuild?.cancel();
