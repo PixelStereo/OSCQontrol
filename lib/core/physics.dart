@@ -1,7 +1,7 @@
-// The physics of a control's numbers (Lemur's): one body per number, in the 0..1 of its range, that goes toward
+// The physics of a control's numbers, run by pxs-core (pxs/core/physics/physics.h): one body per number, in the 0..1 of its range, that goes toward
 // where the hand is (Interpolate) or is held to it by a spring and goes on by itself when the hand lets go
 // (Mass-Spring: attracted to the finger, then thrown or pulled back: friction, tension, the bounce on the walls).
-import 'dart:math' as math;
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsPhysics;
 
 import 'control.dart';
 import 'json.dart';
@@ -50,45 +50,27 @@ List<double> fromUnits(Control c, List<double> units) => [
     }(),
 ];
 
-/// One step of [dt] seconds. True while something still moves (or is held by the hand and not there yet).
-bool stepBody(Control c, Body b, double dt) {
-  var moving = false;
-  for (var i = 0; i < b.pos.length; i++) {
-    final p = physicsFor(c, i);
-    final t = b.target[i];
-    var u = b.pos[i], v = b.vel[i];
-    if (p.mode == Physics.none) {
-      u = t;
-      v = 0;
-    } else if (p.mode == Physics.interpolate) {
-      u += (t - u) * (1 - math.exp(-p.rate * dt));
-      v = 0;
-      if ((t - u).abs() < 5e-4) {
-        u = t;
-      } else {
-        moving = true;
-      }
-    } else {
-      final pull = b.holds(i) ? p.attraction : p.tension;
-      v += pull * (t - u) * dt;
-      v *= math.exp(-p.friction * dt);
-      u += v * dt;
-      if (u < 0) {
-        u = 0;
-        v = -v * p.wall;
-      }
-      if (u > 1) {
-        u = 1;
-        v = -v * p.wall;
-      }
-      if (v.abs() > 2e-3 || (pull > 0 && (t - u).abs() > 5e-4)) {
-        moving = true;
-      } else {
-        v = 0;
-      }
-    }
-    b.pos[i] = u;
-    b.vel[i] = v;
-  }
-  return moving;
-}
+/// One step of [dt] seconds, by pxs-core (each number by its own physics). True while something still moves (or is held by the hand and
+/// not there yet).
+bool stepBody(Control c, Body b, double dt) => PxsPhysics.step(
+  b.pos,
+  b.vel,
+  b.target,
+  [
+    for (var i = 0; i < b.pos.length; i++)
+      () {
+        final p = physicsFor(c, i);
+        return PxsPhysics(
+          mode: p.mode,
+          friction: p.friction,
+          attraction: p.attraction,
+          tension: p.tension,
+          wall: p.wall,
+          rate: p.rate,
+        );
+      }(),
+  ],
+  dt,
+  held: b.held,
+  hand: b.hand,
+);

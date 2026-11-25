@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsPhysics;
 
 import '../core/control.dart';
 import '../core/filters.dart';
@@ -39,8 +40,8 @@ Widget physicsFields(
         SliderRow(
           label: 'Speed',
           value: p.rate,
-          min: 0.5,
-          max: 60,
+          min: PxsPhysics.rateMin,
+          max: PxsPhysics.rateMax,
           format: (v) => '${v.toStringAsFixed(1)} /s',
           onChanged: (v) => edit((x) => x.rate = tidy(v, 1)),
         ),
@@ -49,7 +50,7 @@ Widget physicsFields(
           label: 'Attraction to the finger',
           value: p.attraction,
           min: 0,
-          max: 400,
+          max: PxsPhysics.attractionMax,
           format: (v) => v.round().toString(),
           onChanged: (v) => edit((x) => x.attraction = v.roundToDouble()),
         ),
@@ -57,7 +58,7 @@ Widget physicsFields(
           label: 'Tension (pulls back to where the finger was)',
           value: p.tension,
           min: 0,
-          max: 400,
+          max: PxsPhysics.tensionMax,
           format: (v) => v.round() == 0 ? 'Thrown' : v.round().toString(),
           onChanged: (v) => edit((x) => x.tension = v.roundToDouble()),
         ),
@@ -65,7 +66,7 @@ Widget physicsFields(
           label: 'Friction',
           value: p.friction,
           min: 0,
-          max: 30,
+          max: PxsPhysics.frictionMax,
           format: (v) => v.toStringAsFixed(1),
           onChanged: (v) => edit((x) => x.friction = tidy(v, 1)),
         ),
@@ -73,7 +74,7 @@ Widget physicsFields(
           label: 'Wall bounce',
           value: p.wall,
           min: 0,
-          max: 1,
+          max: PxsPhysics.wallMax,
           format: (v) => v.toStringAsFixed(2),
           onChanged: (v) => edit((x) => x.wall = tidy(v, 2)),
         ),
