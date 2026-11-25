@@ -1,4 +1,4 @@
-package com.pixelstereo.osckadran
+package com.pixelstereo.oscqontrol
 
 import io.flutter.embedding.android.FlutterActivity
 

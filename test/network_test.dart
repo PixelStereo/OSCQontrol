@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osckadran/core/control.dart';
-import 'package:osckadran/core/filters.dart';
-import 'package:osckadran/state/app_state.dart';
-import 'package:osckadran/state/devices.dart';
+import 'package:oscqontrol/core/control.dart';
+import 'package:oscqontrol/core/filters.dart';
+import 'package:oscqontrol/state/app_state.dart';
+import 'package:oscqontrol/state/devices.dart';
 
 import '../tool/fake_device.dart';
 

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osckadran/core/control.dart';
-import 'package:osckadran/state/app_state.dart';
-import 'package:osckadran/ui/scope.dart';
-import 'package:osckadran/ui/tile.dart';
+import 'package:oscqontrol/core/control.dart';
+import 'package:oscqontrol/state/app_state.dart';
+import 'package:oscqontrol/ui/scope.dart';
+import 'package:oscqontrol/ui/tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<(AppState, Control)> show(

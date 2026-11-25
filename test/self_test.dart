@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osckadran/core/control.dart';
-import 'package:osckadran/state/app_state.dart';
-import 'package:osckadran/state/kadran_device.dart';
+import 'package:oscqontrol/core/control.dart';
+import 'package:oscqontrol/state/app_state.dart';
+import 'package:oscqontrol/state/kadran_device.dart';
 
 Future<void> until(bool Function() ok, {int ms = 4000}) async {
   final end = DateTime.now().add(Duration(milliseconds: ms));
@@ -37,7 +37,7 @@ void main() {
 
     final other = AppState();
     addTearDown(() async => other.devices.shutdown());
-    final id = other.devices.addDevice('OSCKadran', '127.0.0.1', self.httpPort);
+    final id = other.devices.addDevice('OSCQontrol', '127.0.0.1', self.httpPort);
     other.devices.open(id);
     await until(() => other.devices.device(id)!.ready);
 

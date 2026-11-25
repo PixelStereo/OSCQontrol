@@ -35,7 +35,7 @@ flutter run
 
 ## Build et TestFlight
 
-Le workflow `iOS TestFlight` (`.github/workflows/ios-testflight.yml`) analyse, teste, signe, construit l'IPA et l'envoie sur TestFlight à chaque push sur `codex/mobile-foundation`. Secrets GitHub Actions : `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (contenu du `.p8`) et `CERTIFICATE_PRIVATE_KEY` (clé RSA PEM du certificat Apple Distribution). Identifiant de l'app : `com.pixelstereo.osckadran`.
+Le workflow `iOS TestFlight` (`.github/workflows/ios-testflight.yml`) analyse, teste, signe, construit l'IPA et l'envoie sur TestFlight à chaque push sur `codex/mobile-foundation`. Secrets GitHub Actions : `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (contenu du `.p8`) et `CERTIFICATE_PRIVATE_KEY` (clé RSA PEM du certificat Apple Distribution). Identifiant de l'app : `com.pixelstereo.oscqontrol`.
 
 Le workflow `Flutter builds` analyse, teste et compile l'APK Android de debug.
 
