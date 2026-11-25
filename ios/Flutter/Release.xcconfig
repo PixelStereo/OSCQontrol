@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+// Keep the global symbols of the executable: pxs-core is reached with dart:ffi (DynamicLibrary.process), which needs them exported.
+STRIP_STYLE = non-global
