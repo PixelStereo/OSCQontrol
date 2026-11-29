@@ -24,3 +24,4 @@ macos/
 # local overrides of the pxs packages
 pubspec_overrides.yaml
 .graphifyignore
+/graphify-out
