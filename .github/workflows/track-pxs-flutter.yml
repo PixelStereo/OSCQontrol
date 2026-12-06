@@ -1,8 +1,6 @@
 name: Track validated pxs-flutter commits
 
 on:
-  schedule:
-    - cron: '37 */6 * * *'
   workflow_dispatch:
   pull_request:
     paths:
