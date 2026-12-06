@@ -82,6 +82,7 @@ class PlatformProStore implements ProStore {
   @override
   Future<void> buy() async {
     final p = await _fetch();
+    if (_errors.isClosed) return;
     if (p == null) {
       _errors.add('The store is not reachable. Try again in a moment.');
       return;
@@ -121,6 +122,8 @@ class ProState extends ChangeNotifier {
   File? _file;
   StreamSubscription<bool>? _sub;
   StreamSubscription<String>? _errSub;
+  Timer? _restoreTimeout;
+  bool _disposed = false;
 
   bool owned = false;
   bool busy = false;
@@ -141,21 +144,26 @@ class ProState extends ChangeNotifier {
       final f = await _cache();
       if (await f.exists()) {
         final o = jsonDecode(await f.readAsString());
+        if (_disposed) return;
         owned = o is Map && o['pro'] == true;
       }
     } on Object catch (e) {
       debugPrint('OSCQontrol: could not read the purchase: $e');
     }
+    if (_disposed) return;
     notifyListeners();
     unawaited(refreshPrice());
   }
 
   Future<void> refreshPrice() async {
+    String? fetchedPrice;
     try {
-      price = await store.price();
+      fetchedPrice = await store.price();
     } on Object {
-      price = null;
+      fetchedPrice = null;
     }
+    if (_disposed) return;
+    price = fetchedPrice;
     notifyListeners();
   }
 
@@ -182,6 +190,7 @@ class ProState extends ChangeNotifier {
     try {
       await store.buy();
     } on Object catch (e) {
+      if (_disposed) return;
       error = '$e';
       busy = false;
       notifyListeners();
@@ -189,16 +198,20 @@ class ProState extends ChangeNotifier {
   }
 
   Future<void> restore() async {
+    _restoreTimeout?.cancel();
     error = null;
     busy = true;
     notifyListeners();
     try {
       await store.restore();
     } on Object catch (e) {
+      if (_disposed) return;
       error = '$e';
     }
+    if (_disposed) return;
     // a restore with nothing to restore sends nothing back
-    Timer(const Duration(seconds: 6), () {
+    _restoreTimeout?.cancel();
+    _restoreTimeout = Timer(const Duration(seconds: 6), () {
       if (busy) {
         busy = false;
         if (!owned) error = 'No purchase to restore on this account.';
@@ -210,6 +223,8 @@ class ProState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _restoreTimeout?.cancel();
     _sub?.cancel();
     _errSub?.cancel();
     store.dispose();

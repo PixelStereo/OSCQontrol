@@ -9,6 +9,9 @@ import 'package:oscqontrol/state/pro.dart';
 import 'package:oscqontrol/state/store.dart';
 
 class FakeStore implements ProStore {
+  FakeStore({this.pendingPrice});
+
+  final Future<String?>? pendingPrice;
   final _owned = StreamController<bool>.broadcast();
   final _errors = StreamController<String>.broadcast();
 
@@ -17,7 +20,7 @@ class FakeStore implements ProStore {
   @override
   Stream<String> get errors => _errors.stream;
   @override
-  Future<String?> price() async => '19,00 €';
+  Future<String?> price() => pendingPrice ?? Future.value('19,00 €');
   @override
   Future<void> buy() async => _owned.add(true);
   @override
@@ -48,6 +51,31 @@ void main() {
     for (final c in app.store.controls)
       if (!c.isGroup) c,
   ];
+
+  test('a price response after disposal is ignored', () async {
+    final response = Completer<String?>();
+    final pro = ProState(FakeStore(pendingPrice: response.future));
+    final refresh = pro.refreshPrice();
+
+    pro.dispose();
+    response.complete('19,00 €');
+
+    await refresh;
+    expect(pro.price, isNull);
+  });
+
+  test('a price failure after disposal is ignored', () async {
+    final response = Completer<String?>();
+    final pro = ProState(FakeStore(pendingPrice: response.future))
+      ..price = '19,00 €';
+    final refresh = pro.refreshPrice();
+
+    pro.dispose();
+    response.completeError(StateError('Store unavailable'));
+
+    await refresh;
+    expect(pro.price, '19,00 €');
+  });
 
   test('free: two widgets, the third asks for the unlock', () async {
     final (app, _, id) = await free();
