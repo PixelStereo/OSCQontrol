@@ -59,13 +59,20 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Read the locked pxs-flutter commit
+        id: pxs-flutter-pin
+        shell: bash
+        run: |
+          sha=$(awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
       # pxs-flutter is private, and a git dependency of pubspec does not bring its submodules: the iOS package builds pxs-core from
       # third_party/pxs-core, so it is fetched next to the app (submodules included) and the app depends on it by path, as OMTCam does
       - uses: actions/checkout@v4
         with:
           repository: PixelStereo/pxs-flutter
-          # pxs-flutter v0.3.0, matching pubspec.lock
-          ref: 415530056c5712cb944d5318cb678400bbd92cc1
+          ref: ${{ steps.pxs-flutter-pin.outputs.sha }}
           path: pxs-flutter
           submodules: recursive
           token: ${{ secrets.PXS_READ_TOKEN }}
