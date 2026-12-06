@@ -64,7 +64,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: PixelStereo/pxs-flutter
-          ref: v0.3.0
+          # pxs-flutter v0.3.0, matching pubspec.lock
+          ref: 415530056c5712cb944d5318cb678400bbd92cc1
           path: pxs-flutter
           submodules: recursive
           token: ${{ secrets.PXS_READ_TOKEN }}
