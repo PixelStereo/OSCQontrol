@@ -12,9 +12,18 @@ OSCQontrol sert sa page sur `http://<adresse de l'ordinateur>:47800/` (Préfére
 - `assets/web/controls.html` : la page, générée par `python3 tool/extract_web_page.py` à partir de pxs-qt (`src/controls/pxs/ControlsPage.h`). Ne pas la modifier à la main.
 - Pas encore portés : le catalogue de filtres de l'inspecteur, `edit` (réglages d'une tuile) et `physicsWidget`.
 
-## Version gratuite
+## Version gratuite et numéros de série
 
-Gratuite, une page tient **5 widgets** (`Store.freeWidgets`) ; un achat unique lève la limite, sur toutes les plateformes. iOS, macOS et Android passent par le store (`in_app_purchase`) ; Windows et Linux n'ont pas encore de moyen d'achat (`UnavailableProStore` : l'app reste à la limite gratuite).
+Gratuite, une page tient **5 widgets** (`Store.freeWidgets`) ; un achat unique lève la limite. iOS et Android passent par le store (`in_app_purchase`). Mac, Windows et Linux n'utilisent aucun store : un **numéro de série** signé (Ed25519), vérifié dans l'application sans serveur (paywall ou À propos).
+
+La clé privée reste chez toi, hors de tout dépôt, avec une copie : perdue, plus aucun numéro pour les applications déjà diffusées ; divulguée, n'importe qui peut en fabriquer.
+
+```sh
+dart run tool/licence.dart keygen ~/oscqontrol.licencekey            # une fois : écrit la clé publique dans lib/state/licence_key.dart, à committer
+dart run tool/licence.dart issue ~/oscqontrol.licencekey "Nom du client"
+```
+
+Le numéro porte le nom du client et la date ; il n'est pas lié à une machine. Le code étant public, ceci n'empêche pas quelqu'un de retirer la vérification et de recompiler.
 
 ## Ce que fait l'app
 

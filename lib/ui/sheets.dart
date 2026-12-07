@@ -13,6 +13,7 @@ import '../core/layout.dart';
 import '../net/web_server.dart' show WebServer;
 import '../state/app_state.dart';
 import 'dialogs.dart';
+import 'paywall.dart';
 import 'theme.dart';
 
 const kVersion = '1.0.0';
@@ -94,7 +95,7 @@ Future<void> showMainMenu(BuildContext context, AppState app) async {
       Icons.info_outline_rounded,
       'About OSCQontrol',
       null,
-      () => showAbout(context),
+      () => showAbout(context, app),
     ),
   ];
   final i = await showModalBottomSheet<int>(
@@ -569,7 +570,7 @@ class _PrefsSheetState extends State<_PrefsSheet> {
 
 // ---- about
 
-Future<void> showAbout(BuildContext context) => _sheet<void>(
+Future<void> showAbout(BuildContext context, AppState app) => _sheet<void>(
   context,
   (ctx) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
@@ -607,6 +608,20 @@ Future<void> showAbout(BuildContext context) => _sheet<void>(
           'GNU Affero General Public License v3.0',
           style: K.caption(size: 12),
         ),
+        if (app.pro?.bySerial ?? false) ...[
+          const SizedBox(height: 14),
+          if (app.pro!.licence case final licence?)
+            Text('Licensed to ${licence.holder}', style: K.label(size: 14))
+          else
+            KButton(
+              label: 'Enter a serial number',
+              size: 42,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showPaywall(context, app);
+              },
+            ),
+        ],
       ],
     ),
   ),
