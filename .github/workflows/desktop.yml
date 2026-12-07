@@ -32,9 +32,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
+        if: runner.arch != 'ARM64' || runner.os != 'Linux'
         with:
           channel: stable
           cache: true
+      # Flutter publishes no Linux arm64 SDK archive, so take the stable branch from git
+      # (the tags are needed for `flutter --version`, hence a blobless rather than shallow clone)
+      - name: Flutter SDK (Linux arm64)
+        if: runner.arch == 'ARM64' && runner.os == 'Linux'
+        run: |
+          git clone --branch stable --filter=blob:none https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
       - name: Linux build tools
         if: matrix.target == 'linux'
         run: |
