@@ -70,6 +70,7 @@ class Store extends ChangeNotifier {
 
   /// Call before a change. Changes with the same [key] within a second are one step (a slider dragged in the inspector).
   void checkpoint([String key = '']) {
+    if (_held) return;
     final now = DateTime.now();
     if (key.isNotEmpty &&
         key == _lastKey &&
@@ -82,6 +83,19 @@ class Store extends ChangeNotifier {
     _undo.add(_snapshot());
     if (_undo.length > _undoMax) _undo.removeAt(0);
     _redo.clear();
+  }
+
+  bool _held = false;
+
+  /// Everything [body] changes is one step to undo.
+  T oneStep<T>(T Function() body) {
+    checkpoint();
+    _held = true;
+    try {
+      return body();
+    } finally {
+      _held = false;
+    }
   }
 
   bool get canUndo => _undo.isNotEmpty;

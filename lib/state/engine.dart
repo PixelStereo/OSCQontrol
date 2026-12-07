@@ -152,6 +152,12 @@ class Engine {
   bool isPressed(int id) => _pressed.contains(id);
 
   List<double> raw(Control c) {
+    if (c.physTarget != 0) {
+      // a view of a physics setting of another control
+      final target = store.byId(c.physTarget);
+      final f = target == null ? null : physicsField(target, c.physKey);
+      return [f == null ? c.value : clampD(f.value, c.min, c.max)];
+    }
     switch (c.kind) {
       case ControlKind.slider:
       case ControlKind.toggle:
@@ -429,6 +435,13 @@ class Engine {
 
   void _routeSingle(Control c, double v) {
     final value = c.clamped(v);
+    if (c.physTarget != 0) {
+      final target = store.byId(c.physTarget);
+      if (target != null) physicsField(target, c.physKey)?.set(value);
+      c.value = value;
+      _own(c);
+      return;
+    }
     if (c.macro) {
       if (c.kind == ControlKind.button &&
           value < 0.5 &&

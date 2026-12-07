@@ -427,6 +427,23 @@ class DeviceManager extends ChangeNotifier {
     return true;
   }
 
+  /// false: no such number, or the maximum is not above the minimum.
+  bool setPointRange(int id, String path, double min, double max) {
+    final d = device(id);
+    if (d == null || d.kind != DeviceKind.osc || !(max > min)) return false;
+    for (final p in d.points) {
+      if (p.path != path || (p.type != 'f' && p.type != 'i')) continue;
+      p
+        ..min = min
+        ..max = max;
+      d.rebuild();
+      notifyListeners();
+      onTree?.call(id);
+      return true;
+    }
+    return false;
+  }
+
   bool removePoint(int id, String path, {bool Function(int, String)? used}) {
     final d = device(id);
     if (d == null || d.kind != DeviceKind.osc) return false;

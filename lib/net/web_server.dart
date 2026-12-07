@@ -1,6 +1,10 @@
 // The page of controls, served to any browser of the network (a phone, a tablet, another computer): the same page the Pixel Stereo
 // desktop applications serve (assets/web/controls.html, made by tool/extract_web_page.py), live both ways over a WebSocket.
 //
+// Two pages: the controls alone at /control, and at / the front page (assets/web/shell.html: the devices and their
+// namespaces beside the controls page, the file, the preferences; web_shell.dart). The front page manages the application:
+// it is answered on this computer, and on another one only when a code is set.
+//
 // What it is, and is not: it shows the controls of the app and moves them, through the same engine as a finger on the screen (so the
 // free limit, the locked tiles, the filters and the physics hold here too). It asks a code (the "PIN": 4 to 32 letters or digits, or
 // none), compared in constant time; a machine that gets it wrong eight times is refused for a minute. A WebSocket is accepted only from
@@ -8,12 +12,14 @@
 // encryption: the PIN and the values cross the network in clear, as OSC does.
 //
 // Protocol (text frames, JSON), the one of pxs-qt's controls server (src/controls/pxs/Server.h):
-//   GET /              the page            GET /info   {"pin":true|false}            GET /ws?pin=<PIN>   upgrade to a WebSocket
+//   GET /              the front page      GET /control   the controls page      GET /info   {"pin":true|false}            GET /ws?pin=<PIN>   upgrade to a WebSocket
 //   server -> {"t":"controls", ..., "list":[wire of each control]}   at connection, and when a control is added, removed or shaped
 //   server -> {"t":"values","v":{"<id>":<number>|[numbers]}}         what changed          {"t":"page","id":".."}  the page shown
 //   client -> {"t":"set","id":..,"v":n} {"t":"point","id":..,"xy":[x,y]} {"t":"points"|"multi"|"adsr","id":..,"v":[..]} {"t":"color","id":..,"rgb":[..]}
 //             {"t":"rel","id":..,"i":ball}   {"t":"reset","id":..}   {"t":"showPage","id":..}   {"t":"undo"} {"t":"redo"}
-//             {"t":"layout","items":{"<id>":{"x","y","w","h"}}}   {"t":"remove","id":..|"ids":[..]}   {"t":"copy"|"cut","ids":[..]} {"t":"paste"}
+//             {"t":"layout","items":{"<id>":{"x","y","w","h"}}}   {"t":"remove","id":..|"ids":[..]}   {"t":"copy"|"cut","ids":[..]} {"t":"paste","page":..}
+//             {"t":"edit","id":..,"props":{…}}   {"t":"physicsWidget","id":..,"key":..}   {"t":"watch","id":..}   {"t":"drop","data":..}
+//   front page -> {"t":"hello"} then what web_shell.dart takes
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,7 +29,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/control.dart';
+import '../core/json.dart';
 import '../state/app_state.dart';
+import 'web_edit.dart';
+import 'web_shell.dart';
 
 /// The port the page is on by default: a stable address (a bookmark, a tablet). 47801 and 47802 are the OSC and OSCQuery of the app.
 const defaultWebPort = 47800;
@@ -138,19 +147,34 @@ class _Client {
   double budget = 300; // messages it may still send: 300 a second
   final Map<int, int> held =
       {}; // control id -> when it was last moved by this hand (ms)
+  bool local = false; // it is on this computer
+  bool shell = false; // a front page: told of the devices, not of the controls
+  int watch = 0; // the tile whose filters it shows
+  String watched = '';
+  String devices = '';
+  final Map<int, String> trees =
+      {}; // device id -> the form of its tree last sent
 }
 
+typedef _Page = ({String html, String csp});
+
 class WebServer extends ChangeNotifier {
-  WebServer(this.app);
+  WebServer(this.app, {bool Function(InternetAddress from)? isLocal})
+    : _isLocal = isLocal ?? _loopback;
 
   final AppState app;
+  final bool Function(InternetAddress from) _isLocal;
+  late final WebShell _shell = WebShell(app);
+
+  static bool _loopback(InternetAddress a) =>
+      a.isLoopback ||
+      a.address.startsWith('::ffff:127.'); // IPv4 on a dual-stack socket
   HttpServer? _http;
   Timer? _timer;
   final Set<_Client> _clients = {};
   final Map<String, ({int wrong, DateTime until})> _guards = {};
   String _pin = '';
-  late String _html;
-  late String _csp;
+  late _Page _front, _controls;
   int _page = 0;
   String status = 'The web page is off';
 
@@ -186,25 +210,42 @@ class WebServer extends ChangeNotifier {
     if (host == 'localhost' || host.endsWith('.local')) {
       return RegExp(r'^[a-z0-9.-]+$').hasMatch(host);
     }
-    return RegExp(r'^[a-z0-9-]+$').hasMatch(host); // one label: not a public domain
+    return RegExp(r'^[a-z0-9-]+$')
+        .hasMatch(host); // one label: not a public domain
   }
 
   static String _hash(String s) =>
       "'sha256-${base64.encode(sha256.convert(utf8.encode(s)).bytes)}'";
 
-  Future<void> _loadPage() async {
-    final raw = await rootBundle.loadString('assets/web/controls.html');
-    _html = raw.replaceFirst('@title', 'OSCQontrol');
+  /// A page and the policy that lets only its own script and style run.
+  static Future<_Page> _load(String asset, String more) async {
+    final raw = await rootBundle.loadString(asset);
+    final html = raw.replaceFirst('@title', 'OSCQontrol');
     String between(String open, String close) {
-      final a = _html.indexOf(open) + open.length;
-      return _html.substring(a, _html.indexOf(close, a));
+      final a = html.indexOf(open) + open.length;
+      return html.substring(a, html.indexOf(close, a));
     }
 
     final style = between('<style>', '</style>');
     final script = between('<script>', '</script>');
-    _csp =
-        "default-src 'none'; script-src ${_hash(script)}; style-src ${_hash(style)}; "
-        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    return (
+      html: html,
+      csp:
+          "default-src 'none'; script-src ${_hash(script)}; style-src ${_hash(style)}; "
+          "connect-src 'self'; base-uri 'none'; form-action 'none'; $more",
+    );
+  }
+
+  Future<void> _loadPages() async {
+    // the front page frames the controls page, and nothing else frames either
+    _front = await _load(
+      'assets/web/shell.html',
+      "frame-src 'self'; frame-ancestors 'none'",
+    );
+    _controls = await _load(
+      'assets/web/controls.html',
+      "frame-ancestors 'self'",
+    );
   }
 
   /// Starts serving. [pin] empty: no code. False when the port is taken or the code is not valid ([status] says why).
@@ -216,7 +257,7 @@ class WebServer extends ChangeNotifier {
       return false;
     }
     try {
-      await _loadPage();
+      await _loadPages();
       _http = await HttpServer.bind(
         InternetAddress.anyIPv6,
         port,
@@ -260,11 +301,18 @@ class WebServer extends ChangeNotifier {
     'X-Frame-Options': 'DENY',
   };
 
-  void _reply(HttpRequest r, int status, String type, String body) {
+  void _reply(
+    HttpRequest r,
+    int status,
+    String type,
+    String body, {
+    bool framed = false,
+  }) {
     final h = r.response.headers;
     r.response.statusCode = status;
     h.contentType = ContentType.parse(type);
     _secure.forEach(h.set);
+    if (framed) h.set('X-Frame-Options', 'SAMEORIGIN');
     r.response.write(body);
     unawaited(r.response.close());
   }
@@ -295,8 +343,15 @@ class WebServer extends ChangeNotifier {
         );
       }
       if (path == '/' || path == '/control') {
-        r.response.headers.set('Content-Security-Policy', _csp);
-        return _reply(r, 200, 'text/html; charset=utf-8', _html);
+        final page = path == '/' ? _front : _controls;
+        r.response.headers.set('Content-Security-Policy', page.csp);
+        return _reply(
+          r,
+          200,
+          'text/html; charset=utf-8',
+          page.html,
+          framed: path == '/control',
+        );
       }
       _reply(r, 404, 'text/plain', 'Not Found');
     } on Object {
@@ -346,8 +401,10 @@ class WebServer extends ChangeNotifier {
     if (_clients.length >= 64) {
       return _reply(r, 429, 'text/plain', 'Too Many Requests');
     }
+    final from = r.connectionInfo?.remoteAddress;
     final socket = await WebSocketTransformer.upgrade(r);
-    final client = _Client(socket, null);
+    final client = _Client(socket, null)
+      ..local = from != null && _isLocal(from);
     _clients.add(client);
     notifyListeners();
     socket.listen(
@@ -367,6 +424,50 @@ class WebServer extends ChangeNotifier {
 
   // ---- what the page is told
 
+  late final Map<String, Object?> _catalog = filterCatalog();
+
+  void _send(_Client c, Map<String, Object?> message) =>
+      c.socket.add(jsonEncode(message));
+
+  /// To every front page.
+  void _say(String text) {
+    for (final c in _clients) {
+      if (c.shell) _send(c, {'t': 'say', 'text': text});
+    }
+  }
+
+  /// A front page: the devices and the namespaces that changed.
+  void _pushShell(_Client c, String devices) {
+    if (devices != c.devices) {
+      c.devices = devices;
+      c.socket.add(devices);
+    }
+    c.trees.removeWhere((id, _) => app.devices.device(id) == null);
+    for (final d in app.devices.devices) {
+      // a tree is only written out again when it changed
+      final form = '${identityHashCode(d.client)}:${d.treeRevision}:${d.ready}';
+      if (c.trees[d.id] == form) continue;
+      c.trees[d.id] = form;
+      final tree = _shell.treeMessage(d);
+      if (tree != null) _send(c, tree);
+    }
+  }
+
+  /// What the filters of the tile a page has open make of its value.
+  void _pushStages(_Client c) {
+    final trace = app.engine.filters.trace(c.watch);
+    if (trace == null) return;
+    final frame = jsonEncode({
+      't': 'stages',
+      'id': '${c.watch}',
+      'in': trace.$1,
+      'v': trace.$2,
+    });
+    if (frame == c.watched) return;
+    c.watched = frame;
+    c.socket.add(frame);
+  }
+
   void _sendControls(_Client c) {
     final list = app.store.controls;
     final msg = jsonEncode({
@@ -374,9 +475,10 @@ class WebServer extends ChangeNotifier {
       'title': 'OSCQontrol',
       'show': false,
       'sizes': app.prefs.sizes,
-      'inspector': 'always',
+      'inspector': app.prefs.inspectorAlways ? 'always' : 'onDemand',
+      'filters': _catalog,
       'nameParts': 2,
-      'sharedPage': true,
+      'sharedPage': app.prefs.sharedPages,
       'page': '${app.pageId}',
       'list': [for (final k in list) controlWire(app, k)],
     });
@@ -395,11 +497,16 @@ class WebServer extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (app.pageId != _page) {
       _page = app.pageId;
-      final frame = jsonEncode({'t': 'page', 'id': '$_page'});
-      for (final c in _clients) {
-        c.socket.add(frame);
+      if (app.prefs.sharedPages) {
+        final frame = jsonEncode({'t': 'page', 'id': '$_page'});
+        for (final c in _clients) {
+          if (!c.shell) c.socket.add(frame);
+        }
       }
     }
+    final devices = _clients.any((c) => c.shell)
+        ? jsonEncode(_shell.devicesMessage())
+        : '';
     for (final c in _clients.toList()) {
       c.budget = (c.budget + 15).clamp(0, 300).toDouble();
       // the hand is gone without a word (a lost connection): the control is let go
@@ -410,6 +517,11 @@ class WebServer extends ChangeNotifier {
           c.held.remove(id);
         }
       }
+      if (c.shell) {
+        _pushShell(c, devices);
+        continue;
+      }
+      if (c.watch != 0) _pushStages(c);
       if (c.revision != app.store.revision) {
         _sendControls(c);
         continue;
@@ -459,8 +571,61 @@ class WebServer extends ChangeNotifier {
     final id = idOf(o['id']);
     final k = id == 0 ? null : app.store.byId(id);
     switch (type) {
+      case 'hello':
+        if (!c.local && _pin.isEmpty) {
+          _send(c, {'t': 'locked'});
+        } else {
+          c.shell = true;
+          _send(c, _shell.prefsMessage());
+        }
+        return;
+    }
+    if (c.shell) {
+      // a front page has no controls of its own
+      if (type is String) {
+        final done = _shell.handle(
+          type,
+          mapOf(o),
+          reply: (m) => _send(c, m),
+          say: _say,
+        );
+        if (done && type == 'setPrefs') {
+          for (final other in _clients) {
+            if (other.shell) _send(other, _shell.prefsMessage());
+          }
+        }
+        if (done && type == 'open') c.trees.clear();
+      }
+      return;
+    }
+    switch (type) {
       case 'showPage':
-        if (id != 0) app.showPage(id);
+        if (id != 0 && app.prefs.sharedPages) app.showPage(id);
+      case 'edit':
+        if (k != null && o['props'] is Map) {
+          app.update(
+            k.id,
+            (t) => applyProps(t, mapOf(o['props'])),
+            coalesce: 'web',
+          );
+        }
+      case 'physicsWidget':
+        final key = o['key'];
+        if (k != null && key is String) app.addPhysics(k.id, key);
+      case 'watch':
+        c.watch = id;
+        c.watched = '';
+      case 'drop':
+        _shell.drop(
+          mapOf(o),
+          reply: (m) {
+            // the question goes to the front page that holds this one
+            for (final other in _clients) {
+              if (other.shell) _send(other, m);
+            }
+          },
+          say: _say,
+        );
       case 'hb':
         // the page still holds what it holds: a hand that rests on a control sends nothing else
         final now = DateTime.now().millisecondsSinceEpoch;
@@ -537,7 +702,8 @@ class WebServer extends ChangeNotifier {
           app.copySelected(cut: type == 'cut');
         }
       case 'paste':
-        app.paste();
+        final page = idOf(o['page']);
+        app.paste(page: app.pages.any((p) => p.id == page) ? page : null);
     }
   }
 
