@@ -19,9 +19,18 @@ dependencies:
   pxs_flutter:
     git:
       url: https://github.com/PixelStereo/pxs-flutter.git
-      ref: 415530056c5712cb944d5318cb678400bbd92cc1
+      ref: 3e05bc71d3fa0cc23bb0b1dcd9325d23c16c942b
   share_plus: ^13.3.1
   wakelock_plus: ^1.8.2
+
+# pxs-flutter names pxs-core by a path into its submodule, which pub cannot read in a git dependency: it is named here, at the
+# commit that submodule is on (third_party/pxs-core of the pxs_flutter ref above). The two change together.
+dependency_overrides:
+  pxs_core:
+    git:
+      url: https://github.com/PixelStereo/pxs-core.git
+      path: dart
+      ref: 98d8492618bb585fe9ea4be238af6bc9f861ae7f
 
 dev_dependencies:
   flutter_test:

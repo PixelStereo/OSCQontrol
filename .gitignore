@@ -22,6 +22,9 @@ android/app/build/
 # the private key of the serial numbers (tool/licence.dart): never in the repository
 *.licencekey
 
+# the pxs-flutter checkout of tool/fetch_pxs.sh
+.pxs-flutter/
+
 # local overrides of the pxs packages
 pubspec_overrides.yaml
 .graphifyignore
