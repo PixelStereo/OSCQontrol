@@ -74,3 +74,90 @@ bool stepBody(Control c, Body b, double dt) => PxsPhysics.step(
   held: b.held,
   hand: b.hand,
 );
+
+/// One physics setting of a control: what a physics slider shows and sets.
+class PhysicsField {
+  PhysicsField(this.label, this.min, this.max, this.value, this.set);
+  final String label;
+  final double min, max, value;
+  final void Function(double v) set;
+}
+
+/// The setting [key] of [c] ("friction"; "2.friction": its second ball's own); null when there is none.
+PhysicsField? physicsField(Control c, String key) {
+  if (!c.physical) return null;
+  var p = c.physics;
+  var name = key, who = '';
+  final dot = key.indexOf('.');
+  if (dot > 0) {
+    final ball = (int.tryParse(key.substring(0, dot)) ?? 0) - 1;
+    if (c.kind != ControlKind.points || ball < 0 || ball >= c.balls.length) {
+      return null;
+    }
+    p = c.balls[ball].physics;
+    name = key.substring(dot + 1);
+    who = ' ball ${ball + 1}';
+  }
+  PhysicsField f(
+    String label,
+    double lo,
+    double hi,
+    double value,
+    void Function(double) set,
+  ) => PhysicsField('$label$who', lo, hi, value, (v) => set(clampD(v, lo, hi)));
+  return switch (name) {
+    'friction' => f(
+      'friction',
+      0,
+      PxsPhysics.frictionMax,
+      p.friction,
+      (v) => p.friction = v,
+    ),
+    'attraction' => f(
+      'attraction',
+      0,
+      PxsPhysics.attractionMax,
+      p.attraction,
+      (v) => p.attraction = v,
+    ),
+    'tension' => f(
+      'tension',
+      0,
+      PxsPhysics.tensionMax,
+      p.tension,
+      (v) => p.tension = v,
+    ),
+    'wall' => f(
+      'wall bounce',
+      0,
+      PxsPhysics.wallMax,
+      p.wall,
+      (v) => p.wall = v,
+    ),
+    'rate' => f(
+      'speed',
+      PxsPhysics.rateMin,
+      PxsPhysics.rateMax,
+      p.rate,
+      (v) => p.rate = v,
+    ),
+    _ => null,
+  };
+}
+
+/// A slider that is a view of one physics setting of [target] ("friction", or "2.friction" for its second ball);
+/// null when there is no such setting.
+Control? physicsControl(Control target, String key) {
+  final f = physicsField(target, key);
+  if (f == null) return null;
+  return Control(name: f.label[0].toUpperCase() + f.label.substring(1))
+    ..group = target.group
+    ..min = f.min
+    ..max = f.max
+    ..step = f.max > 50 ? 1 : 0.01
+    ..def = f.value
+    ..value = f.value
+    ..physTarget = target.id
+    ..physKey = key
+    ..boundLabel = 'Physics: ${target.name}';
+}

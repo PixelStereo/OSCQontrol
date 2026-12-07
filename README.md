@@ -6,9 +6,15 @@ Flutter, iOS en premier (Android suivra : le code est le même, seuls les projet
 
 ## Page web (ordinateur)
 
-OSCQontrol sert sa page sur `http://<adresse de l'ordinateur>:47800/` (Préférences › « Web page on the network », avec un code facultatif de 4 à 32 lettres ou chiffres). C'est la page des applications de bureau Pixel Stereo, la même pour tous : un téléphone, une tablette ou un autre ordinateur la charge et joue les contrôles, l'édition de la page comprise (déplacer, supprimer, copier, coller, annuler). Les valeurs passent par le même moteur que le doigt : la limite gratuite (5 widgets), les filtres et la physique s'y appliquent.
+OSCQontrol sert son interface web sur `http://<adresse de l'ordinateur>:47800/` (Préférences › « Web page on the network », avec un code facultatif de 4 à 32 lettres ou chiffres) :
+
+- `/` : l'interface complète. Les appareils et leur arbre à gauche (en ajouter, y déclarer des adresses OSC), la page à droite : glisser une adresse ou un nœud sur la page, pages, annuler et rétablir, ouvrir et enregistrer un fichier, préférences des nouveaux contrôles. Elle répond sur l'ordinateur lui-même ; depuis une autre machine, seulement si un code est défini.
+- `/control` : les contrôles seuls (la page des applications de bureau Pixel Stereo) : un téléphone, une tablette ou un autre ordinateur les joue et édite la page (déplacer, supprimer, copier, coller, réglages d'une tuile, filtres, physique).
+
+Les valeurs passent par le même moteur que le doigt : la limite gratuite (5 widgets), les filtres et la physique s'y appliquent.
 
 - `lib/net/web_server.dart` : le serveur (HTTP, WebSocket, code, origine, CSP) et le protocole, décrit en tête du fichier.
+- `lib/net/web_shell.dart`, `assets/web/shell.html` : l'interface complète servie à `/` (écrite ici, à modifier à la main) ; `lib/net/web_edit.dart` : ce qu'une page peut changer d'une tuile.
 - `assets/web/controls.html` : la page, générée par `python3 tool/extract_web_page.py` à partir de pxs-qt (`src/controls/pxs/ControlsPage.h`). Ne pas la modifier à la main.
 - Pas encore portés : le catalogue de filtres de l'inspecteur, `edit` (réglages d'une tuile) et `physicsWidget`.
 

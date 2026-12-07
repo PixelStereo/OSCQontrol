@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/control.dart';
 import '../core/filters.dart';
 import '../core/json.dart';
+import '../core/physics.dart';
 import '../core/layout.dart';
 import '../core/tree.dart';
 import 'devices.dart';
@@ -30,6 +31,8 @@ class Prefs {
     this.webOn = false,
     this.webPin = '',
     this.fitPage = false,
+    this.inspectorAlways = true,
+    this.physicsWidget = 'knob',
   }) : widgets =
            widgets ??
            {
@@ -44,6 +47,10 @@ class Prefs {
   Map<String, String> widgets;
   Map<String, List<int>> sizes;
   bool keepAwake, haptics, sharedPages, deviceOn, webOn, fitPage;
+
+  /// The web page: its inspector is there in edit mode (else it opens from a tile), and what a physics setting becomes.
+  bool inspectorAlways;
+  String physicsWidget;
 
   /// The code the web page asks (4 to 32 letters or digits); empty: none.
   String webPin;
@@ -96,6 +103,8 @@ class Prefs {
     'webOn': webOn,
     'webPin': webPin,
     'fitPage': fitPage,
+    'inspectorAlways': inspectorAlways,
+    'physicsWidget': physicsWidget,
   };
 
   static Prefs fromJson(Json o) {
@@ -117,6 +126,9 @@ class Prefs {
     p.webOn = boolOf(o['webOn'], false);
     p.webPin = strOf(o['webPin']);
     p.fitPage = boolOf(o['fitPage'], false);
+    p.inspectorAlways = boolOf(o['inspectorAlways'], true);
+    final pw = strOf(o['physicsWidget']);
+    if (typeWidgets['float']!.contains(pw)) p.physicsWidget = pw;
     return p;
   }
 }
@@ -676,7 +688,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// A node: all the controls it holds, in a section of the page, or in a page of their own. How many were added.
-  int addNode(int scope, String path, {required bool asPage}) {
+  int addNode(int scope, String path, {required bool asPage, int? page}) {
+    final on = page ?? pageId;
     final d = devices.device(scope);
     final n = d?.tree.find(path);
     if (d == null || n == null) return 0;
@@ -690,13 +703,13 @@ class AppState extends ChangeNotifier {
     // all or nothing: no section with two tiles in it
     if (!room(math.min(leaves.length, 300))) return 0;
     store.checkpoint();
-    var parent = pageId;
+    var parent = on;
     int? section;
     final title = n.name.isEmpty ? d.name : n.name;
     if (asPage) {
       parent = store.addPage(title);
     } else {
-      section = store.addSection(pageId, title);
+      section = store.addSection(on, title);
     }
     var count = 0;
     for (final l in leaves.take(300)) {
@@ -710,6 +723,20 @@ class AppState extends ChangeNotifier {
     store.changed();
     if (asPage) pageId = parent;
     return count;
+  }
+
+  /// A slider for one physics setting of a control, beside it. Its id (0: not possible).
+  int addPhysics(int target, String key) {
+    final t = store.byId(target);
+    if (t == null) return 0;
+    final c = physicsControl(t, key);
+    if (c == null || !room(1)) return 0;
+    c.widget = prefs.physicsWidget;
+    _sized(c);
+    store.checkpoint();
+    final id = store.add(c, page: topOf(store.index, t), group: t.group);
+    store.changed();
+    return id;
   }
 
   // ---- editing
@@ -805,7 +832,8 @@ class AppState extends ChangeNotifier {
     say(cut ? 'Cut' : 'Copied');
   }
 
-  void paste() {
+  void paste({int? page}) {
+    final on = page ?? pageId;
     if (clipboard.isEmpty) return;
     if (!room(clipboard.where(Store.isWidget).length)) return;
     store.checkpoint();
@@ -817,10 +845,11 @@ class AppState extends ChangeNotifier {
       map[c.id] = n.id;
       fresh.add(n);
     }
-    final items = layoutOf(pageItems(store.controls, pageId), store.sizeOf);
+    final items = layoutOf(pageItems(store.controls, on), store.sizeOf);
     final mine = <Placed>[];
     for (final n in fresh) {
-      n.group = map[n.group] ?? (pageId != 0 ? pageId : 0);
+      n.group = map[n.group] ?? on;
+      n.physTarget = map[n.physTarget] ?? n.physTarget;
       store.controls.add(n);
       mine.add(Placed(n, n.gx, n.gy, n.gw > 0 ? n.gw : 2, n.gh > 0 ? n.gh : 1));
     }
@@ -1060,6 +1089,9 @@ class AppState extends ChangeNotifier {
     engine.reindex();
     notifyListeners();
   }
+
+  /// A device was renamed, or its addresses changed: kept for the next launch.
+  void keepDevices() => _scheduleSave();
 
   void setPrefs(Prefs p) {
     prefs = p;
