@@ -1,5 +1,9 @@
 # OSCQontrol (iPhone, iPad, Mac, Windows, Linux)
 
+<!-- release-downloads:start -->
+Aucune version à télécharger pour l'instant.
+<!-- release-downloads:end -->
+
 OSCQontrol mobile explore les appareils **OSCQuery** de ton réseau et les joue sur des pages de contrôles tactiles : les mêmes fonctions que le logiciel bureau de Pixel Stereo, pensées pour les doigts. Les interfaces s'échangent dans les deux sens (fichiers `.oscqontrol`).
 
 Flutter, iOS en premier (Android suivra : le code est le même, seuls les projets natifs restent à régler). Le même code tourne sur **Mac, Windows et Linux** (`macos/`, `windows/`, `linux/`) ; sur ordinateur, l'app sert aussi **la page de contrôles à n'importe quel navigateur du réseau**.
@@ -67,6 +71,16 @@ flutter run
 Le workflow `iOS TestFlight` (`.github/workflows/ios-testflight.yml`) analyse, teste, signe, construit l'IPA et l'envoie sur TestFlight à chaque push sur `codex/mobile-foundation`. Secrets GitHub Actions : `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (contenu du `.p8`) et `CERTIFICATE_PRIVATE_KEY` (clé RSA PEM du certificat Apple Distribution). Identifiant de l'app : `com.pixelstereo.oscqontrol`.
 
 Le workflow `Flutter builds` analyse, teste et compile l'APK Android de debug.
+
+## Télécharger et installer (ordinateur)
+
+- **macOS** (Apple Silicon et Intel) : décompresser, glisser `OSCQontrol.app` dans Applications. L'app est signée « ad hoc », sans certificat Apple ni notarisation : au premier lancement, l'autoriser dans Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ». Si macOS la dit endommagée, et seulement pour un fichier téléchargé ici : `xattr -dr com.apple.quarantine /Applications/OSCQontrol.app`.
+- **Windows** : lancer l'installateur (non signé : « Informations complémentaires » › « Exécuter quand même »).
+- **Linux et Raspberry Pi 4/5 (64 bits)** : `chmod +x OSCQontrol-linux-*.AppImage` puis la lancer, ou décompresser l'archive `.tar.gz` et lancer `oscqontrol`. GTK 3 doit être installé.
+
+## Publier une version
+
+Mettre le numéro dans `pubspec.yaml` (`version:`) et dans `kVersion` (`lib/ui/sheets.dart`), fusionner, puis pousser le tag `vX.Y.Z` correspondant : le workflow `Desktop builds` construit, démarre et publie les fichiers, et met à jour les liens ci-dessus. Un tag qui ne correspond pas à `pubspec.yaml` échoue.
 
 ## Licence
 
