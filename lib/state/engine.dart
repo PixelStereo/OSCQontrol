@@ -188,7 +188,18 @@ class Engine {
         }
         return [c.value];
       case ControlKind.button:
+        if (c.signal) {
+          // how many came: the lamp flashes when it changes
+          return [
+            (devices.device(c.boundScope)?.received[c.boundParam] ?? 0)
+                .toDouble(),
+          ];
+        }
         return [_pressed.contains(c.id) ? 1 : 0];
+      case ControlKind.text:
+        // not the words: enough to see that they changed
+        final t = textOf(c);
+        return [t.hashCode.toDouble(), t.length.toDouble()];
       case ControlKind.pad:
         if (c.boundParam.isNotEmpty && c.boundParam2.isNotEmpty) {
           return [
@@ -219,6 +230,37 @@ class Engine {
       case ControlKind.group:
         return const [];
     }
+  }
+
+  /// The words a text control shows: the device's, else its own.
+  String textOf(Control c) {
+    var t = c.text;
+    if (c.boundParam.isNotEmpty) {
+      final n = devices.node(c.boundScope, c.boundParam);
+      if (n != null) {
+        final v = n.value;
+        t = n.isMulti ? n.words : (v.isEmpty ? '' : '${v.first ?? ''}');
+      }
+    }
+    return t.length > Control.textMax ? t.substring(0, Control.textMax) : t;
+  }
+
+  /// Words typed into a text control. false: not taken (a message of several values wants one word for each).
+  bool setText(Control c, String text) {
+    if (c.kind != ControlKind.text || _locked(c) || c.signal || c.readOnly) {
+      return false;
+    }
+    final t = text.length > Control.textMax
+        ? text.substring(0, Control.textMax)
+        : text;
+    if (c.boundParam.isNotEmpty) {
+      final ok = devices.write(c.boundScope, c.boundParam, [t]);
+      bump(c.id);
+      return ok;
+    }
+    c.text = t;
+    _own(c);
+    return true;
   }
 
   double _pt(Control c, int i, int axis) =>
@@ -423,6 +465,7 @@ class Engine {
         }
         _own(c);
       case ControlKind.group:
+      case ControlKind.text: // by setText
         break;
     }
   }

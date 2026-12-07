@@ -44,53 +44,153 @@ class ParamInfo {
 
 /// A node of a device's tree: a view of pxs-core's, read when first asked (the data is not copied for every node of a big tree).
 class RemoteNode {
-  RemoteNode._(this._tree, this.path);
+  /// [path] with "#k": the k-th value of a message of several.
+  RemoteNode._(this._tree, this.path) : arg = argOf(path);
 
   final RemoteTree _tree;
   final String path;
+
+  /// 0: the node itself; else which of its values this is (from 1).
+  final int arg;
   PxsRemoteNode? _node;
   bool _read = false;
+
+  /// "#" is never in an OSC address.
+  static String basePath(String path) {
+    final h = path.indexOf('#');
+    return h < 0 ? path : path.substring(0, h);
+  }
+
+  static int argOf(String path) {
+    final h = path.indexOf('#');
+    return h < 0 ? 0 : int.tryParse(path.substring(h + 1)) ?? -1;
+  }
 
   PxsRemoteNode? get _data {
     if (!_read) {
       _read = true;
-      _node = _tree.native.node(path);
+      final n = _tree.native.node(basePath(path));
+      final k = arg;
+      _node = k == 0 || (n != null && k > 0 && k <= _tags(n.type).length)
+          ? n
+          : null;
     }
     return _node;
   }
 
-  String get name => _data?.name ?? '';
-  String get type => _data?.type ?? '';
-  String get description => _data?.description ?? '';
+  static List<String> _tags(String type) => [
+    for (final c in type.split(''))
+      if (c != '[' && c != ']') c,
+  ];
+
+  /// The type tags of its values, one each.
+  List<String> get tags => _tags(type);
+
+  /// A message of several values: it is words as a whole, and each value is a parameter of its own.
+  bool get isMulti => arg == 0 && _tags(_data?.type ?? '').length > 1;
+
+  bool get exists => _data != null;
+  String get name => arg == 0 ? _data?.name ?? '' : '#$arg';
+  String get type {
+    final t = _data?.type ?? '';
+    return arg == 0 || _data == null ? t : _tags(t)[arg - 1];
+  }
+
+  String get description => arg == 0 ? _data?.description ?? '' : '';
   int get access => _data?.access ?? 0; // 1 read, 2 write, 3 both
   String get kind =>
       _data?.kind ??
       ''; // 'action', 'signal' or '' (a parameter or a container)
-  List<dynamic> get value => _data?.value ?? const [];
-  List<dynamic> get defaultValue => _data?.defaultValue ?? const [];
+  List<dynamic> get value => _one(_data?.value ?? const []);
+  List<dynamic> get defaultValue => _one(_data?.defaultValue ?? const []);
+
+  List<dynamic> _one(List<dynamic> all) => arg == 0
+      ? all
+      : (arg <= all.length && all[arg - 1] != null ? [all[arg - 1]] : const []);
+
+  /// What a message of several values holds, as words ("0.5 0.25 3"); a word with a space is quoted.
+  String get words => [
+    for (final v in _data?.value ?? const <dynamic>[])
+      if (v is String)
+        v.isEmpty || v.contains(' ') ? '"$v"' : v
+      else if (v is double && v == v.roundToDouble() && v.abs() < 1e15)
+        '${v.round()}'
+      else if (v != null)
+        '$v',
+  ].join(' ');
+
+  /// What is typed for such a message: one word for each of its values (none for N and I). null: not enough words, or
+  /// not a number where one is due.
+  static List<Object?>? valuesOfWords(List<String> tags, String text) {
+    final words = [
+      for (final m in RegExp(r'"([^"]*)"?|(\S+)').allMatches(text))
+        m.group(1) ?? m.group(2)!,
+    ];
+    final out = <Object?>[];
+    var w = 0;
+    for (final tag in tags) {
+      if (tag == 'N' || tag == 'I') {
+        out.add(null);
+        continue;
+      }
+      if (w >= words.length) return null;
+      final x = words[w++];
+      if (tag == 's' || tag == 'S') {
+        out.add(x);
+      } else if (tag == 'T' || tag == 'F') {
+        out.add(x == 'true' || x == 'on' || x == '1');
+      } else {
+        final n = double.tryParse(x);
+        if (n == null || !n.isFinite) return null;
+        out.add(n);
+      }
+    }
+    return out;
+  }
 
   /// A parameter: a node with a value, whether it holds other nodes too or not (a value and its enable switch, a color and its r, g, b).
   /// pxs-core decides it.
   bool get isParam => _data?.hasValue ?? false;
 
   /// It holds other nodes.
-  bool get isContainer => (_data?.children ?? const []).isNotEmpty;
+  bool get isContainer =>
+      arg == 0 && (isMulti || (_data?.children ?? const []).isNotEmpty);
 
   /// The nodes it holds, by their names.
   Map<String, RemoteNode> get children {
+    if (arg != 0) return const {};
     final names = _data?.children ?? const <String>[];
     return {
+      if (isMulti)
+        for (var k = 1; k <= tags.length && k <= 32; k++)
+          '#$k': RemoteNode._(_tree, '$path#$k'),
       for (final n in names)
         n: RemoteNode._(_tree, path == '/' ? '/$n' : '$path/$n'),
     };
   }
 
-  /// A parameter a control can show (a one-argument type); null for the rest.
+  /// A parameter a control can show: a one-argument type, a message of several values (as words), or one of its values.
   ParamInfo? toParamInfo() {
+    if (_data == null) return null;
+    if (arg != 0) return _tree.argInfo(this);
+    if (isMulti) {
+      final signal = kind == 'signal';
+      return ParamInfo(
+        path: path,
+        label: _capitalised(name),
+        type: ParamType.text,
+        canRead: signal || access != 2,
+        canWrite: !signal && (access == 0 || access & 2 != 0),
+        signal: signal,
+      );
+    }
     final p = _data?.param;
     if (p == null) return null;
     return _info(p, access);
   }
+
+  static String _capitalised(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   ParamInfo _info(PxsRemoteParam p, int acc) {
     final type = switch (p.type) {
@@ -106,8 +206,10 @@ class RemoteNode {
         path: path,
         label: p.label,
         type: type,
-        canRead: false,
-        canWrite: true,
+        // an action is written; a signal is only seen, each time one comes
+        canRead: p.access & 2 == 0,
+        canWrite: p.access & 2 != 0,
+        signal: p.signal || p.access & 2 == 0,
       );
     }
     return ParamInfo(
@@ -139,9 +241,76 @@ class RemoteTree {
   final bool _owns;
   bool loaded = false;
 
+  /// RANGE and UNIT of the messages of several values, one entry per value (pxs-core's node does not give them).
+  final Map<String, Json> _described = {};
+  final Map<String, ParamInfo?> _args = {};
+
+  /// The device's own description of the node at [path] (its answer to GET).
+  void describe(String path, Json node) {
+    _described[path] = node;
+    _args.clear();
+  }
+
+  /// The namespace changed: what was made of it is made again.
+  void forget() {
+    _described.clear();
+    _args.clear();
+  }
+
+  /// One value of a message of several, as pxs-core sees a parameter of that type, range and unit.
+  ParamInfo? argInfo(RemoteNode n) => _args.putIfAbsent(n.path, () {
+    final base = RemoteNode.basePath(n.path);
+    final about = _described[base] ?? const <String, dynamic>{};
+    Object? at(String key) {
+      final all = listOf(about[key]);
+      return n.arg <= all.length ? all[n.arg - 1] : null;
+    }
+
+    final one = <String, dynamic>{'TYPE': n.type, 'ACCESS': n.access};
+    final range = at('RANGE'), unit = at('UNIT');
+    if (range != null) one['RANGE'] = [range];
+    if (unit != null) one['UNIT'] = [unit];
+    if (n.defaultValue.isNotEmpty) one['DEFAULT_VALUE'] = n.defaultValue;
+    // a node with no VALUE would be an action
+    one['VALUE'] = n.value.isEmpty ? [null] : n.value;
+    final tree = PxsRemoteTree();
+    try {
+      if (!tree.load(
+        jsonEncode({
+          'FULL_PATH': '/',
+          'CONTENTS': {'a': one},
+        }),
+      )) {
+        return null;
+      }
+      final p = tree.node('/a')?.param;
+      if (p == null) return null;
+      final info = n._info(p, n.access);
+      final name = base.substring(base.lastIndexOf('/') + 1);
+      return ParamInfo(
+        path: n.path,
+        label: '${RemoteNode._capitalised(name)} #${n.arg}',
+        type: info.type,
+        canRead: info.canRead,
+        canWrite: info.canWrite,
+        signal: n.kind == 'signal',
+        min: info.min,
+        max: info.max,
+        step: info.step,
+        unbounded: info.unbounded,
+        choices: info.choices,
+        unit: info.unit,
+        defaultValue: info.defaultValue,
+      );
+    } finally {
+      tree.dispose();
+    }
+  });
+
   void clear() {
     native.clear();
     loaded = false;
+    forget();
   }
 
   /// Replaces everything with a device's answer to GET /. false when it is not a node.
@@ -150,6 +319,7 @@ class RemoteTree {
   bool loadText(String text) {
     if (!native.load(text)) return false;
     loaded = true;
+    forget();
     return true;
   }
 

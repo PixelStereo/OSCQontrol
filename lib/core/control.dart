@@ -18,6 +18,7 @@ enum ControlKind {
   adsr,
   multi,
   points,
+  text,
 }
 
 extension ControlKindInfo on ControlKind {
@@ -34,6 +35,7 @@ extension ControlKindInfo on ControlKind {
     ControlKind.adsr => 'ADSR',
     ControlKind.multi => 'Multi-slider',
     ControlKind.points => 'Multi-point pad',
+    ControlKind.text => 'Text',
   };
 
   static ControlKind fromKey(String s) {
@@ -226,7 +228,8 @@ class Control {
       gridRowsMax = 400,
       targetsMax = 32,
       multiMax = 32,
-      pointsMax = 16;
+      pointsMax = 16,
+      textMax = 1024;
   static const adsrKeys = ['attack', 'decay', 'sustain', 'release'];
 
   int id = 0;
@@ -267,6 +270,7 @@ class Control {
   List<List<double>> points = [];
   List<Ball> balls = [];
   List<Json> filters = [];
+  String text = ''; // Text: its words
 
   bool get isGroup => kind == ControlKind.group;
   bool get macro => targets.isNotEmpty;
@@ -330,6 +334,7 @@ class Control {
     ControlKind.adsr: ['adsr'],
     ControlKind.multi: ['multi', 'hmulti'],
     ControlKind.points: ['pad'],
+    ControlKind.text: ['field', 'readout'],
   };
   static const widgetDefault = <ControlKind, String>{
     ControlKind.slider: 'slim',
@@ -341,6 +346,7 @@ class Control {
     ControlKind.adsr: 'adsr',
     ControlKind.multi: 'multi',
     ControlKind.points: 'pad',
+    ControlKind.text: 'field',
   };
   static const widgetNames = <String, String>{
     'fader': 'Fader',
@@ -364,11 +370,15 @@ class Control {
     'readout': 'Readout',
     'graph': 'Graph',
     'led': 'LED',
+    'field': 'Text field',
   };
   static const viewWidgets = {'meter', 'hmeter', 'readout', 'graph', 'led'};
 
   /// The widget this tile is drawn with: its own when it is one of its kind's, else the default.
-  String get widgetName => (widgetChoices[kind] ?? const []).contains(widget)
+  /// A button that only shows a signal the device emits is a lamp.
+  String get widgetName => kind == ControlKind.button && signal
+      ? 'led'
+      : (widgetChoices[kind] ?? const []).contains(widget)
       ? widget
       : (widgetDefault[kind] ?? 'slim');
 
@@ -397,6 +407,8 @@ class Control {
       case 'graph':
       case 'led':
         return (1, 1);
+      case 'field':
+        return (3, 2); // words: wide, and a line under the name
       case 'picker':
         return (2, 1);
       default:
@@ -420,6 +432,7 @@ class Control {
     'led' => (2, 2),
     'buttons' => (12, 2),
     'menu' => (6, 1),
+    'field' => (6, 2),
     'hold' || 'tap' => (4, 2),
     'picker' => (4, 2),
     'pad' => (8, 6),
@@ -535,7 +548,8 @@ class Control {
       ..multi = List.of(multi)
       ..points = [for (final p in points) List.of(p)]
       ..balls = [for (final b in balls) b.clone()]
-      ..filters = [for (final f in filters) Map<String, dynamic>.from(f)];
+      ..filters = [for (final f in filters) Map<String, dynamic>.from(f)]
+      ..text = text;
     return c;
   }
 
@@ -594,6 +608,8 @@ class Control {
         o['value'] = value >= 0.5;
       case ControlKind.button:
         break; // never saved down
+      case ControlKind.text:
+        o['text'] = text;
       case ControlKind.choice:
         o
           ..['choices'] = choices
@@ -764,6 +780,8 @@ class Control {
           0,
           (c.choices.length - 1).toDouble(),
         );
+      case ControlKind.text:
+        c.text = _cut(strOf(o['text']), textMax);
       case ControlKind.color:
         final a = listOf(o['rgb']);
         for (var i = 0; i < 3; i++) {

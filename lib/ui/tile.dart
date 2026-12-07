@@ -45,7 +45,11 @@ Widget controlBody(ControlBodyArgs a) {
         _ => ChoiceButtons(args: a),
       };
     case ControlKind.button:
-      return PushButton(args: a, tap: w == 'tap');
+      return w == 'led'
+          ? LedLamp(args: a)
+          : PushButton(args: a, tap: w == 'tap');
+    case ControlKind.text:
+      return TextTile(args: a);
     case ControlKind.color:
       return ColorTile(args: a);
     case ControlKind.pad:

@@ -15,7 +15,7 @@
 //   GET /              the front page      GET /control   the controls page      GET /info   {"pin":true|false}            GET /ws?pin=<PIN>   upgrade to a WebSocket
 //   server -> {"t":"controls", ..., "list":[wire of each control]}   at connection, and when a control is added, removed or shaped
 //   server -> {"t":"values","v":{"<id>":<number>|[numbers]}}         what changed          {"t":"page","id":".."}  the page shown
-//   client -> {"t":"set","id":..,"v":n} {"t":"point","id":..,"xy":[x,y]} {"t":"points"|"multi"|"adsr","id":..,"v":[..]} {"t":"color","id":..,"rgb":[..]}
+//   client -> {"t":"set","id":..,"v":n} {"t":"point","id":..,"xy":[x,y]} {"t":"points"|"multi"|"adsr","id":..,"v":[..]} {"t":"color","id":..,"rgb":[..]} {"t":"text","id":..,"v":".."}
 //             {"t":"rel","id":..,"i":ball}   {"t":"reset","id":..}   {"t":"showPage","id":..}   {"t":"undo"} {"t":"redo"}
 //             {"t":"layout","items":{"<id>":{"x","y","w","h"}}}   {"t":"remove","id":..|"ids":[..]}   {"t":"copy"|"cut","ids":[..]} {"t":"paste","page":..}
 //             {"t":"edit","id":..,"props":{…}}   {"t":"physicsWidget","id":..,"key":..}   {"t":"watch","id":..}   {"t":"drop","data":..}
@@ -122,6 +122,8 @@ Map<String, Object?> controlWire(AppState app, Control c) {
       o['value'] = at(0, c.value);
     case ControlKind.color:
       o['rgb'] = [for (var i = 0; i < 3; i++) at(i, c.rgb[i])];
+    case ControlKind.text:
+      o['value'] = app.engine.textOf(c);
   }
   return o;
 }
@@ -135,6 +137,7 @@ Object? _valueWire(AppState app, Control c) {
     ControlKind.adsr ||
     ControlKind.multi ||
     ControlKind.points => n,
+    ControlKind.text => app.engine.textOf(c), // words go as they are
     _ => n.isEmpty ? 0 : n.first,
   };
 }
@@ -692,6 +695,9 @@ class WebServer extends ChangeNotifier {
       case 'adsr':
         final v = _numbers(o['v'], 4);
         if (k != null && v.length == 4) _set(c, k, v);
+      case 'text':
+        final v = o['v'];
+        if (k != null && v is String) app.engine.setText(k, v);
       case 'color':
         final v = _numbers(o['rgb'], 3);
         if (k != null && v.length == 3) _set(c, k, v);
