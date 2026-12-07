@@ -20,19 +20,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Create a token to read upstream CI
-        id: app-read
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: '6087098'
-          private-key: ${{ secrets.PXS_DEPENDENCY_APP_PRIVATE_KEY }}
-          owner: PixelStereo
-          repositories: pxs-flutter
-          permission-actions: read
-          permission-contents: read
       - name: Verify the changed pin against upstream main and CI
         env:
-          GH_TOKEN: ${{ steps.app-read.outputs.token }}
+          # pxs-flutter is public: reading it needs no app token
+          GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
