@@ -8,7 +8,7 @@
 #   ./build.sh --tests         run the tests first
 #
 # Requires Flutter (https://docs.flutter.dev/get-started/install). Windows: run the same steps from PowerShell
-# (flutter pub get; flutter build windows --release).
+# (bash tool/fetch_pxs.sh; flutter pub get; flutter build windows --release).
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -34,6 +34,7 @@ case "$(uname -s)" in
 esac
 
 [ "$CLEAN" = 1 ] && { step "Clean"; flutter clean; }
+step "pxs libraries"; tool/fetch_pxs.sh
 step "Packages"; flutter pub get
 if [ "$TESTS" = 1 ]; then step "Tests"; flutter test; fi
 step "Build ($PLATFORM, $MODE)"; flutter build "$PLATFORM" "--$MODE"
