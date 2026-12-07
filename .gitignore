@@ -19,6 +19,9 @@ android/app/build/
 
 .flutter-plugins-dependencies
 
+# the private key of the serial numbers (tool/licence.dart): never in the repository
+*.licencekey
+
 # local overrides of the pxs packages
 pubspec_overrides.yaml
 .graphifyignore

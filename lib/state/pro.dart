@@ -1,5 +1,6 @@
 // The one purchase that unlocks the app: free, a page holds [Store.freeWidgets] widgets; bought, no limit.
-// The store (Apple / Google) does the payment, the receipt and the restore. Nothing here talks to a server of ours.
+// iOS and Android: the store (Apple / Google) does the payment, the receipt and the restore. macOS, Windows and Linux: a signed
+// serial number (core/licence.dart), checked in the application. Nothing here talks to a server of ours.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -7,6 +8,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../core/licence.dart';
+import 'licence_key.dart';
 
 /// The non-consumable product, as created in App Store Connect and in Google Play. An id can never be reused there.
 const proProductId = 'OSCQontrolPRO';
@@ -103,8 +107,14 @@ class PlatformProStore implements ProStore {
   }
 }
 
-/// A platform with no store (Windows, Linux): nothing to buy from the app yet, so the app stays at its free limit.
-class UnavailableProStore implements ProStore {
+/// The computers: no store, a serial number unlocks the app ([ProState.activate]).
+class SerialProStore implements ProStore {
+  SerialProStore({this.publicKey = licencePublicKey});
+
+  final String publicKey;
+
+  Future<Licence?> read(String serial) => readLicence(serial, publicKey);
+
   @override
   Stream<bool> get owned => const Stream.empty();
   @override
@@ -112,19 +122,17 @@ class UnavailableProStore implements ProStore {
   @override
   Future<String?> price() async => null;
   @override
-  Future<void> buy() async =>
-      throw StateError('Purchases are not available on this platform yet.');
+  Future<void> buy() async => throw StateError('Enter a serial number.');
   @override
   Future<void> restore() async {}
   @override
   void dispose() {}
 }
 
-/// The store of this platform: StoreKit (iOS, macOS), Google Play Billing (Android).
-ProStore platformProStore() =>
-    Platform.isIOS || Platform.isMacOS || Platform.isAndroid
+/// The store of this platform: StoreKit (iOS), Google Play Billing (Android), serial numbers on a computer.
+ProStore platformProStore() => Platform.isIOS || Platform.isAndroid
     ? PlatformProStore()
-    : UnavailableProStore();
+    : SerialProStore();
 
 /// Whether the app is unlocked, kept on the device so that it stays so without a network.
 class ProState extends ChangeNotifier {
@@ -153,6 +161,37 @@ class ProState extends ChangeNotifier {
   String? price;
   String? error;
 
+  /// Who the serial number is for (a computer).
+  Licence? licence;
+  bool get bySerial => store is SerialProStore;
+
+  /// Unlocks with a serial number, and keeps it. false: it is not a valid one.
+  Future<bool> activate(String serial) async {
+    final s = store;
+    if (s is! SerialProStore) return false;
+    final read = await s.read(serial);
+    if (_disposed) return false;
+    if (read == null) {
+      error = 'This serial number is not valid.';
+      notifyListeners();
+      return false;
+    }
+    licence = read;
+    owned = true;
+    error = null;
+    notifyListeners();
+    await _keep({'serial': serial.replaceAll(RegExp(r'\s'), '')});
+    return true;
+  }
+
+  Future<void> _keep(Map<String, Object> o) async {
+    try {
+      await (await _cache()).writeAsString(jsonEncode(o), flush: true);
+    } on Object catch (e) {
+      debugPrint('OSCQontrol: could not keep the purchase: $e');
+    }
+  }
+
   Future<File> _cache() async {
     final f = _file;
     if (f != null) return f;
@@ -168,7 +207,16 @@ class ProState extends ChangeNotifier {
       if (await f.exists()) {
         final o = jsonDecode(await f.readAsString());
         if (_disposed) return;
-        owned = o is Map && o['pro'] == true;
+        final s = store;
+        if (s is SerialProStore) {
+          // the serial number is checked again at each start
+          final serial = o is Map ? o['serial'] : null;
+          licence = serial is String ? await s.read(serial) : null;
+          if (_disposed) return;
+          owned = licence != null;
+        } else {
+          owned = o is Map && o['pro'] == true;
+        }
       }
     } on Object catch (e) {
       debugPrint('OSCQontrol: could not read the purchase: $e');
@@ -194,16 +242,7 @@ class ProState extends ChangeNotifier {
     if (owned) return;
     owned = true;
     error = null;
-    unawaited(() async {
-      try {
-        await (await _cache()).writeAsString(
-          jsonEncode({'pro': true}),
-          flush: true,
-        );
-      } on Object catch (e) {
-        debugPrint('OSCQontrol: could not keep the purchase: $e');
-      }
-    }());
+    unawaited(_keep({'pro': true}));
   }
 
   Future<void> buy() async {
