@@ -254,7 +254,7 @@ body.locked #float #sbtoggle { display:none; }
   $('#about').onclick = () => {
     const dlg = el('div'); dlg.id = 'dlg'; const box = el('form');
     box.appendChild(el('div', '', 'OSCQontrol'));
-    box.appendChild(el('p', '', 'A control surface for OSC and OSCQuery devices, by Pixel Stereo. Free software under the GNU AGPL.'));
+    box.appendChild(el('p', '', 'A control surface for OSC and OSCQuery devices, by Pixel Stereo. © 2026 Pixel Stereo. All rights reserved.'));
     const link = el('a', '', 'github.com/PixelStereo/OSCQontrol'); link.href = 'https://github.com/PixelStereo/OSCQontrol'; link.target = '_blank'; link.rel = 'noopener noreferrer'; box.appendChild(link);
     const acts = el('div', 'acts'), close = el('button', 'on', 'Close'); close.type = 'button'; close.onclick = () => dlg.remove(); acts.appendChild(close); box.appendChild(acts);
     dlg.appendChild(box); document.body.appendChild(dlg); dlg.onclick = e => { if (e.target === dlg) dlg.remove(); };

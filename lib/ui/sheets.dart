@@ -606,7 +606,7 @@ Future<void> showAbout(BuildContext context, AppState app) => _sheet<void>(
         ),
         const SizedBox(height: 12),
         Text(
-          'GNU Affero General Public License v3.0',
+          '© 2026 Pixel Stereo. All rights reserved.',
           style: K.caption(size: 12),
         ),
         if (app.pro?.bySerial ?? false) ...[
