@@ -612,7 +612,9 @@ class DeviceManager extends ChangeNotifier {
       return one is String ? RemoteNode.valuesOfWords(tags, one) : values;
     }
     if (arg < 1 || arg > tags.length || values.length != 1) return null;
-    final now = n.value, sent = d.written[n.path], def = n.defaultValue;
+    final sent = d.written[n.path], def = n.defaultValue;
+    // a message that cannot be read never changes in the tree: what was last sent is the truth
+    final now = n.access & 1 == 0 ? sent ?? n.value : n.value;
     Object? at(List<dynamic>? list, int i) =>
         list != null && i < list.length ? list[i] : null;
     return [
