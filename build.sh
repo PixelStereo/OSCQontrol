@@ -45,7 +45,7 @@ if [ "$PLATFORM" = macos ]; then
   echo "Built: $APP"
   [ "$RUN" = 1 ] && { step "Open"; open "$APP"; }
 else
-  BIN="build/linux/$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')/$MODE/bundle/OSCQontrol"
+  BIN="build/linux/$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')/$MODE/bundle/oscqontrol"
   echo "Built: $BIN"
   [ "$RUN" = 1 ] && { step "Run"; "$BIN"; }
 fi

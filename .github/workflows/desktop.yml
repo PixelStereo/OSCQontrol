@@ -1,6 +1,10 @@
 name: Desktop builds
 
 # macOS, Windows, Linux x64 and Linux arm64 (Raspberry Pi 4/5 on a 64-bit OS: Flutter has no 32-bit Linux target).
+# Every run packages and starts what it built; a tag vX.Y.Z (the version of pubspec.yaml) also publishes the release.
+# Files are named OSCQontrol-<os>-<arch>-<tag><suffix> (pxs-qt, docs/conventions.md); without a tag, "dev" stands for it.
+# macOS is signed ad hoc, not notarized, like the other Pixel Stereo applications.
+# The Linux runners are the oldest ones, for their glibc: the Raspberry Pi OS must be able to start what they build.
 # Needs a pxs-flutter release that has the desktop plugins (macos/, windows/, linux/ of pxs-flutter) in pubspec.yaml:
 # before that, pub finds no native library for these platforms and the jobs fail.
 on:
@@ -8,6 +12,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -18,16 +24,34 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          number=$(sed -n 's/^version: *\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' pubspec.yaml)
+          test -n "$number"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$number" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version of pubspec.yaml ($number): expected v$number"
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, target: macos, artifact: OSCQontrol-macos, path: build/macos/Build/Products/Release/OSCQontrol.app }
-          - { name: Windows, os: windows-latest, target: windows, artifact: OSCQontrol-windows, path: build/windows/x64/runner/Release }
-          - { name: Linux x64, os: ubuntu-latest, target: linux, artifact: OSCQontrol-linux-x64, path: build/linux/x64/release/bundle }
-          - { name: Linux arm64 (Raspberry Pi), os: ubuntu-24.04-arm, target: linux, artifact: OSCQontrol-linux-arm64, path: build/linux/arm64/release/bundle }
+          - { name: macOS, os: macos-latest, target: macos, arch: universal }
+          - { name: Windows, os: windows-latest, target: windows, arch: x64 }
+          - { name: Linux x64, os: ubuntu-22.04, target: linux, arch: x64, tools: x86_64 }
+          - { name: Linux arm64 (Raspberry Pi), os: ubuntu-22.04-arm, target: linux, arch: arm64, tools: aarch64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +85,142 @@ jobs:
         run: tool/fetch_pxs.sh
       - run: flutter pub get
       - run: flutter build ${{ matrix.target }} --release
+
+      - name: Package and start (macOS)
+        if: matrix.target == 'macos'
+        run: |
+          set -euo pipefail
+          tag=dev; if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          # The build is already signed ad hoc, with its entitlements: signing it again would lose them
+          zip="dist/OSCQontrol-macos-universal-$tag.zip"
+          mkdir -p dist
+          ditto -c -k --keepParent build/macos/Build/Products/Release/OSCQontrol.app "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/smoke"
+          app="$RUNNER_TEMP/smoke/OSCQontrol.app"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app" | grep -q com.apple.security.network.server
+          lipo "$app/Contents/MacOS/OSCQontrol" -verify_arch arm64 x86_64
+          "$app/Contents/MacOS/OSCQontrol" & pid=$!
+          sleep 15
+          kill -0 "$pid"
+          kill "$pid"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.target == 'windows'
+        with:
+          arch: x64
+      # The installer script the Pixel Stereo applications share
+      - uses: actions/checkout@v4
+        if: matrix.target == 'windows'
+        with:
+          repository: PixelStereo/pxs-qt
+          ref: refs/tags/v0.75.1
+          path: .pxs-ci
+          persist-credentials: false
+      - name: Installer and start (Windows)
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'dev'; if ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME }
+          $payload = "$PWD\build\windows\x64\runner\Release"
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $setup = "$PWD\dist\OSCQontrol-windows-x64-$tag-Setup.exe"
+          Copy-Item LICENSE $payload
+          # The Visual C++ runtime next to the executable: nothing else to install
+          $crt = Get-ChildItem (Join-Path $env:VCToolsRedistDir "x64") -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+          if (!$crt) { throw "Microsoft Visual C++ runtime DLLs are missing" }
+          Copy-Item (Join-Path $crt.FullName "*.dll") $payload -Force
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $compiler = Join-Path ${env:ProgramFiles(x86)} "NSIS/makensis.exe"
+          & $compiler "/DPRODUCT=OSCQontrol" "/DAPP_VERSION=$env:VERSION" "/DAPP_EXE=OSCQontrol.exe" "/DPAYLOAD=$payload" "/DOUTPUT=$setup" "/DICON=$PWD\windows\runner\resources\app_icon.ico" .pxs-ci\packaging\windows.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Installed in a clean folder, then started
+          $clean = Join-Path $env:RUNNER_TEMP "OSCQontrol installed"
+          $installer = Start-Process -FilePath $setup -ArgumentList "/S /CurrentUser /D=$clean" -Wait -PassThru
+          if ($installer.ExitCode) { throw "Installer failed: $($installer.ExitCode)" }
+          $installed = Join-Path $clean "app\OSCQontrol.exe"
+          if (!(Test-Path $installed)) { throw "Installed executable is missing" }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $process = Start-Process -FilePath $installed -WorkingDirectory $clean -PassThru
+          Start-Sleep -Seconds 15
+          if ($process.HasExited) { throw "The installed application stopped: $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+
+      - name: AppImage, archive and start (Linux)
+        if: matrix.target == 'linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y xvfb libgl1-mesa-dri file
+          tag=dev; if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          base="$PWD/dist/OSCQontrol-linux-${{ matrix.arch }}-$tag"
+          mkdir -p dist
+          bundle="build/linux/${{ matrix.arch }}/release/bundle"
+          cp LICENSE "$bundle/"
+          tar -czf "$base.tar.gz" -C "$bundle" .
+          dir="$RUNNER_TEMP/OSCQontrol.AppDir"
+          cp -a "$bundle" "$dir"
+          printf '%s\n' '#!/bin/sh' 'exec "$(dirname "$(readlink -f "$0")")/oscqontrol" "$@"' > "$dir/AppRun"
+          chmod +x "$dir/AppRun"
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=OSCQontrol' \
+            'Comment=Control surface for OSC and OSCQuery devices' 'Exec=oscqontrol' 'Icon=oscqontrol' \
+            'Categories=AudioVideo;' > "$dir/OSCQontrol.desktop"
+          cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png "$dir/oscqontrol.png"
+          wget -q "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.tools }}.AppImage" -O appimagetool
+          chmod +x appimagetool
+          ARCH=${{ matrix.tools }} ./appimagetool "$dir" "$base.AppImage"
+          mkdir "$RUNNER_TEMP/smoke"
+          (cd "$RUNNER_TEMP/smoke" && "$base.AppImage" --appimage-extract >/dev/null)
+          status=0
+          xvfb-run -a timeout 15 "$RUNNER_TEMP/smoke/squashfs-root/AppRun" || status=$?
+          test "$status" = 124 # still running when stopped
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.path }}
+          name: OSCQontrol-${{ matrix.target }}-${{ matrix.arch }}
+          path: dist/OSCQontrol-*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          t="$GITHUB_REF_NAME"
+          assets=("dist/OSCQontrol-macos-universal-$t.zip" "dist/OSCQontrol-windows-x64-$t-Setup.exe"
+                  "dist/OSCQontrol-linux-x64-$t.AppImage" "dist/OSCQontrol-linux-x64-$t.tar.gz"
+                  "dist/OSCQontrol-linux-arm64-$t.AppImage" "dist/OSCQontrol-linux-arm64-$t.tar.gz")
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          notes='macOS: signed ad hoc, not notarized. At the first launch, allow it in System Settings › Privacy & Security › Open Anyway.'
+          if gh release view "$t" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$t" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$t" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "$notes" --title "OSCQontrol $t"
+          fi
+
+  # The download links of the README and the VERSION file follow the release
+  downloads:
+    needs: release
+    permissions:
+      contents: write
+    uses: PixelStereo/pxs-qt/.github/workflows/release-downloads.yml@v0.75.1
+    with:
+      app: OSCQontrol
+      platforms: mac,win,linux,rpi
+      pxs-ref: v0.75.1
