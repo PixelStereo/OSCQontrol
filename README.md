@@ -70,4 +70,4 @@ Le workflow `Flutter builds` analyse, teste et compile l'APK Android de debug.
 
 ## Licence
 
-GNU Affero General Public License v3.0.
+© 2026 Pixel Stereo, tous droits réservés. Le code est publié pour être lu : il n'est pas open source, et seul Pixel Stereo peut distribuer ou vendre OSCQontrol. Voir [LICENSE](LICENSE). Les versions publiées auparavant sous AGPL-3.0 restent sous AGPL-3.0.
