@@ -74,7 +74,7 @@ packages:
     source: hosted
     version: "0.3.5+5"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
@@ -576,21 +576,17 @@ packages:
   pxs_core:
     dependency: transitive
     description:
-      path: dart
-      ref: "v0.13.0"
-      resolved-ref: ed45fd2012d94c937109bc8595f806815a97db93
-      url: "https://github.com/PixelStereo/pxs-core.git"
-    source: git
-    version: "0.13.0"
+      path: "../pxs-flutter/third_party/pxs-core/dart"
+      relative: true
+    source: path
+    version: "0.0.0"
   pxs_flutter:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "v0.3.0"
-      resolved-ref: "415530056c5712cb944d5318cb678400bbd92cc1"
-      url: "https://github.com/PixelStereo/pxs-flutter.git"
-    source: git
-    version: "0.3.0"
+      path: "../pxs-flutter"
+      relative: true
+    source: path
+    version: "0.4.0"
   record_use:
     dependency: transitive
     description:

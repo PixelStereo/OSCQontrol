@@ -1,0 +1,531 @@
+// The page of controls, served to any browser of the network (a phone, a tablet, another computer): the same page the Pixel Stereo
+// desktop applications serve (assets/web/controls.html, made by tool/extract_web_page.py), live both ways over a WebSocket.
+//
+// What it is, and is not: it shows the controls of the app and moves them, through the same engine as a finger on the screen (so the
+// free limit, the locked tiles, the filters and the physics hold here too). It asks a code (the "PIN": 4 to 32 letters or digits, or
+// none), compared in constant time; a machine that gets it wrong eight times is refused for a minute. A WebSocket is accepted only from
+// the page this server served (same origin); the page's script and style are the only code its Content-Security-Policy allows. No
+// encryption: the PIN and the values cross the network in clear, as OSC does.
+//
+// Protocol (text frames, JSON), the one of pxs-qt's controls server (src/controls/pxs/Server.h):
+//   GET /              the page            GET /info   {"pin":true|false}            GET /ws?pin=<PIN>   upgrade to a WebSocket
+//   server -> {"t":"controls", ..., "list":[wire of each control]}   at connection, and when a control is added, removed or shaped
+//   server -> {"t":"values","v":{"<id>":<number>|[numbers]}}         what changed          {"t":"page","id":".."}  the page shown
+//   client -> {"t":"set","id":..,"v":n} {"t":"point","id":..,"xy":[x,y]} {"t":"points"|"multi"|"adsr","id":..,"v":[..]} {"t":"color","id":..,"rgb":[..]}
+//             {"t":"rel","id":..,"i":ball}   {"t":"reset","id":..}   {"t":"showPage","id":..}   {"t":"undo"} {"t":"redo"}
+//             {"t":"layout","items":{"<id>":{"x","y","w","h"}}}   {"t":"remove","id":..|"ids":[..]}   {"t":"copy"|"cut","ids":[..]} {"t":"paste"}
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../core/control.dart';
+import '../state/app_state.dart';
+
+/// The port the page is on by default: a stable address (a bookmark, a tablet). 47801 and 47802 are the OSC and OSCQuery of the app.
+const defaultWebPort = 47800;
+
+/// How a control is told to the page (`Control::wireJson` of pxs-qt): its definition and its value now.
+Map<String, Object?> controlWire(AppState app, Control c) {
+  final o = <String, Object?>{
+    'id': '${c.id}',
+    'name': c.name,
+    'key': c.key,
+    'kind': c.kind.key,
+    'span': c.span,
+  };
+  if (c.group != 0) o['group'] = '${c.group}';
+  if ((c.bound || c.physTarget != 0) && c.boundLabel.isNotEmpty) {
+    o['dest'] = c.boundLabel;
+  }
+  if (c.signal) o['signal'] = true;
+  if (c.readOnly) o['ro'] = true;
+  if (c.ownRange) o['ownRange'] = true;
+  if (c.targets.isNotEmpty) {
+    o['dest'] = '${c.targets.length} target${c.targets.length == 1 ? '' : 's'}';
+  }
+  if (app.engine.canReset(c)) o['reset'] = true;
+  if (c.targets.isNotEmpty) {
+    o['targets'] = [
+      for (final t in c.targets)
+        {
+          'path': t.path,
+          'label': t.label,
+          'min': t.outMin,
+          'max': t.outMax,
+          'curve': t.curve,
+          'axis': t.axis,
+        },
+    ];
+    if (c.feedback >= 0) o['feedback'] = c.feedback;
+  }
+  if (c.widget.isNotEmpty) o['widget'] = c.widget;
+  if (c.accent.isNotEmpty) o['accent'] = c.accent;
+  if (c.curve != 1) o['curve'] = c.curve;
+  if (c.filters.isNotEmpty) o['filters'] = c.filters;
+  if (c.physical) o['physics'] = c.physics.toJson();
+  if (c.gw > 0 && c.gh > 0) {
+    o['layout'] = {'x': c.gx, 'y': c.gy, 'w': c.gw, 'h': c.gh};
+  }
+  final n = app.engine.numbers(c);
+  double at(int i, double d) => i < n.length ? n[i] : d;
+  switch (c.kind) {
+    case ControlKind.group:
+      o['columns'] = c.columns;
+    case ControlKind.points:
+      o['count'] = c.count;
+      o['min'] = c.min;
+      o['max'] = c.max;
+      o['points'] = [
+        for (var i = 0; i + 1 < n.length; i += 2) [n[i], n[i + 1]],
+      ];
+      if (c.balls.isNotEmpty) {
+        o['balls'] = [for (final b in c.balls) b.toJson()];
+      }
+    case ControlKind.multi:
+      o['count'] = c.count;
+      o['min'] = c.min;
+      o['max'] = c.max;
+      o['step'] = c.step;
+      o['values'] = n;
+    case ControlKind.adsr:
+      o['max'] = c.max;
+      o['adsr'] = [for (var i = 0; i < 4; i++) at(i, c.adsr[i])];
+    case ControlKind.pad:
+      o['min'] = c.min;
+      o['max'] = c.max;
+      o['x'] = at(0, c.value);
+      o['y'] = at(1, c.value2);
+    case ControlKind.slider:
+      o['min'] = c.min;
+      o['max'] = c.max;
+      o['step'] = c.step;
+      o['unit'] = c.unit;
+      o['value'] = at(0, c.value);
+    case ControlKind.choice:
+      o['choices'] = c.choices;
+      o['value'] = at(0, c.value);
+    case ControlKind.toggle:
+    case ControlKind.button:
+      o['value'] = at(0, c.value);
+    case ControlKind.color:
+      o['rgb'] = [for (var i = 0; i < 3; i++) at(i, c.rgb[i])];
+  }
+  return o;
+}
+
+/// What the page is told changed: a number, or the numbers of a color, a pad, an envelope, a row of sliders, the points of a pad.
+Object? _valueWire(AppState app, Control c) {
+  final n = app.engine.numbers(c);
+  return switch (c.kind) {
+    ControlKind.color ||
+    ControlKind.pad ||
+    ControlKind.adsr ||
+    ControlKind.multi ||
+    ControlKind.points => n,
+    _ => n.isEmpty ? 0 : n.first,
+  };
+}
+
+class _Client {
+  _Client(this.socket, this.revision);
+  final WebSocket socket;
+  int? revision; // of the list this page was last sent (null: not yet)
+  final Map<int, List<double>> sent = {};
+  double budget = 300; // messages it may still send: 300 a second
+  final Map<int, int> held =
+      {}; // control id -> when it was last moved by this hand (ms)
+}
+
+class WebServer extends ChangeNotifier {
+  WebServer(this.app);
+
+  final AppState app;
+  HttpServer? _http;
+  Timer? _timer;
+  final Set<_Client> _clients = {};
+  final Map<String, ({int wrong, DateTime until})> _guards = {};
+  String _pin = '';
+  late String _html;
+  late String _csp;
+  int _page = 0;
+  String status = 'The web page is off';
+
+  bool get running => _http != null;
+  int get port => _http?.port ?? 0;
+  int get clientCount => _clients.length;
+  String get pin => _pin;
+
+  /// 4 to 32 letters or digits: it travels in an address.
+  static bool pinValid(String pin) =>
+      pin.length >= 4 &&
+      pin.length <= 32 &&
+      RegExp(r'^[A-Za-z0-9]+$').hasMatch(pin);
+
+  static String _hash(String s) =>
+      "'sha256-${base64.encode(sha256.convert(utf8.encode(s)).bytes)}'";
+
+  Future<void> _loadPage() async {
+    final raw = await rootBundle.loadString('assets/web/controls.html');
+    _html = raw.replaceFirst('@title', 'OSCQontrol');
+    String between(String open, String close) {
+      final a = _html.indexOf(open) + open.length;
+      return _html.substring(a, _html.indexOf(close, a));
+    }
+
+    final style = between('<style>', '</style>');
+    final script = between('<script>', '</script>');
+    _csp =
+        "default-src 'none'; script-src ${_hash(script)}; style-src ${_hash(style)}; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  }
+
+  /// Starts serving. [pin] empty: no code. False when the port is taken or the code is not valid ([status] says why).
+  Future<bool> start({int port = defaultWebPort, String pin = ''}) async {
+    await stop();
+    if (pin.isNotEmpty && !pinValid(pin)) {
+      status = 'The code has to be 4 to 32 letters or digits';
+      notifyListeners();
+      return false;
+    }
+    try {
+      await _loadPage();
+      _http = await HttpServer.bind(
+        InternetAddress.anyIPv6,
+        port,
+        v6Only: false,
+      );
+    } on Object catch (e) {
+      status = 'Port $port is not available ($e)';
+      notifyListeners();
+      return false;
+    }
+    _pin = pin;
+    _page = app.pageId;
+    _http!.listen(_onRequest, onError: (Object _) {});
+    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) => _push());
+    status =
+        'Web page on port ${_http!.port}${pin.isEmpty ? ' (no code)' : ''}';
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+    for (final c in _clients.toList()) {
+      unawaited(c.socket.close());
+    }
+    _clients.clear();
+    final http = _http;
+    _http = null;
+    await http?.close(force: true);
+    status = 'The web page is off';
+    notifyListeners();
+  }
+
+  // ---- HTTP
+
+  static const _secure = {
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+  };
+
+  void _reply(HttpRequest r, int status, String type, String body) {
+    final h = r.response.headers;
+    r.response.statusCode = status;
+    h.contentType = ContentType.parse(type);
+    _secure.forEach(h.set);
+    r.response.write(body);
+    unawaited(r.response.close());
+  }
+
+  bool _constantTimeEquals(String a, String b) {
+    final x = utf8.encode(a), y = utf8.encode(b);
+    var diff = x.length ^ y.length;
+    for (var i = 0; i < x.length; i++) {
+      diff |= x[i] ^ (i < y.length ? y[i] : 0);
+    }
+    return diff == 0;
+  }
+
+  Future<void> _onRequest(HttpRequest r) async {
+    try {
+      final path = r.uri.path;
+      if (r.method != 'GET') return _reply(r, 400, 'text/plain', 'Bad Request');
+      if (path == '/ws') return await _upgrade(r);
+      if (path == '/info') {
+        return _reply(
+          r,
+          200,
+          'application/json',
+          jsonEncode({'pin': _pin.isNotEmpty}),
+        );
+      }
+      if (path == '/' || path == '/control') {
+        r.response.headers.set('Content-Security-Policy', _csp);
+        return _reply(r, 200, 'text/html; charset=utf-8', _html);
+      }
+      _reply(r, 404, 'text/plain', 'Not Found');
+    } on Object {
+      try {
+        await r.response.close();
+      } on Object {
+        // the connection is gone
+      }
+    }
+  }
+
+  Future<void> _upgrade(HttpRequest r) async {
+    if (!WebSocketTransformer.isUpgradeRequest(r)) {
+      return _reply(r, 400, 'text/plain', 'Bad Request');
+    }
+    // the page this server served, and no other
+    final origin = r.headers.value('origin');
+    if (origin != null) {
+      final host = r.headers.value('host') ?? '';
+      if (Uri.tryParse(origin)?.authority != host) {
+        return _reply(r, 403, 'text/plain', 'Forbidden');
+      }
+    }
+    if (_pin.isNotEmpty) {
+      final from = r.connectionInfo?.remoteAddress.address ?? '';
+      final guard = _guards[from];
+      if (guard != null &&
+          guard.wrong >= 8 &&
+          DateTime.now().isBefore(guard.until)) {
+        return _reply(r, 429, 'text/plain', 'Too Many Requests');
+      }
+      final given = r.uri.queryParameters['pin'] ?? '';
+      if (!_constantTimeEquals(given, _pin)) {
+        final wrong =
+            (guard != null && DateTime.now().isBefore(guard.until)
+                ? guard.wrong
+                : 0) +
+            1;
+        _guards[from] = (
+          wrong: wrong,
+          until: DateTime.now().add(const Duration(minutes: 1)),
+        );
+        return _reply(r, 403, 'text/plain', 'Forbidden');
+      }
+      _guards.remove(from);
+    }
+    if (_clients.length >= 64) {
+      return _reply(r, 429, 'text/plain', 'Too Many Requests');
+    }
+    final socket = await WebSocketTransformer.upgrade(r);
+    final client = _Client(socket, null);
+    _clients.add(client);
+    notifyListeners();
+    socket.listen(
+      (data) {
+        if (data is String) _onMessage(client, data);
+      },
+      onDone: () {
+        _clients.remove(client);
+        _release(client);
+        notifyListeners();
+      },
+      onError: (Object _) {},
+      cancelOnError: true,
+    );
+    _sendControls(client);
+  }
+
+  // ---- what the page is told
+
+  void _sendControls(_Client c) {
+    final list = app.store.controls;
+    final msg = jsonEncode({
+      't': 'controls',
+      'title': 'OSCQontrol',
+      'show': false,
+      'sizes': app.prefs.sizes,
+      'inspector': 'always',
+      'nameParts': 2,
+      'sharedPage': true,
+      'page': '${app.pageId}',
+      'list': [for (final k in list) controlWire(app, k)],
+    });
+    c.revision = app.store.revision;
+    c.sent
+      ..clear()
+      ..addEntries([
+        for (final k in list) MapEntry(k.id, List.of(app.engine.numbers(k))),
+      ]);
+    c.socket.add(msg);
+  }
+
+  /// Every 50 ms: the list to a page that has not got its latest form, then the values that changed.
+  void _push() {
+    if (_clients.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (app.pageId != _page) {
+      _page = app.pageId;
+      final frame = jsonEncode({'t': 'page', 'id': '$_page'});
+      for (final c in _clients) {
+        c.socket.add(frame);
+      }
+    }
+    for (final c in _clients.toList()) {
+      c.budget = (c.budget + 15).clamp(0, 300).toDouble();
+      // the hand is gone without a word (a lost connection): the control is let go
+      for (final id in c.held.keys.toList()) {
+        if (now - c.held[id]! > 4000) {
+          final k = app.store.byId(id);
+          if (k != null) app.engine.end(k);
+          c.held.remove(id);
+        }
+      }
+      if (c.revision != app.store.revision) {
+        _sendControls(c);
+        continue;
+      }
+      final changed = <String, Object?>{};
+      for (final k in app.store.controls) {
+        final n = app.engine.numbers(k);
+        final before = c.sent[k.id];
+        if (before != null && listEquals(before, n)) continue;
+        c.sent[k.id] = List.of(n);
+        changed['${k.id}'] = _valueWire(app, k);
+      }
+      if (changed.isNotEmpty) {
+        c.socket.add(jsonEncode({'t': 'values', 'v': changed}));
+      }
+    }
+  }
+
+  // ---- what the page asks
+
+  void _release(_Client c) {
+    for (final id in c.held.keys) {
+      final k = app.store.byId(id);
+      if (k != null) app.engine.end(k);
+    }
+    c.held.clear();
+  }
+
+  List<double> _numbers(Object? v, int max) => [
+    if (v is List)
+      for (final x in v.take(max))
+        if (x is num) x.toDouble(),
+  ];
+
+  void _onMessage(_Client c, String data) {
+    if (--c.budget < 0) return; // faster than any hand: dropped
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(data);
+    } on FormatException {
+      return;
+    }
+    if (decoded is! Map) return;
+    final o = decoded;
+    final type = o['t'];
+    int idOf(Object? v) => v is String ? int.tryParse(v) ?? 0 : 0;
+    final id = idOf(o['id']);
+    final k = id == 0 ? null : app.store.byId(id);
+    switch (type) {
+      case 'showPage':
+        if (id != 0) app.showPage(id);
+      case 'undo':
+        app.undo();
+      case 'redo':
+        app.redo();
+      case 'reset':
+        if (k != null) app.engine.reset(k);
+      case 'rel':
+        if (k != null) {
+          final i = o['i'];
+          app.engine.end(k, ball: i is int && i >= 0 ? i : null);
+          c.held.remove(k.id);
+        }
+      case 'set':
+        final v = o['v'];
+        if (k != null && v is num) _set(c, k, [v.toDouble()]);
+      case 'point':
+        final xy = _numbers(o['xy'], 2);
+        if (k != null && xy.length == 2) _set(c, k, xy);
+      case 'points':
+        final v = _numbers(o['v'], Control.pointsMax * 2);
+        if (k != null && v.isNotEmpty) _set(c, k, v);
+      case 'multi':
+        final v = _numbers(o['v'], Control.multiMax);
+        if (k != null && v.isNotEmpty) _set(c, k, v);
+      case 'adsr':
+        final v = _numbers(o['v'], 4);
+        if (k != null && v.length == 4) _set(c, k, v);
+      case 'color':
+        final v = _numbers(o['rgb'], 3);
+        if (k != null && v.length == 3) _set(c, k, v);
+      case 'layout':
+        final items = o['items'];
+        if (items is Map) {
+          final places = <int, (int, int, int, int)>{};
+          for (final e in items.entries) {
+            final p = e.value;
+            final i = idOf(e.key);
+            if (i != 0 && p is Map && places.length < 512) {
+              int n(Object? x, int d) => x is num ? x.toInt() : d;
+              places[i] = (
+                n(p['x'], 0),
+                n(p['y'], 0),
+                n(p['w'], 1),
+                n(p['h'], 1),
+              );
+            }
+          }
+          app.setLayouts(places);
+        }
+      case 'remove':
+        final ids = o['ids'];
+        if (ids is List) {
+          for (final x in ids.take(256)) {
+            final i = idOf(x);
+            if (i != 0) app.removeControl(i);
+          }
+        } else if (id != 0) {
+          app.removeControl(id);
+        }
+      case 'copy' || 'cut':
+        final ids = o['ids'];
+        if (ids is List) {
+          app.selected
+            ..clear()
+            ..addAll(
+              [for (final x in ids.take(256)) idOf(x)].where((i) => i != 0),
+            );
+          app.copySelected(cut: type == 'cut');
+        }
+      case 'paste':
+        app.paste();
+    }
+  }
+
+  /// The hand moves a control. A button is pressed or let go; what has a state to hold (a fader with physics, a pad) is held until the
+  /// page says it let go ('rel'); a switch or a choice is one value, at once.
+  void _set(_Client c, Control k, List<double> nums) {
+    switch (k.kind) {
+      case ControlKind.button:
+        app.engine.press(k, nums.first > 0.5);
+      case ControlKind.toggle || ControlKind.choice:
+        app.engine.set(k, nums.first);
+      default:
+        if (!app.engine.isPressed(k.id)) app.engine.begin(k);
+        app.engine.input(k, nums);
+        c.held[k.id] = DateTime.now().millisecondsSinceEpoch;
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(stop());
+    super.dispose();
+  }
+}

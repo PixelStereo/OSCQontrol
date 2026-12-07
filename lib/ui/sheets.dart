@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/control.dart';
 import '../core/json.dart';
 import '../core/layout.dart';
+import '../net/web_server.dart' show WebServer;
 import '../state/app_state.dart';
 import 'dialogs.dart';
 import 'theme.dart';
@@ -518,6 +519,38 @@ class _PrefsSheetState extends State<_PrefsSheet> {
             _save();
           },
         ),
+        if (widget.app.webStatus.isNotEmpty) ...[
+          SwitchListTile(
+            title: const Text('Web page on the network'),
+            subtitle: Text(widget.app.webStatus),
+            value: p.webOn,
+            onChanged: (v) {
+              p.webOn = v;
+              _save();
+            },
+          ),
+          if (p.webOn)
+            ListTile(
+              title: const Text('Web page code'),
+              subtitle: Text(
+                p.webPin.isEmpty
+                    ? 'None: anyone on the network can open the page'
+                    : 'Asked before the page opens',
+              ),
+              onTap: () async {
+                final v = await promptText(
+                  context,
+                  'Web page code',
+                  initial: p.webPin,
+                  hint: '4 to 32 letters or digits, empty for none',
+                );
+                if (v == null) return;
+                if (v.isNotEmpty && !WebServer.pinValid(v)) return;
+                p.webPin = v;
+                _save();
+              },
+            ),
+        ],
         SwitchListTile(
           title: const Text('Haptic feedback'),
           subtitle: const Text(
@@ -583,7 +616,9 @@ Future<void> showAbout(BuildContext context) => _sheet<void>(
 
 Future<void> openInterface(BuildContext context, AppState app) async {
   try {
-    final f = await FilePicker.pickFile(dialogTitle: 'Open a OSCQontrol interface');
+    final f = await FilePicker.pickFile(
+      dialogTitle: 'Open a OSCQontrol interface',
+    );
     if (f == null) return;
     final bytes = await f.readAsBytes();
     final o = mapOf(jsonDecode(utf8.decode(bytes)));

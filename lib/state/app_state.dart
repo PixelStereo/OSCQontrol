@@ -27,6 +27,8 @@ class Prefs {
     this.haptics = true,
     this.sharedPages = true,
     this.deviceOn = true,
+    this.webOn = true,
+    this.webPin = '',
     this.fitPage = false,
   }) : widgets =
            widgets ??
@@ -41,7 +43,10 @@ class Prefs {
 
   Map<String, String> widgets;
   Map<String, List<int>> sizes;
-  bool keepAwake, haptics, sharedPages, deviceOn, fitPage;
+  bool keepAwake, haptics, sharedPages, deviceOn, webOn, fitPage;
+
+  /// The code the web page asks (4 to 32 letters or digits); empty: none.
+  String webPin;
 
   static const typeWidgets = <String, List<String>>{
     'float': [
@@ -88,6 +93,8 @@ class Prefs {
     'haptics': haptics,
     'sharedPages': sharedPages,
     'deviceOn': deviceOn,
+    'webOn': webOn,
+    'webPin': webPin,
     'fitPage': fitPage,
   };
 
@@ -107,6 +114,8 @@ class Prefs {
     p.haptics = boolOf(o['haptics'], true);
     p.sharedPages = boolOf(o['sharedPages'], true);
     p.deviceOn = boolOf(o['deviceOn'], true);
+    p.webOn = boolOf(o['webOn'], true);
+    p.webPin = strOf(o['webPin']);
     p.fitPage = boolOf(o['fitPage'], false);
     return p;
   }
@@ -173,8 +182,18 @@ class AppState extends ChangeNotifier {
   // OSCQontrol's own OSCQuery device (oscqontrol_device.dart tells)
   String selfName = '';
   int selfHttp = 0, selfOsc = 0;
+
   /// Why the device is not announced on the network (Bonjour refused it), empty when it is, or when it is not running.
   String selfAnnounceError = '';
+
+  /// What the web page is doing (desktop only): where to open it, or why it is not served. Empty: not on this platform.
+  String webStatus = '';
+
+  void setWebStatus(String text) {
+    if (webStatus == text) return;
+    webStatus = text;
+    notifyListeners();
+  }
 
   /// What to do when the app comes back to the front (the network may have changed).
   final List<Future<void> Function()> resumeHooks = [];

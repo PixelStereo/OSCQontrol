@@ -1,8 +1,20 @@
-# OSCQontrol pour iPhone et iPad
+# OSCQontrol (iPhone, iPad, Mac, Windows, Linux)
 
 OSCQontrol mobile explore les appareils **OSCQuery** de ton réseau et les joue sur des pages de contrôles tactiles : les mêmes fonctions que le logiciel bureau de Pixel Stereo, pensées pour les doigts. Les interfaces s'échangent dans les deux sens (fichiers `.oscqontrol`).
 
-Flutter, iOS en premier (Android suivra : le code est le même, seuls les projets natifs restent à régler).
+Flutter, iOS en premier (Android suivra : le code est le même, seuls les projets natifs restent à régler). Le même code tourne sur **Mac, Windows et Linux** (`macos/`, `windows/`, `linux/`) ; sur ordinateur, l'app sert aussi **la page de contrôles à n'importe quel navigateur du réseau**.
+
+## Page web (ordinateur)
+
+OSCQontrol sert sa page sur `http://<adresse de l'ordinateur>:47800/` (Préférences › « Web page on the network », avec un code facultatif de 4 à 32 lettres ou chiffres). C'est la page des applications de bureau Pixel Stereo, la même pour tous : un téléphone, une tablette ou un autre ordinateur la charge et joue les contrôles, l'édition de la page comprise (déplacer, supprimer, copier, coller, annuler). Les valeurs passent par le même moteur que le doigt : la limite gratuite (5 widgets), les filtres et la physique s'y appliquent.
+
+- `lib/net/web_server.dart` : le serveur (HTTP, WebSocket, code, origine, CSP) et le protocole, décrit en tête du fichier.
+- `assets/web/controls.html` : la page, générée par `python3 tool/extract_web_page.py` à partir de pxs-qt (`src/controls/pxs/ControlsPage.h`). Ne pas la modifier à la main.
+- Pas encore portés : le catalogue de filtres de l'inspecteur, `edit` (réglages d'une tuile) et `physicsWidget`.
+
+## Version gratuite
+
+Gratuite, une page tient **5 widgets** (`Store.freeWidgets`) ; un achat unique lève la limite, sur toutes les plateformes. iOS, macOS et Android passent par le store (`in_app_purchase`) ; Windows et Linux n'ont pas encore de moyen d'achat (`UnavailableProStore` : l'app reste à la limite gratuite).
 
 ## Ce que fait l'app
 
@@ -28,7 +40,7 @@ Flutter, iOS en premier (Android suivra : le code est le même, seuls les projet
 
 ```sh
 flutter pub get
-flutter test
+PXS_C_LIBRARY=/chemin/de/libpxs_c.dylib flutter test   # cmake -S pxs-core -B /tmp/pxs -DPXS_CORE_BUILD_SHARED_C=ON && cmake --build /tmp/pxs --target pxs_c
 dart run tool/fake_device.dart    # puis ajoute 127.0.0.1:5678 dans OSCQontrol
 flutter run
 ```

@@ -103,6 +103,29 @@ class PlatformProStore implements ProStore {
   }
 }
 
+/// A platform with no store (Windows, Linux): nothing to buy from the app yet, so the app stays at its free limit.
+class UnavailableProStore implements ProStore {
+  @override
+  Stream<bool> get owned => const Stream.empty();
+  @override
+  Stream<String> get errors => const Stream.empty();
+  @override
+  Future<String?> price() async => null;
+  @override
+  Future<void> buy() async =>
+      throw StateError('Purchases are not available on this platform yet.');
+  @override
+  Future<void> restore() async {}
+  @override
+  void dispose() {}
+}
+
+/// The store of this platform: StoreKit (iOS, macOS), Google Play Billing (Android).
+ProStore platformProStore() =>
+    Platform.isIOS || Platform.isMacOS || Platform.isAndroid
+    ? PlatformProStore()
+    : UnavailableProStore();
+
 /// Whether the app is unlocked, kept on the device so that it stays so without a network.
 class ProState extends ChangeNotifier {
   ProState(this.store, {this._file}) {
