@@ -82,6 +82,8 @@ Future<void> main() async {
         } else if (!wanted && web.running) {
           await web.stop();
           app.setWebStatus('Off');
+        } else if (!wanted) {
+          app.setWebStatus('Off');
         }
       } while (again);
       syncing = false;

@@ -135,6 +135,48 @@ void main() {
     },
   );
 
+  test('only this machine\'s own names are accepted as Host (DNS rebinding)', () async {
+    for (final ok in [
+      '127.0.0.1:47800',
+      '192.168.1.20:47800',
+      '[::1]:47800',
+      'localhost:47800',
+      'my-mac.local:47800',
+      'mybox',
+    ]) {
+      expect(WebServer.hostAllowed(ok), isTrue, reason: ok);
+    }
+    for (final bad in [
+      null,
+      '',
+      'evil.example:47800',
+      'evil.example',
+      'a.b.example.com',
+      'x.local.evil.example',
+    ]) {
+      expect(WebServer.hostAllowed(bad), isFalse, reason: '$bad');
+    }
+
+    expect(await web.start(port: 0), isTrue);
+    final client = HttpClient();
+    addTearDown(client.close);
+    final req = await client.get('127.0.0.1', web.port, '/');
+    req.headers.host = 'evil.example';
+    expect((await req.close()).statusCode, 403);
+    await expectLater(
+      WebSocket.connect(
+        'ws://127.0.0.1:${web.port}/ws',
+        headers: {'host': 'evil.example', 'origin': 'http://evil.example'},
+      ),
+      throwsA(isA<WebSocketException>()),
+    );
+  });
+
+  test('the web page is off until the user turns it on', () {
+    expect(Prefs().webOn, isFalse);
+    expect(Prefs.fromJson(const {}).webOn, isFalse);
+  });
+
   test('a code of the wrong shape does not start the server', () async {
     expect(await web.start(port: 0, pin: 'no'), isFalse);
     expect(web.running, isFalse);

@@ -1,22 +1,33 @@
 name: Desktop builds
 
-# macOS, Windows and Linux. Run by hand until pubspec.yaml pins a pxs-flutter release that has the desktop plugins (macos/, windows/,
-# linux/ of pxs-flutter): before that, pub finds no native library for these platforms.
+# macOS, Windows, Linux x64 and Linux arm64 (Raspberry Pi 4/5 on a 64-bit OS: Flutter has no 32-bit Linux target).
+# Needs a pxs-flutter release that has the desktop plugins (macos/, windows/, linux/ of pxs-flutter) in pubspec.yaml:
+# before that, pub finds no native library for these platforms and the jobs fail.
 on:
+  pull_request:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' && github.run_id) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
   build:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: macos }
-          - { os: windows-latest, target: windows }
-          - { os: ubuntu-latest, target: linux }
+          - { name: macOS, os: macos-latest, target: macos, artifact: OSCQontrol-macos, path: build/macos/Build/Products/Release/OSCQontrol.app }
+          - { name: Windows, os: windows-latest, target: windows, artifact: OSCQontrol-windows, path: build/windows/x64/runner/Release }
+          - { name: Linux x64, os: ubuntu-latest, target: linux, artifact: OSCQontrol-linux-x64, path: build/linux/x64/release/bundle }
+          - { name: Linux arm64 (Raspberry Pi), os: ubuntu-24.04-arm, target: linux, artifact: OSCQontrol-linux-arm64, path: build/linux/arm64/release/bundle }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,8 +51,5 @@ jobs:
       - run: flutter build ${{ matrix.target }} --release
       - uses: actions/upload-artifact@v4
         with:
-          name: OSCQontrol-${{ matrix.target }}
-          path: |
-            build/macos/Build/Products/Release/OSCQontrol.app
-            build/windows/x64/runner/Release
-            build/linux/x64/release/bundle
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}

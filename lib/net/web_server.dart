@@ -165,6 +165,30 @@ class WebServer extends ChangeNotifier {
       pin.length <= 32 &&
       RegExp(r'^[A-Za-z0-9]+$').hasMatch(pin);
 
+  /// Whether a `Host` header names this machine by an address or a local name, and not by a domain someone could point here
+  /// (DNS rebinding: a page on `evil.example`, whose name is then made to resolve to this machine, would pass the origin check
+  /// since its Origin and its Host are the same). Allowed: an IP literal, `localhost`, `*.local`, or a name without a dot.
+  static bool hostAllowed(String? header) {
+    if (header == null || header.isEmpty) return false;
+    String host;
+    if (header.startsWith('[')) {
+      final end = header.indexOf(']');
+      if (end < 0) return false;
+      host = header.substring(1, end);
+    } else {
+      final colon = header.lastIndexOf(':');
+      host = colon < 0 ? header : header.substring(0, colon);
+    }
+    host = host.toLowerCase();
+    if (host.endsWith('.')) host = host.substring(0, host.length - 1);
+    if (host.isEmpty) return false;
+    if (InternetAddress.tryParse(host) != null) return true;
+    if (host == 'localhost' || host.endsWith('.local')) {
+      return RegExp(r'^[a-z0-9.-]+$').hasMatch(host);
+    }
+    return RegExp(r'^[a-z0-9-]+$').hasMatch(host); // one label: not a public domain
+  }
+
   static String _hash(String s) =>
       "'sha256-${base64.encode(sha256.convert(utf8.encode(s)).bytes)}'";
 
@@ -257,6 +281,9 @@ class WebServer extends ChangeNotifier {
   Future<void> _onRequest(HttpRequest r) async {
     try {
       final path = r.uri.path;
+      if (!hostAllowed(r.headers.value('host'))) {
+        return _reply(r, 403, 'text/plain', 'Forbidden');
+      }
       if (r.method != 'GET') return _reply(r, 400, 'text/plain', 'Bad Request');
       if (path == '/ws') return await _upgrade(r);
       if (path == '/info') {
@@ -434,6 +461,12 @@ class WebServer extends ChangeNotifier {
     switch (type) {
       case 'showPage':
         if (id != 0) app.showPage(id);
+      case 'hb':
+        // the page still holds what it holds: a hand that rests on a control sends nothing else
+        final now = DateTime.now().millisecondsSinceEpoch;
+        for (final held in c.held.keys.toList()) {
+          c.held[held] = now;
+        }
       case 'undo':
         app.undo();
       case 'redo':

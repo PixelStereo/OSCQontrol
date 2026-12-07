@@ -157,6 +157,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   const active = new Set(), sendAt = {}, tiles = {};
   const state = (text, cls) => { const s = $('#state'); s.textContent = text; s.className = cls || ''; };
   const send = obj => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+  setInterval(() => { if (active.size) send({ t: 'hb' }); }, 1000); // a hand that rests on a control: the server does not let it go
   const throttled = (key, fn) => { const now = performance.now(); if (now - (sendAt[key] || 0) > 33) { sendAt[key] = now; fn(); return true; } return false; };
   const fmt = (c, v) => { const st = c.step || 0.01, d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st))); return Number(v).toFixed(d) + (c.unit || ''); };
   const hex = rgb => '#' + rgb.map(x => ('0' + Math.round(clamp(x, 0, 1) * 255).toString(16)).slice(-2)).join('');

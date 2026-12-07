@@ -27,7 +27,7 @@ class Prefs {
     this.haptics = true,
     this.sharedPages = true,
     this.deviceOn = true,
-    this.webOn = true,
+    this.webOn = false,
     this.webPin = '',
     this.fitPage = false,
   }) : widgets =
@@ -114,7 +114,7 @@ class Prefs {
     p.haptics = boolOf(o['haptics'], true);
     p.sharedPages = boolOf(o['sharedPages'], true);
     p.deviceOn = boolOf(o['deviceOn'], true);
-    p.webOn = boolOf(o['webOn'], true);
+    p.webOn = boolOf(o['webOn'], false);
     p.webPin = strOf(o['webPin']);
     p.fitPage = boolOf(o['fitPage'], false);
     return p;
