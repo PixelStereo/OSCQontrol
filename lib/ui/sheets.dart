@@ -446,6 +446,7 @@ class _PrefsSheetState extends State<_PrefsSheet> {
       'bool': 'Switches',
       'choice': 'Choices',
       'trigger': 'Triggers',
+      'text': 'Text',
     };
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),

@@ -62,7 +62,11 @@ void main() {
       final peak = t.find('/layer/peak')!;
       expect(peak.kind, 'signal');
       expect(peak.toParamInfo()!.signal, isTrue);
-      expect(t.find('/layer/xy')!.toParamInfo(), isNull);
+      // a message of several values: words as a whole, and each value under it
+      final xy = t.find('/layer/xy')!;
+      expect(xy.toParamInfo()!.type, ParamType.text);
+      expect(xy.words, '0 0');
+      expect(t.find('/layer/xy#2')!.toParamInfo()!.type, ParamType.float);
       expect(t.leaves(), hasLength(5));
     });
 
@@ -105,7 +109,8 @@ void main() {
 
   group('Control', () {
     test('a OSCQontrol file keeps what it holds', () {
-      final text = File('test/fixtures/madmapper.oscqontrol').readAsStringSync();
+      final text = File('test/fixtures/madmapper.oscqontrol')
+          .readAsStringSync();
       final o = mapOf(jsonDecode(text));
       final list = listOf(o['controls']);
       expect(list, isNotEmpty);

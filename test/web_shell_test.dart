@@ -317,6 +317,20 @@ void main() {
     expect((stages['v'] as List).single, closeTo(0.5, 0.001));
   });
 
+  test('a text control is typed from a browser', () async {
+    app.devices.addPoint(device, OscPoint(path: '/mix/name', type: 's'));
+    final id = app.addParam(device, '/mix/name');
+    final page = await open();
+    final wire = (page.last('controls')['list'] as List).cast<Map>().firstWhere(
+      (c) => c['id'] == '$id',
+    );
+    expect(wire['kind'], 'text');
+    expect(wire['value'], '');
+    await page.send({'t': 'text', 'id': '$id', 'v': 'Drums'});
+    expect(app.engine.textOf(app.store.byId(id)!), 'Drums');
+    expect((page.last('values')['v'] as Map)['$id'], 'Drums');
+  });
+
   test('the file is saved and opened again', () async {
     app.addParam(device, '/mix/a');
     final shell = await open(shell: true);

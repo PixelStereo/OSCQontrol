@@ -89,7 +89,8 @@ class OSCQontrolDevice {
     await _starting;
     if (!_started) return;
     _started = false;
-    _signature = ''; // the nodes are removed below: the next start builds them again
+    _signature =
+        ''; // the nodes are removed below: the next start builds them again
     app.removeListener(_changed);
     app.store.removeListener(_changed);
     _rebuild?.cancel();
@@ -130,13 +131,16 @@ class OSCQontrolDevice {
     return b.toString();
   }
 
-  static bool _exposed(Control c) => const {
-    ControlKind.slider,
-    ControlKind.toggle,
-    ControlKind.choice,
-    ControlKind.button,
-    ControlKind.pad,
-  }.contains(c.kind);
+  static bool _exposed(Control c) =>
+      const {
+        ControlKind.slider,
+        ControlKind.toggle,
+        ControlKind.choice,
+        ControlKind.button,
+        ControlKind.pad,
+        ControlKind.text,
+      }.contains(c.kind) &&
+      !(c.kind == ControlKind.button && c.signal); // a lamp is not pressed
 
   void _build() {
     if (!_started) return;
@@ -174,7 +178,11 @@ class OSCQontrolDevice {
     final taken = <String>{'next', 'prev'};
     for (final p in pages) {
       final key = _unique(slug(p.name), taken);
-      _action('/oscqontrol/pages/$key', 'Show ${p.name}', () => app.showPage(p.id));
+      _action(
+        '/oscqontrol/pages/$key',
+        'Show ${p.name}',
+        () => app.showPage(p.id),
+      );
     }
     final names = app.store.viewNames;
     tree.addNode(
@@ -326,6 +334,22 @@ class OSCQontrolDevice {
             return true;
           },
         );
+      case ControlKind.text:
+        tree.addNode(
+          path,
+          's',
+          description: c.name,
+          access: access,
+          get: () {
+            final x = now();
+            return [x == null ? '' : app.engine.textOf(x)];
+          },
+          set: (v) {
+            final x = now();
+            if (x == null || v.isEmpty || v[0] is! String) return false;
+            return app.engine.setText(x, v[0] as String);
+          },
+        );
       case ControlKind.button:
         tree.addAction(path, 'N', (_) {
           final x = now();
@@ -375,6 +399,7 @@ class OSCQontrolDevice {
       case ControlKind.toggle:
       case ControlKind.choice:
       case ControlKind.pad:
+      case ControlKind.text:
         tree.changed(path);
       default:
         break;

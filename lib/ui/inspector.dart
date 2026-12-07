@@ -234,7 +234,10 @@ class _One extends StatelessWidget {
         c.kind == ControlKind.multi ||
         c.kind == ControlKind.pad ||
         c.kind == ControlKind.points;
-    final widgets = Control.widgetChoices[c.kind] ?? const [];
+    // a signal's lamp is only a lamp
+    final widgets = c.kind == ControlKind.button && c.signal
+        ? const <String>[]
+        : Control.widgetChoices[c.kind] ?? const <String>[];
     return ListView(
       controller: scroll,
       padding: const EdgeInsets.only(bottom: 40),

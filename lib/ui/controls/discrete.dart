@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/mapping.dart';
+import '../dialogs.dart';
 import '../theme.dart';
 import '../touch.dart';
 import 'painting.dart';
@@ -520,6 +521,53 @@ class _HuePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HuePainter o) => o.hsv != hsv;
+}
+
+/// Words: shown, and for a field typed on a tap.
+class TextTile extends StatelessWidget {
+  const TextTile({super.key, required this.args});
+
+  final ControlBodyArgs args;
+
+  Future<void> _type(BuildContext context) async {
+    final c = args.c;
+    final typed = await promptText(
+      context,
+      c.name,
+      initial: args.engine.textOf(c),
+    );
+    if (typed != null) args.engine.setText(c, typed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = args.c;
+    final field = c.widgetName == 'field' && !args.locked;
+    final words = Container(
+      alignment: field ? Alignment.centerLeft : Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: field
+          ? BoxDecoration(
+              color: K.panel2,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: K.line),
+            )
+          : null,
+      child: Text(
+        args.engine.textOf(c),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: K.value(size: 15, color: field ? K.text : args.accent),
+      ),
+    );
+    return field
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _type(context),
+            child: words,
+          )
+        : words;
+  }
 }
 
 /// A number with its unit, for the inspector's readouts.

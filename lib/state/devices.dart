@@ -57,6 +57,15 @@ class Device {
   bool online = false; // announced on the network, or typed in and reachable
   PxsOscQueryClient? client;
   final List<OscPoint> points = [];
+
+  /// The addresses heard, under the address the device knows ("/x" for "/x#2").
+  final Map<String, Set<String>> heard = {};
+
+  /// The values last sent to a message of several: what a write-only one holds.
+  final Map<String, List<dynamic>> written = {};
+
+  /// How many messages with no value came, by address: a signal's lamp flashes when it changes.
+  final Map<String, int> received = {};
   final RemoteTree local =
       RemoteTree(); // OSC: what the points make, and the values sent
   InternetAddress? address;
@@ -356,20 +365,87 @@ class DeviceManager extends ChangeNotifier {
     final c = PxsOscQueryClient(
       onReady: () {
         d.treeRevision++;
+        d.tree.forget();
         notifyListeners();
         onTree?.call(d.id);
+        unawaited(_describe(d));
       },
       onFailed: (_) => notifyListeners(),
       onTreeChanged: () {
         d.treeRevision++;
+        d.tree.forget();
         notifyListeners();
         onTree?.call(d.id);
+        unawaited(_describe(d));
       },
-      onValue: (path, value) => onValue?.call(d.id, path),
+      onValue: (path, value) => _pushed(d, path),
     );
     d.client = c;
     notifyListeners();
     unawaited(c.open(d.host, d.port));
+  }
+
+  void _pushed(Device d, String path) {
+    final n = d.tree.find(path);
+    if (n != null && (n.type == 'N' || n.type == 'I')) {
+      d.received[path] = (d.received[path] ?? 0) + 1;
+    }
+    _tell(d, path);
+  }
+
+  /// The value at [path] changed, and so did what is heard of its values.
+  void _tell(Device d, String path) {
+    onValue?.call(d.id, path);
+    for (final p in d.heard[path] ?? const <String>{}) {
+      if (p != path) onValue?.call(d.id, p);
+    }
+  }
+
+  /// The messages of several values are asked for their ranges and units.
+  Future<void> _describe(Device d) async {
+    final c = d.client;
+    if (c == null) return;
+    final paths = [
+      for (final n in d.tree.leaves())
+        if (n.isMulti) n.path,
+    ].take(200).toList();
+    if (paths.isEmpty) return;
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    var any = false;
+    try {
+      for (final path in paths) {
+        final request = await http
+            .getUrl(
+              Uri(
+                scheme: 'http',
+                host: c.address?.address ?? d.host,
+                port: d.port,
+                path: path,
+              ),
+            )
+            .timeout(const Duration(seconds: 5));
+        final reply = await request.close().timeout(const Duration(seconds: 5));
+        if (reply.statusCode != 200) {
+          await reply.drain<void>();
+          continue;
+        }
+        final text = await utf8
+            .decodeStream(reply)
+            .timeout(const Duration(seconds: 5));
+        if (d.client != c || text.length > 1 << 20) break;
+        d.tree.describe(path, mapOf(jsonDecode(text)));
+        any = true;
+      }
+    } on Object {
+      // without them a value is 0 to 1
+    } finally {
+      http.close(force: true);
+    }
+    if (any && d.client == c) {
+      d.treeRevision++;
+      notifyListeners();
+      onTree?.call(d.id);
+    }
   }
 
   void _retryFailed() {
@@ -471,13 +547,19 @@ class DeviceManager extends ChangeNotifier {
   void listen(int scope, String path) {
     final d = device(scope);
     if (d == null || d.kind != DeviceKind.query) return;
-    d.client?.listen(path);
+    final base = RemoteNode.basePath(path);
+    (d.heard[base] ??= {}).add(path);
+    d.client?.listen(base);
   }
 
   void ignore(int scope, String path) {
     final d = device(scope);
     if (d == null || d.kind != DeviceKind.query) return;
-    d.client?.ignore(path);
+    final base = RemoteNode.basePath(path);
+    final others = d.heard[base]?..remove(path);
+    if (others != null && others.isNotEmpty) return;
+    d.heard.remove(base);
+    d.client?.ignore(base);
   }
 
   /// Writes the values of a parameter (one per argument). false: not sent.
@@ -487,8 +569,21 @@ class DeviceManager extends ChangeNotifier {
     if (d.kind == DeviceKind.query) {
       final c = d.client;
       if (c == null) return false;
-      final ok = c.write(path, values);
-      if (ok) onValue?.call(scope, path);
+      final base = RemoteNode.basePath(path);
+      final n = d.tree.find(base);
+      var out = values;
+      if (n != null && n.isMulti) {
+        final whole = _whole(d, n, RemoteNode.argOf(path), values);
+        if (whole == null) return false;
+        out = whole;
+      } else if (base != path) {
+        return false;
+      }
+      final ok = c.write(base, out);
+      if (ok) {
+        if (n != null && n.isMulti) d.written[base] = out;
+        _tell(d, base);
+      }
       return ok;
     }
     final n = d.local.find(path);
@@ -506,6 +601,37 @@ class DeviceManager extends ChangeNotifier {
     if (n.type != 'N') d.local.setValue(path, values);
     onValue?.call(scope, path);
     return ok;
+  }
+
+  /// All the values of a message of several: one of them changed ([arg]), the others as they are (or as last sent, or
+  /// their defaults, or nothing: 0, "", off); or the whole of it typed as words.
+  List<dynamic>? _whole(Device d, RemoteNode n, int arg, List<dynamic> values) {
+    final tags = n.tags;
+    if (arg == 0) {
+      final one = values.length == 1 ? values.first : null;
+      return one is String ? RemoteNode.valuesOfWords(tags, one) : values;
+    }
+    if (arg < 1 || arg > tags.length || values.length != 1) return null;
+    final sent = d.written[n.path], def = n.defaultValue;
+    // a message that cannot be read never changes in the tree: what was last sent is the truth
+    final now = n.access & 1 == 0 ? sent ?? n.value : n.value;
+    Object? at(List<dynamic>? list, int i) =>
+        list != null && i < list.length ? list[i] : null;
+    return [
+      for (var i = 0; i < tags.length; i++)
+        if (i == arg - 1)
+          values.first
+        else
+          at(now, i) ??
+              at(sent, i) ??
+              at(def, i) ??
+              switch (tags[i]) {
+                's' || 'S' => '',
+                'T' || 'F' => false,
+                'N' || 'I' => null,
+                _ => 0,
+              },
+    ];
   }
 
   /// Sets a parameter from a number, as its type takes it (a switch from 0.5, a choice by index, a trigger fired from 0.5).

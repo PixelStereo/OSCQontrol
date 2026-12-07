@@ -695,14 +695,51 @@ class Readout extends StatelessWidget {
   }
 }
 
-class LedLamp extends StatelessWidget {
+/// Lit while a switch is on; for a signal with no value, a flash each time one comes (the count of them changes).
+class LedLamp extends StatefulWidget {
   const LedLamp({super.key, required this.args});
 
   final ControlBodyArgs args;
 
   @override
+  State<LedLamp> createState() => _LedLampState();
+}
+
+class _LedLampState extends State<LedLamp> {
+  Timer? _off;
+  late double _last;
+  bool _flash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _last = widget.args.v;
+  }
+
+  @override
+  void didUpdateWidget(LedLamp old) {
+    super.didUpdateWidget(old);
+    if (widget.args.c.kind != ControlKind.button || widget.args.v == _last) {
+      return;
+    }
+    _last = widget.args.v;
+    _flash = true;
+    _off?.cancel();
+    _off = Timer(const Duration(milliseconds: 150), () {
+      if (mounted) setState(() => _flash = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _off?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final on = args.v >= 0.5;
+    final args = widget.args;
+    final on = args.c.kind == ControlKind.button ? _flash : args.v >= 0.5;
     return LayoutBuilder(
       builder: (context, box) {
         final d = math.max(

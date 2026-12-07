@@ -86,10 +86,7 @@ class _ExplorerState extends State<Explorer> {
   String _key(int scope, String path) => '$scope:$path';
 
   bool _controllable(RemoteNode n) {
-    final i = n.toParamInfo();
-    return i != null &&
-        i.type != ParamType.text &&
-        !(i.type == ParamType.trigger && !i.canWrite);
+    return n.toParamInfo() != null;
   }
 
   // ---- what is shown
@@ -894,8 +891,8 @@ class _ExplorerState extends State<Explorer> {
       ParamType.int => i.signal ? 'i · signal' : 'i',
       ParamType.bool => i.signal ? 'T · signal' : 'T',
       ParamType.choice => 'menu',
-      ParamType.text => 's',
-      ParamType.trigger => 'N',
+      ParamType.text => n.isMulti ? n.type : 's',
+      ParamType.trigger => i.signal ? 'N · signal' : 'N',
     };
   }
 

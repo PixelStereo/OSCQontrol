@@ -41,6 +41,7 @@ class Prefs {
              'bool': 'switch',
              'choice': 'buttons',
              'trigger': 'hold',
+             'text': 'field',
            },
        sizes = sizes ?? {};
 
@@ -83,6 +84,7 @@ class Prefs {
     'bool': ['switch', 'led'],
     'choice': ['buttons', 'menu', 'readout'],
     'trigger': ['hold', 'tap'],
+    'text': ['field', 'readout'],
   };
 
   (int, int) sizeFor(String widget, ControlKind kind) {
@@ -327,9 +329,7 @@ class AppState extends ChangeNotifier {
   Control? controlFor(int scope, String path, {String widget = ''}) {
     final node = devices.node(scope, path);
     final info = node?.toParamInfo();
-    if (node == null || info == null || info.type == ParamType.text) {
-      return null;
-    }
+    if (node == null || info == null) return null;
     final c = Control(name: info.label.isEmpty ? node.name : info.label)
       ..boundScope = scope
       ..boundParam = path
@@ -378,15 +378,22 @@ class AppState extends ChangeNotifier {
           ControlKind.choice,
         );
       case ParamType.trigger:
-        if (!info.canWrite) return null;
         c.kind = ControlKind.button;
+        c.widget = info.canWrite
+            ? _widgetOr(
+                widget,
+                prefs.widgets['trigger'] ?? 'hold',
+                ControlKind.button,
+              )
+            : 'led'; // a signal: a lamp
+      case ParamType.text:
+        c.kind = ControlKind.text;
         c.widget = _widgetOr(
           widget,
-          prefs.widgets['trigger'] ?? 'hold',
-          ControlKind.button,
+          info.canWrite ? prefs.widgets['text'] ?? 'field' : 'readout',
+          ControlKind.text,
         );
-      case ParamType.text:
-        return null;
+        c.text = engine.textOf(c);
     }
     return c;
   }
@@ -400,7 +407,10 @@ class AppState extends ChangeNotifier {
   /// The widgets a parameter can be shown with, the default first.
   List<String> widgetsFor(int scope, String path) {
     final info = devices.info(scope, path);
-    if (info == null || info.type == ParamType.text) return const [];
+    if (info == null) return const [];
+    if (info.type == ParamType.text) {
+      return info.canWrite ? const ['field', 'readout'] : const ['readout'];
+    }
     const views = ['meter', 'hmeter', 'readout', 'graph'];
     if (info.isNumber) {
       const out = ['vfader', 'fader', 'knob', 'number', 'slim', 'vslim'];
@@ -412,7 +422,7 @@ class AppState extends ChangeNotifier {
           : const ['readout'];
     }
     if (info.type == ParamType.trigger) {
-      return info.canWrite ? const ['hold', 'tap'] : const [];
+      return info.canWrite ? const ['hold', 'tap'] : const ['led'];
     }
     return info.canWrite ? const ['switch', 'led'] : const ['led'];
   }
@@ -566,7 +576,9 @@ class AppState extends ChangeNotifier {
   /// The parameter as a target: its own range to begin with.
   Target? makeTarget(int scope, String path) {
     final info = devices.info(scope, path);
-    if (info == null || !info.canWrite) return null;
+    if (info == null || !info.canWrite || info.type == ParamType.text) {
+      return null;
+    }
     final t = Target(scope: scope, path: path, label: _label(scope, path));
     if (info.isNumber) {
       t
@@ -614,7 +626,10 @@ class AppState extends ChangeNotifier {
       ControlKind.slider => info.isNumber,
       ControlKind.toggle => info.type == ParamType.bool,
       ControlKind.choice => info.type == ParamType.choice,
-      ControlKind.button => info.type == ParamType.trigger,
+      // an action and a signal are not the same thing: a button, a lamp
+      ControlKind.button =>
+        info.type == ParamType.trigger && info.canWrite != c.signal,
+      ControlKind.text => info.type == ParamType.text,
       _ => false,
     };
     if (!ok) return 'That address is not a ${c.kind.title.toLowerCase()}';
@@ -675,16 +690,25 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// The parameters under a node a control can show. A message of several values, asked for itself: each of them.
+  List<RemoteNode> _under(Device d, RemoteNode n) {
+    if (n.isMulti && n.children.keys.every((k) => k.startsWith('#'))) {
+      return [
+        for (final c in n.children.values)
+          if (c.toParamInfo() != null) c,
+      ];
+    }
+    return [
+      for (final l in d.tree.leaves(n))
+        if (l.toParamInfo() != null) l,
+    ];
+  }
+
   /// How many controls a node of a namespace makes.
   int countNode(int scope, String path) {
-    final n = devices.node(scope, path);
-    if (n == null) return 0;
-    return devices.device(scope)!.tree.leaves(n).where((l) {
-      final i = l.toParamInfo();
-      return i != null &&
-          i.type != ParamType.text &&
-          !(i.type == ParamType.trigger && !i.canWrite);
-    }).length;
+    final d = devices.device(scope);
+    final n = d?.tree.find(path);
+    return d == null || n == null ? 0 : _under(d, n).length;
   }
 
   /// A node: all the controls it holds, in a section of the page, or in a page of their own. How many were added.
@@ -693,12 +717,7 @@ class AppState extends ChangeNotifier {
     final d = devices.device(scope);
     final n = d?.tree.find(path);
     if (d == null || n == null) return 0;
-    final leaves = d.tree.leaves(n).where((l) {
-      final i = l.toParamInfo();
-      return i != null &&
-          i.type != ParamType.text &&
-          !(i.type == ParamType.trigger && !i.canWrite);
-    }).toList();
+    final leaves = _under(d, n);
     if (leaves.isEmpty) return 0;
     // all or nothing: no section with two tiles in it
     if (!room(math.min(leaves.length, 300))) return 0;

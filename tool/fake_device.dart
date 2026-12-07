@@ -113,6 +113,10 @@ FakeDevice buildFakeDevice() {
   s.action('/show/go');
   s.node('/audio/bpm', 'f', access: 1, min: 60, max: 180, value: [120.0]);
   s.tree.addSignal('/audio/peak', 'f'); // a signal: the level of the sound
+  s.node('/show/name', 's', value: ['Opening night']);
+  s.node('/clock/sync', 'iis', value: [120, 4, 'bar one']);
+  s.node('/clock/range', 'ff', min: 0, max: 200, value: [10.0, 20.0]);
+  s.tree.addSignal('/clock/beat'); // a signal with no value
   return s;
 }
 
@@ -129,5 +133,6 @@ Future<void> main(List<String> args) async {
     t += 0.05;
     s.fire('/audio/peak', [0.5 + 0.45 * math.sin(t * 3) * math.sin(t * 0.7)]);
     s.set('/audio/bpm', [120.0 + 8 * math.sin(t * 0.3)]);
+    if ((t * 20).round() % 20 == 0) s.fire('/clock/beat', const []);
   });
 }

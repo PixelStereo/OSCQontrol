@@ -81,7 +81,7 @@ body.locked #float #sbtoggle { display:none; }
 (() => {
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const wName = { fader: 'Fader', vfader: 'Vertical fader', slim: 'Slim fader', vslim: 'Slim vertical fader', knob: 'Encoder', number: 'Number', switch: 'Switch', buttons: 'Buttons', menu: 'Menu', hold: 'Hold button', tap: 'Tap button', meter: 'Meter', hmeter: 'Horizontal meter', readout: 'Readout', graph: 'Graph', led: 'LED', picker: 'Color', pad: 'XY pad', adsr: 'ADSR', multi: 'Multi-slider', hmulti: 'Horizontal multi-slider' };
+  const wName = { fader: 'Fader', vfader: 'Vertical fader', slim: 'Slim fader', vslim: 'Slim vertical fader', knob: 'Encoder', number: 'Number', switch: 'Switch', buttons: 'Buttons', menu: 'Menu', hold: 'Hold button', tap: 'Tap button', meter: 'Meter', hmeter: 'Horizontal meter', readout: 'Readout', graph: 'Graph', led: 'LED', picker: 'Color', pad: 'XY pad', adsr: 'ADSR', multi: 'Multi-slider', hmulti: 'Horizontal multi-slider', field: 'Text field' };
   let wantFirst = false, ws = null, devices = [], nearby = [], trees = {}, openNodes = new Set(), selected = new Map(), filter = '', lastRow = null, statusTimer = 0;
   const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const say = t => { $('#status').textContent = t || ''; clearTimeout(statusTimer); if (t) statusTimer = setTimeout(() => { $('#status').textContent = ''; }, 6000); };
@@ -313,7 +313,7 @@ body.locked #float #sbtoggle { display:none; }
   });
   const pointDialog = d => dialog('An address ' + d.name + ' takes', form => {
     const path = field(form, 'Address', '/layer/1/opacity');
-    const type = el('select'); [['f', 'Float'], ['i', 'Integer'], ['T', 'On / off'], ['N', 'Trigger (no value)']].forEach(o => { const op = el('option', '', o[1]); op.value = o[0]; type.appendChild(op); });
+    const type = el('select'); [['f', 'Float'], ['i', 'Integer'], ['T', 'On / off'], ['s', 'Text'], ['N', 'Trigger (no value)']].forEach(o => { const op = el('option', '', o[1]); op.value = o[0]; type.appendChild(op); });
     type.style.cssText = 'width:100%;padding:8px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;font:inherit'; form.appendChild(type);
     const two = el('div', 'two'); const min = field(two, 'Minimum', 'min 0'), max = field(two, 'Maximum', 'max 1'); form.appendChild(two);
     type.onchange = () => { two.style.display = type.value === 'f' || type.value === 'i' ? '' : 'none'; max.placeholder = type.value === 'i' ? 'max 127' : 'max 1'; };
@@ -337,7 +337,7 @@ body.locked #float #sbtoggle { display:none; }
   grip.onmousedown = e => { e.preventDefault(); grip.classList.add('on'); document.body.classList.add('resizing'); const move = ev => { $('#side').style.width = Math.max(200, Math.min(innerWidth * 0.7, ev.clientX)) + 'px'; }; const up = () => { grip.classList.remove('on'); document.body.classList.remove('resizing'); removeEventListener('mousemove', move); removeEventListener('mouseup', up); }; addEventListener('mousemove', move); addEventListener('mouseup', up); };
 
   let prefs = { widgets: {}, sizes: {} }, prefOpts = null;
-  const typeName = { float: 'Float', int: 'Integer', bool: 'Switch (on / off)', choice: 'Choice', trigger: 'Trigger' };
+  const typeName = { float: 'Float', int: 'Integer', bool: 'Switch (on / off)', choice: 'Choice', trigger: 'Trigger', text: 'Text' };
   $('#prefs').onclick = () => {
     if (!prefOpts) return;
     const dlg = el('div'); dlg.id = 'dlg'; const box = el('div'); box.style.cssText = 'width:min(460px,92vw);max-height:84vh;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px 18px';
