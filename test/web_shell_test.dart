@@ -111,7 +111,7 @@ void main() {
 
   test('another computer manages nothing without a code', () async {
     await web.stop();
-    web = WebServer(app, isLocal: (_) => false);
+    web = WebServer(app, isLocal: (_) async => false);
     expect(await web.start(port: 0), isTrue);
     final shell = await open(shell: true);
     expect(shell.got('locked'), isTrue);
@@ -129,6 +129,23 @@ void main() {
     final coded = await open(shell: true, query: '?pin=abc123');
     expect(coded.got('locked'), isFalse);
     expect(coded.got('devices'), isTrue);
+  });
+
+  test('this computer is loopback or any address of its own', () {
+    final own = [InternetAddress('192.168.1.20'), InternetAddress('fe80::1')];
+    for (final a in [
+      '127.0.0.1',
+      '::1',
+      '::ffff:127.0.0.1',
+      '192.168.1.20',
+      '::ffff:192.168.1.20',
+      'fe80::1',
+    ]) {
+      expect(WebServer.isOwn(InternetAddress(a), own), isTrue, reason: a);
+    }
+    for (final a in ['192.168.1.21', '::ffff:10.0.0.1', 'fe80::2']) {
+      expect(WebServer.isOwn(InternetAddress(a), own), isFalse, reason: a);
+    }
   });
 
   test('the browser cannot touch what protects the page', () async {

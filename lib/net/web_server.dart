@@ -149,6 +149,7 @@ class _Client {
       {}; // control id -> when it was last moved by this hand (ms)
   bool local = false; // it is on this computer
   bool shell = false; // a front page: told of the devices, not of the controls
+  bool locked = false; // a front page that may not manage: told nothing
   int watch = 0; // the tile whose filters it shows
   String watched = '';
   String devices = '';
@@ -159,16 +160,34 @@ class _Client {
 typedef _Page = ({String html, String csp});
 
 class WebServer extends ChangeNotifier {
-  WebServer(this.app, {bool Function(InternetAddress from)? isLocal})
-    : _isLocal = isLocal ?? _loopback;
+  WebServer(this.app, {Future<bool> Function(InternetAddress from)? isLocal})
+    : _isLocal = isLocal ?? _onThisComputer;
 
   final AppState app;
-  final bool Function(InternetAddress from) _isLocal;
+  final Future<bool> Function(InternetAddress from) _isLocal;
   late final WebShell _shell = WebShell(app);
 
-  static bool _loopback(InternetAddress a) =>
-      a.isLoopback ||
-      a.address.startsWith('::ffff:127.'); // IPv4 on a dual-stack socket
+  /// The interfaces are asked at each connection: a network comes and goes.
+  static Future<bool> _onThisComputer(InternetAddress from) async {
+    if (isOwn(from, const [])) return true;
+    final interfaces = await NetworkInterface.list(includeLinkLocal: true);
+    return isOwn(from, [for (final i in interfaces) ...i.addresses]);
+  }
+
+  /// Whether a connection comes from this computer: loopback, or one of its own addresses (the page opened by the
+  /// address the application shows). Another machine cannot hold a connection under an address of this one.
+  static bool isOwn(InternetAddress from, List<InternetAddress> own) {
+    // IPv4 on a dual-stack socket, and without the interface an IPv6 link-local address is on
+    String bare(InternetAddress a) => a.address
+        .replaceFirst(RegExp(r'^::ffff:(?=\d+\.)'), '')
+        .split('%')
+        .first;
+    final address = bare(from);
+    return from.isLoopback ||
+        address.startsWith('127.') ||
+        own.any((a) => bare(a) == address);
+  }
+
   HttpServer? _http;
   Timer? _timer;
   final Set<_Client> _clients = {};
@@ -402,9 +421,16 @@ class WebServer extends ChangeNotifier {
       return _reply(r, 429, 'text/plain', 'Too Many Requests');
     }
     final from = r.connectionInfo?.remoteAddress;
+    var local = false;
+    if (from != null) {
+      try {
+        local = await _isLocal(from);
+      } on Object {
+        local = false; // not known to be this computer
+      }
+    }
     final socket = await WebSocketTransformer.upgrade(r);
-    final client = _Client(socket, null)
-      ..local = from != null && _isLocal(from);
+    final client = _Client(socket, null)..local = local;
     _clients.add(client);
     notifyListeners();
     socket.listen(
@@ -437,7 +463,7 @@ class WebServer extends ChangeNotifier {
   }
 
   /// A front page: the devices and the namespaces that changed.
-  void _pushShell(_Client c, String devices) {
+  void _pushShell(_Client c, String devices, Map<int, String?> trees) {
     if (devices != c.devices) {
       c.devices = devices;
       c.socket.add(devices);
@@ -448,8 +474,11 @@ class WebServer extends ChangeNotifier {
       final form = '${identityHashCode(d.client)}:${d.treeRevision}:${d.ready}';
       if (c.trees[d.id] == form) continue;
       c.trees[d.id] = form;
-      final tree = _shell.treeMessage(d);
-      if (tree != null) _send(c, tree);
+      final tree = trees.putIfAbsent(d.id, () {
+        final m = _shell.treeMessage(d);
+        return m == null ? null : jsonEncode(m);
+      });
+      if (tree != null) c.socket.add(tree);
     }
   }
 
@@ -500,13 +529,14 @@ class WebServer extends ChangeNotifier {
       if (app.prefs.sharedPages) {
         final frame = jsonEncode({'t': 'page', 'id': '$_page'});
         for (final c in _clients) {
-          if (!c.shell) c.socket.add(frame);
+          if (!c.shell && !c.locked) c.socket.add(frame);
         }
       }
     }
     final devices = _clients.any((c) => c.shell)
         ? jsonEncode(_shell.devicesMessage())
         : '';
+    final trees = <int, String?>{}; // written once, for every front page
     for (final c in _clients.toList()) {
       c.budget = (c.budget + 15).clamp(0, 300).toDouble();
       // the hand is gone without a word (a lost connection): the control is let go
@@ -517,8 +547,9 @@ class WebServer extends ChangeNotifier {
           c.held.remove(id);
         }
       }
+      if (c.locked) continue;
       if (c.shell) {
-        _pushShell(c, devices);
+        _pushShell(c, devices, trees);
         continue;
       }
       if (c.watch != 0) _pushStages(c);
@@ -573,6 +604,7 @@ class WebServer extends ChangeNotifier {
     switch (type) {
       case 'hello':
         if (!c.local && _pin.isEmpty) {
+          c.locked = true;
           _send(c, {'t': 'locked'});
         } else {
           c.shell = true;
@@ -580,6 +612,7 @@ class WebServer extends ChangeNotifier {
         }
         return;
     }
+    if (c.locked) return;
     if (c.shell) {
       // a front page has no controls of its own
       if (type is String) {

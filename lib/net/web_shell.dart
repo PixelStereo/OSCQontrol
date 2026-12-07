@@ -41,6 +41,7 @@ class WebShell {
         if (!s.oscQuery)
           {
             'name': s.name,
+            'computer': s.host.replaceFirst(RegExp(r'(\.local)?\.?$'), ''),
             'address': s.host,
             'port': s.port,
             'added': app.devices.devices.any(
