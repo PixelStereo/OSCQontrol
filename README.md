@@ -39,6 +39,7 @@ Gratuite, une page tient **5 widgets** (`Store.freeWidgets`) ; un achat unique l
 | `tool` | `fake_device.dart` (un appareil OSCQuery pour essayer), générateur d'icône |
 
 ```sh
+tool/fetch_pxs.sh   # une fois, et après un changement de version de pxs-flutter (pour compiler l'app ; ./build.sh le fait)
 flutter pub get
 PXS_C_LIBRARY=/chemin/de/libpxs_c.dylib flutter test   # cmake -S pxs-core -B /tmp/pxs -DPXS_CORE_BUILD_SHARED_C=ON && cmake --build /tmp/pxs --target pxs_c
 dart run tool/fake_device.dart    # puis ajoute 127.0.0.1:5678 dans OSCQontrol

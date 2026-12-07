@@ -56,6 +56,9 @@ jobs:
         run: |
           test -n "$PXS_READ_TOKEN" || { echo "The secret PXS_READ_TOKEN is not set" >&2; exit 1; }
           git config --global url."https://x-access-token:${PXS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+      - name: pxs libraries, with their submodules
+        shell: bash
+        run: tool/fetch_pxs.sh
       - run: flutter pub get
       - run: flutter build ${{ matrix.target }} --release
       - uses: actions/upload-artifact@v4
