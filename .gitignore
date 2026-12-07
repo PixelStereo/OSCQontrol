@@ -19,6 +19,9 @@ android/app/build/
 
 .flutter-plugins-dependencies
 
+# the pxs-flutter checkout of tool/fetch_pxs.sh
+.pxs-flutter/
+
 # local overrides of the pxs packages
 pubspec_overrides.yaml
 .graphifyignore
