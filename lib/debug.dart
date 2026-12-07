@@ -1,5 +1,5 @@
 // Debug builds only: set the app up from the environment, to look at a screen without touching it
-// (OSCQONTROL_DEMO=1 builds a page from tool/fake_device.dart; OSCQONTROL_EDIT=1, OSCQONTROL_SELECT=<n> select the nth control).
+// (OSCQONTROL_DEMO=1 builds a page from tool/fake_device.dart; OSCQONTROL_DEMO=osc builds one for a plain OSC device on 127.0.0.1:9000; OSCQONTROL_EDIT=1, OSCQONTROL_SELECT=<n> select the nth control).
 import 'dart:async';
 import 'dart:io';
 
@@ -13,6 +13,30 @@ Future<void> debugSetup(AppState app) async {
   if (!kDebugMode) return;
   final env = Platform.environment;
   await Future<void>.delayed(const Duration(milliseconds: 600));
+  if (env['OSCQONTROL_DEMO'] == 'osc') {
+    final id = app.devices.addOscDevice('Plain OSC', '127.0.0.1', 9000);
+    for (final (path, type, max) in [
+      ('/fader', 'f', 1.0),
+      ('/knob', 'f', 1.0),
+      ('/vfader', 'f', 1.0),
+      ('/x', 'f', 1.0),
+      ('/y', 'f', 1.0),
+      ('/switch', 'T', 1.0),
+      ('/go', 'N', 1.0),
+    ]) {
+      app.devices.addPoint(id, OscPoint(path: path, type: type, max: max));
+    }
+    app.store.controls.clear();
+    final p1 = app.addPage('Plain');
+    app.pageId = p1;
+    app.addParam(id, '/fader', widget: 'fader', page: p1);
+    app.addParam(id, '/knob', widget: 'knob', page: p1);
+    app.addParam(id, '/vfader', widget: 'vfader', page: p1);
+    app.addPad(id, '/x', '/y', page: p1);
+    app.addParam(id, '/switch', page: p1);
+    app.addParam(id, '/go', page: p1);
+    app.showPage(p1);
+  }
   if (env['OSCQONTROL_DEMO'] == '1') {
     final id = app.devices.addDevice('Fake Media Server', '127.0.0.1', 5678);
     app.devices.device(id)?.online = true;

@@ -41,7 +41,7 @@ void main() {
     app.store.addPage('Page');
     app.pageId = app.pages.first.id;
     final id = app.devices.addOscDevice('Plain', '127.0.0.1', 9000);
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < Store.freeWidgets + 4; i++) {
       app.devices.addPoint(id, OscPoint(path: '/p/$i'));
     }
     return (app, pro, id);
@@ -77,15 +77,16 @@ void main() {
     expect(pro.price, '19,00 €');
   });
 
-  test('free: two widgets, the third asks for the unlock', () async {
+  test('free: five widgets, the sixth asks for the unlock', () async {
     final (app, _, id) = await free();
     var asked = 0;
     app.onPaywall = () => asked++;
-    expect(app.addParam(id, '/p/0'), isNot(0));
-    expect(app.addParam(id, '/p/1'), isNot(0));
-    expect(app.addParam(id, '/p/2'), 0);
+    for (var i = 0; i < Store.freeWidgets; i++) {
+      expect(app.addParam(id, '/p/$i'), isNot(0));
+    }
+    expect(app.addParam(id, '/p/${Store.freeWidgets}'), 0);
     expect(asked, 1);
-    expect(widgets(app), hasLength(2));
+    expect(widgets(app), hasLength(Store.freeWidgets));
   });
 
   test('free: a node is added whole or not at all', () async {
@@ -103,27 +104,29 @@ void main() {
 
   test('free: duplicate and paste are held to the limit', () async {
     final (app, _, id) = await free();
-    app.addParam(id, '/p/0');
-    app.addParam(id, '/p/1');
+    for (var i = 0; i < Store.freeWidgets; i++) {
+      app.addParam(id, '/p/$i');
+    }
     app.selected
       ..clear()
       ..addAll(widgets(app).map((c) => c.id));
     app.duplicateSelected();
-    expect(widgets(app), hasLength(2));
+    expect(widgets(app), hasLength(Store.freeWidgets));
     app.copySelected();
     app.paste();
-    expect(widgets(app), hasLength(2));
+    expect(widgets(app), hasLength(Store.freeWidgets));
   });
 
   test(
-    'a loaded layout keeps every widget, only the first two answer',
+    'a loaded layout keeps every widget, only the first five answer',
     () async {
       final (app, pro, id) = await free();
-      final big = AppState(); // no limit: builds a page of five
+      const total = Store.freeWidgets + 3;
+      final big = AppState(); // no limit: builds a page past the free limit
       big.store.addPage('Page');
       big.pageId = big.pages.first.id;
       final bid = big.devices.addOscDevice('Plain', '127.0.0.1', 9000);
-      for (var i = 0; i < 5; i++) {
+      for (var i = 0; i < total; i++) {
         big.devices.addPoint(bid, OscPoint(path: '/p/$i'));
         big.addParam(bid, '/p/$i');
       }
@@ -131,18 +134,21 @@ void main() {
 
       expect(app.loadDocument(doc), isNull);
       final list = widgets(app);
-      expect(list, hasLength(5)); // nothing lost
-      expect(app.store.isActive(list[0]), isTrue);
-      expect(app.store.isActive(list[1]), isTrue);
-      expect(app.store.isActive(list[2]), isFalse);
+      expect(list, hasLength(total)); // nothing lost
+      for (var i = 0; i < Store.freeWidgets; i++) {
+        expect(app.store.isActive(list[i]), isTrue);
+      }
+      expect(app.store.isActive(list[Store.freeWidgets]), isFalse);
       var asked = 0;
       app.onPaywall = () => asked++;
-      app.engine.set(list[3], 0.5); // a hand on a locked one
-      app.engine.external(list[4], [0.5]); // the network on a locked one
+      app.engine.set(list[Store.freeWidgets], 0.5); // a hand on a locked one
+      app.engine.external(list[total - 1], [
+        0.5,
+      ]); // the network on a locked one
       expect(asked, 1);
-      expect(list[3].value, isNot(0.5));
+      expect(list[Store.freeWidgets].value, isNot(0.5));
 
-      // unlocked: all five answer
+      // unlocked: all of them answer
       await pro.buy();
       await Future<void>.delayed(Duration.zero);
       expect(pro.owned, isTrue);
@@ -157,18 +163,19 @@ void main() {
   test('a recalled view past the limit is locked the same way', () async {
     final (app, _, id) = await free();
     app.addParam(id, '/p/0');
-    app.store.newView('Two');
-    // a view saved with five widgets (made unlimited), then recalled in the free app
+    app.store.newView('One');
+    // a view saved past the limit (made unlimited), then recalled in the free app
+    const total = Store.freeWidgets + 3;
     app.store.widgetLimit = null;
-    for (var i = 1; i < 5; i++) {
+    for (var i = 1; i < total; i++) {
       app.addParam(id, '/p/$i');
     }
-    app.store.newView('Five');
+    app.store.newView('Many');
     app.store.widgetLimit = Store.freeWidgets;
-    expect(app.store.recallView('Five'), isTrue);
+    expect(app.store.recallView('Many'), isTrue);
     final list = widgets(app);
-    expect(list, hasLength(5));
-    expect(list.where(app.store.isActive), hasLength(2));
+    expect(list, hasLength(total));
+    expect(list.where(app.store.isActive), hasLength(Store.freeWidgets));
   });
 
   test(

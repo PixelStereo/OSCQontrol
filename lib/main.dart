@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pxs_flutter/pxs_flutter.dart' show Pxs;
 
 import 'debug.dart';
+import 'net/web_server.dart';
 import 'state/app_state.dart';
 import 'state/oscqontrol_device.dart';
 import 'state/pro.dart';
@@ -24,7 +26,7 @@ Future<void> main() async {
     ),
   );
   await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-  final pro = ProState(PlatformProStore());
+  final pro = ProState(platformProStore());
   await pro.load();
   final app = AppState(pro: pro);
   await app.load();
@@ -46,6 +48,51 @@ Future<void> main() async {
   });
   app.addListener(syncSelf);
   syncSelf();
+  // the page of controls, for any browser of the network (a computer: a phone has no use of serving one)
+  if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
+    final web = WebServer(app);
+    var syncing = false, again = false;
+    String? servedPin;
+    Future<String> where() async {
+      final hosts = <String>[];
+      for (final i in await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+      )) {
+        for (final a in i.addresses) {
+          if (!a.isLoopback) hosts.add('http://${a.address}:${web.port}/');
+        }
+      }
+      return hosts.isEmpty ? 'http://localhost:${web.port}/' : hosts.join('  ');
+    }
+
+    Future<void> syncWeb() async {
+      if (syncing) {
+        again = true;
+        return;
+      }
+      syncing = true;
+      do {
+        again = false;
+        final wanted = app.prefs.webOn;
+        final pin = app.prefs.webPin;
+        if (wanted && (!web.running || servedPin != pin)) {
+          final ok = await web.start(pin: pin);
+          servedPin = pin;
+          app.setWebStatus(ok ? await where() : web.status);
+        } else if (!wanted && web.running) {
+          await web.stop();
+          app.setWebStatus('Off');
+        } else if (!wanted) {
+          app.setWebStatus('Off');
+        }
+      } while (again);
+      syncing = false;
+    }
+
+    app.setWebStatus('Starting…');
+    app.addListener(() => unawaited(syncWeb()));
+    unawaited(syncWeb());
+  }
   unawaited(app.devices.startSearch());
   runApp(OSCQontrolApp(app: app));
   unawaited(debugSetup(app));

@@ -33,7 +33,7 @@ class Store extends ChangeNotifier {
   int? widgetLimit;
 
   /// What the free app holds.
-  static const freeWidgets = 2;
+  static const freeWidgets = 5;
 
   static bool isWidget(Control c) => !c.isGroup;
 
