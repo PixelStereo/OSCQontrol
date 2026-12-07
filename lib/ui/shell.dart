@@ -14,6 +14,7 @@ import 'canvas.dart';
 import 'dialogs.dart';
 import 'explorer.dart';
 import 'inspector.dart';
+import 'desktop.dart';
 import 'scope.dart';
 import 'paywall.dart';
 import 'sheets.dart';
@@ -162,7 +163,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               _sheet = null;
               WidgetsBinding.instance.addPostFrameCallback((_) => s?.close());
             }
-            return Scaffold(
+            final scaffold = Scaffold(
               key: _scaffold,
               backgroundColor: K.bg,
               body: Stack(
@@ -299,6 +300,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   _Toast(app: app),
                 ],
               ),
+            );
+            return PageShortcuts(
+              app: app,
+              onSidebar: () => _openExplorer(context, app, wide: wide),
+              child: scaffold,
             );
           },
         );

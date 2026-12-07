@@ -1,23 +1,32 @@
 // The explorer: the devices of the network and their namespaces. A parameter is tapped to be put on the page (with the
-// widget of your choice), added with its + button, dragged onto the page (iPad), or several are selected and made one
-// control (an XY pad, or a macro that sends to all of them).
+// widget of your choice), added with its + button, dragged onto the page, or several are selected and made one control
+// (an XY pad, or a macro that sends to all of them). With a mouse: a click selects (Cmd/Ctrl, Shift for several), a double
+// click adds, the right button has the menu of what can be made.
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/control.dart';
 import '../core/tree.dart';
 import '../state/app_state.dart';
 import '../state/devices.dart';
+import 'desktop.dart';
 import 'dialogs.dart';
 import 'scope.dart';
 import 'theme.dart';
 
 /// What is dragged from the explorer to the page.
 class DropPayload {
-  const DropPayload(this.scope, this.path, {this.node = false});
+  const DropPayload(
+    this.scope,
+    this.path, {
+    this.node = false,
+    this.others = const [],
+  });
 
   final int scope;
   final String path;
   final bool node; // a whole node of the namespace
+  final List<(int, String)> others; // the rest of the selection, dragged along
 }
 
 class Explorer extends StatefulWidget {
@@ -54,6 +63,11 @@ class _ExplorerState extends State<Explorer> {
   bool _selecting = false;
   int _added = 0; // what was put on the page since the explorer opened (the page is under it on a phone)
   String _lastAdded = '';
+  final List<(int, String)> _visible =
+      []; // the parameters shown, in order: what a Shift-click spans
+  (int, String)? _anchor;
+  String _clicked = '';
+  DateTime _clickedAt = DateTime(0);
 
   AppState get app => AppScope.of(context);
 
@@ -117,6 +131,10 @@ class _ExplorerState extends State<Explorer> {
       });
       return;
     }
+    if (isComputer) {
+      _click(d, n);
+      return;
+    }
     final widgets = app.widgetsFor(d.id, n.path);
     if (widgets.isEmpty) {
       app.say('Nothing on the page can show this one');
@@ -134,6 +152,116 @@ class _ExplorerState extends State<Explorer> {
       K.bump();
       _noted(n.name);
     }
+  }
+
+  void _click(Device d, RemoteNode n) {
+    final k = _key(d.id, n.path), here = (d.id, n.path), now = DateTime.now();
+    final twice =
+        k == _clicked && now.difference(_clickedAt) < kDoubleTapTimeout;
+    _clicked = k;
+    _clickedAt = now;
+    if (twice && !commandHeld && !shiftHeld) {
+      _clicked = '';
+      _quickAdd(d, n);
+      return;
+    }
+    if (!_controllable(n)) return;
+    setState(() {
+      final from = _anchor == null ? -1 : _visible.indexOf(_anchor!);
+      final to = _visible.indexOf(here);
+      if (shiftHeld && from >= 0 && to >= 0) {
+        _picked.clear();
+        for (final e in _visible.sublist(
+          from < to ? from : to,
+          (from < to ? to : from) + 1,
+        )) {
+          _picked[_key(e.$1, e.$2)] = e;
+        }
+        return;
+      }
+      if (commandHeld) {
+        if (_picked.remove(k) == null) _picked[k] = here;
+      } else {
+        _picked
+          ..clear()
+          ..[k] = here;
+      }
+      _anchor = here;
+    });
+  }
+
+  /// The right button on a parameter or a node: all that can be made of it, or of the selection it is part of.
+  Future<void> _menu(Device d, RemoteNode n, Offset at) async {
+    final param = n.type.isNotEmpty && _controllable(n);
+    if (param && !_picked.containsKey(_key(d.id, n.path))) {
+      setState(() {
+        _picked
+          ..clear()
+          ..[_key(d.id, n.path)] = (d.id, n.path);
+      });
+    }
+    final entries = <PopupMenuEntry<VoidCallback>>[];
+    void item(String label, VoidCallback run) =>
+        entries.add(PopupMenuItem(value: run, height: 34, child: Text(label)));
+    void head(String label) => entries.add(
+      PopupMenuItem(
+        enabled: false,
+        height: 28,
+        child: Text(label, style: K.caption(size: 11)),
+      ),
+    );
+    void node() {
+      void add(bool asPage) {
+        final added = app.addNode(d.id, n.path, asPage: asPage);
+        if (added != 0) app.say('Added $added controls');
+      }
+
+      item('As a section of the page', () => add(false));
+      item('As a new page', () => add(true));
+    }
+
+    if (!param) {
+      head('ADD ALL ITS PARAMETERS');
+      node();
+    } else if (_picked.length == 1) {
+      item('Add to the page', () => _quickAdd(d, n));
+      head('ADD AS');
+      for (final w in app.widgetsFor(d.id, n.path)) {
+        item(Control.widgetNames[w] ?? w, () {
+          if (app.addParam(d.id, n.path, widget: w) != 0) _noted(n.name);
+        });
+      }
+      if (n.isContainer) {
+        head('EACH OF ITS VALUES');
+        node();
+      }
+    } else {
+      if (_canPad) item('Add as an XY pad', _addPad);
+      if (_canBalls) item('Add as a pad of balls', _addBalls);
+      item('Add ${_picked.length} controls', _addSelected);
+      head('ONE CONTROL THAT SENDS TO ALL OF THEM');
+      for (final (kind, label) in const [
+        ('slider', 'A fader (each in its own range)'),
+        ('switch', 'A switch'),
+        ('button', 'A scene button (once, when pressed)'),
+        ('hold', 'A hold button (high while held)'),
+      ]) {
+        item(label, () => _macro(kind));
+      }
+    }
+    final screen = MediaQuery.sizeOf(context);
+    final run = await showMenu<VoidCallback>(
+      context: context,
+      color: K.panel2,
+      position: RelativeRect.fromLTRB(
+        at.dx,
+        at.dy,
+        screen.width - at.dx,
+        screen.height - at.dy,
+      ),
+      items: entries,
+    );
+    if (run != null && mounted) run();
   }
 
   void _noted(String name) {
@@ -237,10 +365,11 @@ class _ExplorerState extends State<Explorer> {
       ],
     );
     if (i == null) return;
-    final id = app.addMacro(
-      _targets,
-      const ['slider', 'switch', 'button', 'hold'][i],
-    );
+    _macro(const ['slider', 'switch', 'button', 'hold'][i]);
+  }
+
+  void _macro(String kind) {
+    final id = app.addMacro(_targets, kind);
     _finishSelect(
       id != 0 ? 'Added a multi-target control' : 'Nothing there can be set',
     );
@@ -271,6 +400,7 @@ class _ExplorerState extends State<Explorer> {
           app.explorerDevicesOpen.add(devices.first.id);
         }
         final f = _find.text.trim();
+        _visible.clear();
         final rows = <Widget>[];
         for (final d in devices) {
           rows.add(_deviceRow(d));
@@ -282,6 +412,9 @@ class _ExplorerState extends State<Explorer> {
               rows.add(_note('Nothing in its namespace.'));
             }
             for (final e in entries) {
+              if (e.node.type.isNotEmpty && _controllable(e.node)) {
+                _visible.add((d.id, e.node.path));
+              }
               rows.add(_nodeRow(d, e));
             }
           } else if (d.state == DeviceState.failed) {
@@ -307,9 +440,13 @@ class _ExplorerState extends State<Explorer> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.onPick != null ? 'Pick a parameter' : 'Devices',
-                      style: K.label(size: 22),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        widget.onPick != null ? 'Pick a parameter' : 'Devices',
+                        style: K.label(size: 22),
+                      ),
                     ),
                   ),
                   if (widget.onPick == null)
@@ -438,7 +575,7 @@ class _ExplorerState extends State<Explorer> {
                       ),
                     ),
             ),
-            if (_selecting)
+            if (_selecting || _picked.length > 1)
               _selectionBar()
             else if (_added > 0 && widget.onDone != null)
               _addedBar(),
@@ -691,11 +828,28 @@ class _ExplorerState extends State<Explorer> {
         ),
       ),
     );
+    if (isComputer && widget.onPick == null && !_selecting && ok) {
+      final child = row;
+      row = GestureDetector(
+        onSecondaryTapUp: (t) => _menu(d, n, t.globalPosition),
+        child: child,
+      );
+    }
     if (widget.draggable && !_selecting && ok && widget.onPick == null) {
-      row = LongPressDraggable<DropPayload>(
-        data: DropPayload(d.id, n.path, node: !(leaf && ok)),
-        dragAnchorStrategy: pointerDragAnchorStrategy,
-        feedback: Transform.translate(
+      final data = DropPayload(
+        d.id,
+        n.path,
+        node: !(leaf && ok),
+        others: picked
+            ? [
+                for (final e in _picked.entries)
+                  if (e.key != key) e.value,
+              ]
+            : const [],
+      );
+      final feedback = Material(
+        type: MaterialType.transparency,
+        child: Transform.translate(
           offset: const Offset(-60, -24),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -704,12 +858,30 @@ class _ExplorerState extends State<Explorer> {
               borderRadius: BorderRadius.circular(12),
               boxShadow: K.glow(K.acc, blur: 16),
             ),
-            child: Text(n.name, style: K.label(size: 15, color: K.onAcc)),
+            child: Text(
+              data.others.isEmpty
+                  ? n.name
+                  : '${data.others.length + 1} addresses',
+              style: K.label(size: 15, color: K.onAcc),
+            ),
           ),
         ),
-        onDragStarted: K.bump,
-        child: row,
       );
+      // a mouse drags at once; a finger holds first, so that the list still scrolls
+      row = isComputer
+          ? Draggable<DropPayload>(
+              data: data,
+              dragAnchorStrategy: pointerDragAnchorStrategy,
+              feedback: feedback,
+              child: row,
+            )
+          : LongPressDraggable<DropPayload>(
+              data: data,
+              dragAnchorStrategy: pointerDragAnchorStrategy,
+              feedback: feedback,
+              onDragStarted: K.bump,
+              child: row,
+            );
     }
     return row;
   }

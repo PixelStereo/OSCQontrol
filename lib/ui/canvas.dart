@@ -1,15 +1,19 @@
 // The page: tiles on a grid of 12 columns. Played with the fingers; in edit mode a tile is selected by a tap, moved by
-// a long press (or by a drag once selected) and resized by its corner, and the others make room.
+// a long press (or by a drag once selected) and resized by its corner, and the others make room. With a mouse: a drag moves
+// at once, Cmd/Ctrl or Shift adds to the selection, a rectangle drawn on the background selects, and Alt held plays a tile.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/control.dart';
 import '../core/json.dart';
 import '../core/layout.dart';
 import '../state/app_state.dart';
+import 'desktop.dart';
+import 'dialogs.dart';
 import 'explorer.dart' show DropPayload;
 import 'scope.dart';
 import 'theme.dart';
@@ -44,6 +48,38 @@ class _PageCanvasState extends State<PageCanvas> {
 
   double _cell = 30, _rowH = 46;
 
+  // the rectangle being drawn to select, in the page's own coordinates, and what was selected before it
+  Rect? _band;
+  Set<int> _bandBase = {};
+  bool _alt = false;
+
+  bool _keys(KeyEvent _) {
+    if (_alt != altHeld && mounted) setState(() => _alt = altHeld);
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_keys);
+  }
+
+  void _updateBand(AppState app, List<Placed> items, Offset to) {
+    final r = Rect.fromPoints(_band!.topLeft, to);
+    setState(
+      () => _band = Rect.fromLTRB(_band!.left, _band!.top, to.dx, to.dy),
+    );
+    app.selectOnly({
+      ..._bandBase,
+      for (final p in items)
+        if (!p.c.isGroup &&
+            r.overlaps(
+              Rect.fromLTWH(p.x * _cell, p.y * _rowH, p.w * _cell, p.h * _rowH),
+            ))
+          p.c.id,
+    });
+  }
+
   // the page scrolls by itself while a tile is dragged near its top or bottom edge
   Timer? _autoScroll;
   Offset _lastGlobal = Offset.zero;
@@ -77,6 +113,7 @@ class _PageCanvasState extends State<PageCanvas> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_keys);
     _autoScroll?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -88,7 +125,9 @@ class _PageCanvasState extends State<PageCanvas> {
   // ---- move
 
   void _beginMove(AppState app, int id, List<Placed> items, Offset global) {
-    if (!app.selected.contains(id)) app.select(id, additive: app.multiSelect);
+    if (!app.selected.contains(id)) {
+      app.select(id, additive: app.multiSelect || commandHeld || shiftHeld);
+    }
     final ids = <int>{
       ...(app.selected.contains(id) ? app.selected : {id}),
     };
@@ -213,7 +252,7 @@ class _PageCanvasState extends State<PageCanvas> {
 
   // ---- something dropped from the explorer
 
-  void _drop(AppState app, DropPayload p, Offset global) {
+  Future<void> _drop(AppState app, DropPayload p, Offset global) async {
     final box = context.findRenderObject() as RenderBox;
     final local = box.globalToLocal(global);
     final scrollY = _scroll.hasClients ? _scroll.offset : 0.0;
@@ -222,12 +261,23 @@ class _PageCanvasState extends State<PageCanvas> {
       Control.gridColumns - 1,
     );
     final y = math.max(0, ((local.dy + scrollY) / _rowH).floor());
+    final alt = altHeld;
     if (p.node) {
-      final n = app.addNode(p.scope, p.path, asPage: false);
+      var asPage = alt;
+      if (!alt && isComputer) {
+        final c = await choose(context, 'Add all of it', [
+          ('In a section of this page', 'A title, then the controls'),
+          ('In a page of their own', 'A new page named after it'),
+        ]);
+        if (c == null || !mounted) return;
+        asPage = c == 1;
+      }
+      final n = app.addNode(p.scope, p.path, asPage: asPage);
       if (n == 0 && !app.store.canAdd(1)) return; // the paywall is open
       app.say(n == 0 ? 'Nothing to add there' : 'Added $n controls');
       return;
     }
+    final targets = [(p.scope, p.path), ...p.others];
     Placed? over;
     for (final it in _items(app)) {
       if (!it.c.isGroup &&
@@ -239,12 +289,31 @@ class _PageCanvasState extends State<PageCanvas> {
       }
     }
     if (over != null) {
-      if (over.c.macro) {
-        final n = app.addToMacro(over.c.id, [(p.scope, p.path)]);
+      // Alt: the tile sends to this one as well, so it becomes a multi-target interaction
+      if (!over.c.macro && alt && !app.toMulti(over.c.id)) {
+        app.say('This one cannot send to several');
+      } else if (over.c.macro) {
+        final n = app.addToMacro(over.c.id, targets);
         app.say(n == 0 ? 'Not possible there' : 'Added to ${over.c.name}');
       } else {
         app.say(app.retarget(over.c.id, p.scope, p.path));
       }
+      return;
+    }
+    if (targets.length > 1) {
+      // two numbers of one device make an XY pad
+      if (targets.length == 2 &&
+          targets[0].$1 == targets[1].$1 &&
+          app.addPad(p.scope, targets[0].$2, targets[1].$2, at: (x, y)) != 0) {
+        K.bump();
+        return;
+      }
+      if (!app.room(targets.length)) return;
+      var n = 0;
+      for (final (scope, path) in targets) {
+        if (app.addParam(scope, path) != 0) n++;
+      }
+      app.say('Added $n controls');
       return;
     }
     final id = app.addParam(p.scope, p.path, at: (x, y));
@@ -295,6 +364,33 @@ class _PageCanvasState extends State<PageCanvas> {
                 ),
               );
             }
+            // a mouse draws a rectangle on the background (a finger scrolls there)
+            if (editing) {
+              children.add(
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    supportedDevices: const {PointerDeviceKind.mouse},
+                    dragStartBehavior: DragStartBehavior.down,
+                    onTap: app.clearSelection,
+                    onPanStart: (d) {
+                      _bandBase = commandHeld || shiftHeld
+                          ? {...app.selected}
+                          : {};
+                      setState(
+                        () => _band = Rect.fromPoints(
+                          d.localPosition,
+                          d.localPosition,
+                        ),
+                      );
+                    },
+                    onPanUpdate: (d) => _updateBand(app, base, d.localPosition),
+                    onPanEnd: (_) => setState(() => _band = null),
+                    onPanCancel: () => setState(() => _band = null),
+                  ),
+                ),
+              );
+            }
             final dragged = <Widget>[];
             for (final p in shown) {
               final c = p.c;
@@ -338,11 +434,13 @@ class _PageCanvasState extends State<PageCanvas> {
                 selected: selected || isMoving,
                 dragging: isMoving,
               );
-              if (editing) {
+              if (editing && !_alt) {
                 tile = _EditGestures(
-                  selected: selected,
+                  selected: selected || isComputer,
                   onTap: () {
-                    if (selected &&
+                    if (commandHeld || shiftHeld) {
+                      app.select(c.id, additive: true);
+                    } else if (selected &&
                         app.selected.length == 1 &&
                         !app.multiSelect) {
                       widget.onInspect(c.id);
@@ -408,6 +506,21 @@ class _PageCanvasState extends State<PageCanvas> {
               }
             }
             children.addAll(dragged);
+            if (_band case final band?) {
+              children.add(
+                Positioned.fromRect(
+                  rect: Rect.fromPoints(band.topLeft, band.bottomRight),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: K.acc),
+                        color: K.acc.withValues(alpha: 0.1),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
             final empty = base.isEmpty;
             return DragTarget<DropPayload>(
               onWillAcceptWithDetails: (_) => true,
@@ -479,6 +592,14 @@ class _EditGestures extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // two fingers on a trackpad scroll the page: they are not a drag of the tile
+      supportedDevices: isComputer
+          ? const {
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+            }
+          : null,
       onTap: onTap,
       onLongPressStart: (d) => onMoveStart(d.globalPosition),
       onLongPressMoveUpdate: (d) => onMoveUpdate(d.globalPosition),

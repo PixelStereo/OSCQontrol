@@ -279,6 +279,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectOnly(Set<int> ids) {
+    if (ids.length == selected.length && selected.containsAll(ids)) return;
+    selected
+      ..clear()
+      ..addAll(ids);
+    notifyListeners();
+  }
+
   void setMultiSelect(bool on) {
     multiSelect = on;
     notifyListeners();
