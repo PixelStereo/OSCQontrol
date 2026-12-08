@@ -30,8 +30,15 @@ jobs:
           previous=$(git show "$BASE_SHA:pubspec.lock" | awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }')
           pin=$(awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
           [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$pin" == "$previous" ]]; then exit 0; fi
           upstream=repos/PixelStereo/pxs-flutter
+          # pxs-core is named a second time in pubspec.yaml (pub does not fetch submodules): the same commit as the submodule
+          core=$(awk '/^  pxs_core:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
+          submodule=$(gh api "$upstream/contents/third_party/pxs-core?ref=$pin" --jq .sha)
+          if [[ "$core" != "$submodule" ]]; then
+            echo "::error::pxs-core is pinned at $core, but pxs-flutter $pin holds $submodule"
+            exit 1
+          fi
+          if [[ "$pin" == "$previous" ]]; then exit 0; fi
           status=$(gh api "$upstream/compare/$pin...main" --jq .status)
           [[ "$status" == ahead || "$status" == identical ]]
           verified=$(gh api "$upstream/actions/workflows/ci.yml/runs" -X GET \
@@ -104,11 +111,16 @@ jobs:
         shell: bash
         run: |
           sed -i "/^  pxs_flutter:$/,/^  [^ ]/ s/^      ref:.*/      ref: $NEXT_SHA/" pubspec.yaml
+          # pub does not fetch submodules, so pubspec.yaml names pxs-core too: the commit of the new submodule
+          core=$(GH_TOKEN="$PXS_READ_TOKEN" gh api "repos/PixelStereo/pxs-flutter/contents/third_party/pxs-core?ref=$NEXT_SHA" --jq .sha)
+          [[ "$core" =~ ^[0-9a-f]{40}$ ]]
+          sed -i "/^  pxs_core:$/,/^  [^ ]/ s/^      ref:.*/      ref: $core/" pubspec.yaml
           GIT_CONFIG_COUNT=1 \
             GIT_CONFIG_KEY_0="url.https://x-access-token:$PXS_READ_TOKEN@github.com/PixelStereo/.insteadOf" \
             GIT_CONFIG_VALUE_0=https://github.com/PixelStereo/ \
             flutter pub get
           [[ "$(awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)" == "$NEXT_SHA" ]]
+          [[ "$(awk '/^  pxs_core:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)" == "$core" ]]
       - name: Create a token to publish the update
         id: app-write
         if: steps.pr.outputs.branch != ''
