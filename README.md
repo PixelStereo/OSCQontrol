@@ -1,7 +1,9 @@
 # OSCQontrol (iPhone, iPad, Mac, Windows, Linux)
 
 <!-- release-downloads:start -->
-Aucune version à télécharger pour l'instant.
+**LATEST VERSION · [v1.0.0](https://github.com/PixelStereo/OSCQontrol/releases/tag/v1.0.0)**
+
+[![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple_Silicon-6b7787?style=for-the-badge&logo=apple&logoColor=white&labelColor=1a1c20)](https://github.com/PixelStereo/OSCQontrol/releases/download/v1.0.0/OSCQontrol-macos-universal-v1.0.0.zip)&nbsp;&nbsp;[![macOS Intel](https://img.shields.io/badge/macOS-Intel-515b69?style=for-the-badge&logo=apple&logoColor=white&labelColor=1a1c20)](https://github.com/PixelStereo/OSCQontrol/releases/download/v1.0.0/OSCQontrol-macos-universal-v1.0.0.zip)&nbsp;&nbsp;[![Windows Installer](https://img.shields.io/badge/Windows-Installer-2b6fb6?style=for-the-badge&logo=windows&logoColor=white&labelColor=1a1c20)](https://github.com/PixelStereo/OSCQontrol/releases/download/v1.0.0/OSCQontrol-windows-x64-v1.0.0-Setup.exe)&nbsp;&nbsp;[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-b8821c?style=for-the-badge&logo=linux&logoColor=white&labelColor=1a1c20)](https://github.com/PixelStereo/OSCQontrol/releases/download/v1.0.0/OSCQontrol-linux-x64-v1.0.0.AppImage)&nbsp;&nbsp;[![Raspberry Pi AppImage](https://img.shields.io/badge/Raspberry_Pi-AppImage-a22846?style=for-the-badge&logo=raspberrypi&logoColor=white&labelColor=1a1c20)](https://github.com/PixelStereo/OSCQontrol/releases/download/v1.0.0/OSCQontrol-linux-arm64-v1.0.0.AppImage)
 <!-- release-downloads:end -->
 
 OSCQontrol mobile explore les appareils **OSCQuery** de ton réseau et les joue sur des pages de contrôles tactiles : les mêmes fonctions que le logiciel bureau de Pixel Stereo, pensées pour les doigts. Les interfaces s'échangent dans les deux sens (fichiers `.oscqontrol`).
