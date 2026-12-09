@@ -1,0 +1,118 @@
+name: Android release
+
+# Builds the signed Android App Bundle. A tag vX.Y.Z (the version of pubspec.yaml) also uploads it to Google Play (internal track).
+# A manual run, or any run without a tag, only builds (signed with the debug key when the signing secrets are missing) and keeps the bundle.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   PXS_READ_TOKEN                read access to PixelStereo/pxs-flutter and pxs-core
+#   ANDROID_KEYSTORE_BASE64       the upload keystore: base64 -i upload-keystore.jks
+#   ANDROID_KEYSTORE_PASSWORD     its store password
+#   ANDROID_KEY_ALIAS             the key alias (upload)
+#   ANDROID_KEY_PASSWORD          the key password
+#   PLAY_SERVICE_ACCOUNT_JSON     JSON key of a Google Cloud service account allowed to release in the Play Console
+#
+# Google Play only accepts uploads through its API for an app that already has a first release: upload the first bundle by hand.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PACKAGE_NAME: com.pixelstereo.oscqontrol
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag against pubspec.yaml
+        id: version
+        run: |
+          number=$(sed -n 's/^version: *\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' pubspec.yaml)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$number" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version of pubspec.yaml ($number): expected v$number"
+            exit 1
+          fi
+          echo "name=$number" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Let pub read the private pxs repositories (pxs-flutter, pxs-core)
+        env:
+          PXS_READ_TOKEN: ${{ secrets.PXS_READ_TOKEN }}
+        run: |
+          test -n "$PXS_READ_TOKEN" || { echo "The secret PXS_READ_TOKEN (read access to PixelStereo/pxs-flutter and pxs-core) is not set" >&2; exit 1; }
+          git config --global url."https://x-access-token:${PXS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+      - name: Set up the upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is not set: a release cannot be signed with the debug key"
+              exit 1
+            fi
+            echo "::warning::No upload key: the bundle is signed with the debug key and cannot go to Google Play"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - run: flutter pub get
+
+      # The build number only has to grow: the run number of this workflow does
+      - name: Build the App Bundle
+        run: |
+          flutter build appbundle --release \
+            --build-name="${{ steps.version.outputs.name }}" \
+            --build-number="${{ github.run_number }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          compression-level: 0
+          name: oscqontrol-android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload to Google Play (internal track)
+        if: github.ref_type == 'tag'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks" android/key.properties

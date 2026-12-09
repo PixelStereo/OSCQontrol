@@ -74,6 +74,8 @@ Le workflow `iOS TestFlight` (`.github/workflows/ios-testflight.yml`) analyse, t
 
 Le workflow `Flutter builds` analyse, teste et compile l'APK Android de debug.
 
+Le workflow `Android release` construit l'App Bundle signé ; un tag `vX.Y.Z` l'envoie aussi sur la piste interne de Google Play. Secrets : `PXS_READ_TOKEN`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` et `PLAY_SERVICE_ACCOUNT_JSON` (compte de service autorisé dans la Play Console). Le premier bundle se dépose à la main dans la console : l'API refuse une app sans version. Identifiant : `com.pixelstereo.oscqontrol`.
+
 ## Télécharger et installer (ordinateur)
 
 - **macOS** (Apple Silicon et Intel) : décompresser, glisser `OSCQontrol.app` dans Applications. L'app est signée « ad hoc », sans certificat Apple ni notarisation : au premier lancement, l'autoriser dans Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ». Si macOS la dit endommagée, et seulement pour un fichier téléchargé ici : `xattr -dr com.apple.quarantine /Applications/OSCQontrol.app`.
