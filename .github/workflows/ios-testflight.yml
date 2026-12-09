@@ -22,8 +22,8 @@ concurrency:
 
 jobs:
   testflight:
-    # The studio's Mac (a self-hosted runner, label macos-local): its own Xcode, no GitHub-hosted minutes
-    runs-on: [self-hosted, macos-local]
+    # macos-26 rather than macos-latest: Apple requires the iOS 27 SDK (Xcode 27+, ITMS-90725), which this image provides (as for OMTCam)
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       BUNDLE_ID: com.pixelstereo.oscqontrol
@@ -34,10 +34,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Apple exige le SDK iOS 27 (Xcode 27+, ITMS-90725). Sur une machine GitHub, l'Xcode est choisi ici ; sur le Mac du studio,
-      # c'est le sien (setup-xcode le changerait pour tout le système, avec sudo)
+      # Apple requires the iOS 27 SDK (Xcode 27+, ITMS-90725). The macos-26 image provides Xcode 27.
       - uses: maxim-lobanov/setup-xcode@v1
-        if: runner.environment == 'github-hosted'
         with:
           xcode-version: "26.3"
 
