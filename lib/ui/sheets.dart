@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -531,6 +532,22 @@ class _PrefsSheetState extends State<_PrefsSheet> {
               _save();
             },
           ),
+          if (p.webOn)
+            for (final url in widget.app.webUrls)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.language, size: 20),
+                title: SelectableText(url, style: K.mono),
+                trailing: const Icon(Icons.copy, size: 18),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: url));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Copied $url')),
+                    );
+                  }
+                },
+              ),
           if (p.webOn)
             ListTile(
               title: const Text('Web page code'),

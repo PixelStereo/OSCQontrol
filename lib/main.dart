@@ -53,7 +53,7 @@ Future<void> main() async {
     final web = WebServer(app);
     var syncing = false, again = false;
     String? servedPin;
-    Future<String> where() async {
+    Future<List<String>> where() async {
       final hosts = <String>[];
       for (final i in await NetworkInterface.list(
         type: InternetAddressType.IPv4,
@@ -62,7 +62,7 @@ Future<void> main() async {
           if (!a.isLoopback) hosts.add('http://${a.address}:${web.port}/');
         }
       }
-      return hosts.isEmpty ? 'http://localhost:${web.port}/' : hosts.join('  ');
+      return hosts.isEmpty ? ['http://localhost:${web.port}/'] : hosts;
     }
 
     Future<void> syncWeb() async {
@@ -78,7 +78,11 @@ Future<void> main() async {
         if (wanted && (!web.running || servedPin != pin)) {
           final ok = await web.start(pin: pin);
           servedPin = pin;
-          app.setWebStatus(ok ? await where() : web.status);
+          if (ok) {
+            app.setWebStatus(web.status, urls: await where());
+          } else {
+            app.setWebStatus(web.status);
+          }
         } else if (!wanted && web.running) {
           await web.stop();
           app.setWebStatus('Off');

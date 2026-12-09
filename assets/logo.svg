@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B2E38"/><stop offset="1" stop-color="#121317"/>
+    </linearGradient>
+    <linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="300" y1="740" x2="700" y2="260">
+      <stop offset="0" stop-color="#3B8BFF"/><stop offset="0.55" stop-color="#29C7E0"/><stop offset="1" stop-color="#8CF5F2"/>
+    </linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3F4350"/><stop offset="1" stop-color="#1B1C22"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6A6F80"/><stop offset="0.5" stop-color="#2A2C34"/><stop offset="1" stop-color="#15161B"/>
+    </linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#000" flood-opacity="0.55"/></filter>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <!-- track -->
+  <path d="M638.8 783.9 A300 300 0 1 1 783.9 638.8" fill="none" stroke="#343843" stroke-width="56" stroke-linecap="round"/>
+  <!-- active arc, glow then crisp -->
+  <path d="M638.8 783.9 A300 300 0 1 1 684.1 266.2" fill="none" stroke="#29C7E0" stroke-opacity="0.55" stroke-width="56" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M638.8 783.9 A300 300 0 1 1 684.1 266.2" fill="none" stroke="url(#arc)" stroke-width="56" stroke-linecap="round"/>
+  <!-- knob -->
+  <g filter="url(#shadow)">
+    <circle cx="512" cy="512" r="210" fill="url(#rim)"/>
+    <circle cx="512" cy="512" r="200" fill="url(#knob)"/>
+  </g>
+  <!-- the S of OSCQ, engraved in the knob: a light lip below, a dark groove -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M615.1 393.0 A119.0 70 0 1 0 446.2 486.3 L577.8 537.7 A119.0 70 0 1 1 408.9 631.0" transform="translate(0 4)" stroke="#8A90A3" stroke-opacity="0.38" stroke-width="32"/>
+    <path d="M615.1 393.0 A119.0 70 0 1 0 446.2 486.3 L577.8 537.7 A119.0 70 0 1 1 408.9 631.0" stroke="#1B1C22" stroke-width="32"/>
+    <path d="M615.1 393.0 A119.0 70 0 1 0 446.2 486.3 L577.8 537.7 A119.0 70 0 1 1 408.9 631.0" transform="translate(0 -1.5)" stroke="#000" stroke-opacity="0.28" stroke-width="23"/>
+  </g>
+  <!-- the Q tail, also the pointer -->
+  <line x1="658" y1="658" x2="790" y2="790" stroke="#000" stroke-opacity="0.35" stroke-width="52" stroke-linecap="round" filter="url(#glow)"/>
+  <line x1="658" y1="658" x2="790" y2="790" stroke="#F2F5FA" stroke-width="46" stroke-linecap="round"/>
+</svg>

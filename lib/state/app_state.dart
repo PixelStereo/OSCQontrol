@@ -203,9 +203,13 @@ class AppState extends ChangeNotifier {
   /// What the web page is doing (desktop only): where to open it, or why it is not served. Empty: not on this platform.
   String webStatus = '';
 
-  void setWebStatus(String text) {
-    if (webStatus == text) return;
+  /// The addresses the page is served on (`http://192.168.1.20:47800/`), empty when it is not served.
+  List<String> webUrls = const [];
+
+  void setWebStatus(String text, {List<String> urls = const []}) {
+    if (webStatus == text && listEquals(webUrls, urls)) return;
     webStatus = text;
+    webUrls = urls;
     notifyListeners();
   }
 
