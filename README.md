@@ -69,7 +69,7 @@ The web interface: `lib/net/web_server.dart` is the server and its protocol, `as
 ### Builds and releases
 
 - `Flutter builds` analyses, tests and builds the Android debug APK.
-- `iOS TestFlight` analyses, tests, signs and uploads the IPA on each push to `codex/mobile-foundation`. Secrets: `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (content of the `.p8`) and `CERTIFICATE_PRIVATE_KEY` (PEM RSA key of the Apple Distribution certificate). App id: `com.pixelstereo.oscqontrol`.
+- `iOS TestFlight` analyses, tests, signs and uploads the IPA on each push to `main`. Secrets: `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_IDENTIFIER`, `APP_STORE_CONNECT_PRIVATE_KEY` (content of the `.p8`) and `CERTIFICATE_PRIVATE_KEY` (PEM RSA key of the Apple Distribution certificate). App id: `com.pixelstereo.oscqontrol`.
 - `Android release` builds the signed App Bundle; a `vX.Y.Z` tag also sends it to Google Play's internal track. Secrets: `PXS_READ_TOKEN`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `PLAY_SERVICE_ACCOUNT_JSON` (a service account allowed in the Play Console). The first bundle is uploaded by hand: the API refuses an app with no version. App id: `com.pixelstereo.oscqontrol`.
 - To publish a version, set it in `pubspec.yaml` (`version:`) and in `kVersion` (`lib/ui/sheets.dart`), merge, then push the matching `vX.Y.Z` tag. `Desktop builds` builds, starts and publishes the files and updates the download links above. A tag that does not match `pubspec.yaml` fails.
 
