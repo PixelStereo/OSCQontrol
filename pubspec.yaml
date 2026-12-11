@@ -19,7 +19,7 @@ dependencies:
   pxs_flutter:
     git:
       url: https://github.com/PixelStereo/pxs-flutter.git
-      ref: 6b7a48ee67e6c4983e72b35b2856373214b1addb
+      ref: 92dc35edded056a839c7469447ce605a422e4706
   share_plus: ^13.3.1
   wakelock_plus: ^1.8.2
 
