@@ -169,8 +169,7 @@ jobs:
           chmod +x "$dir/AppRun"
           printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=OSCQontrol' \
             'Comment=Control surface for OSC and OSCQuery devices' 'Exec=oscqontrol' 'Icon=oscqontrol' \
-            'Categories=AudioVideo;' > "$dir/OSCQontrol.desktop"
-          cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png "$dir/oscqontrol.png"
+            'StartupWMClass=com.pixelstereo.oscqontrol' 'Categories=AudioVideo;' > "$dir/com.pixelstereo.oscqontrol.desktop"
           wget -q "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.tools }}.AppImage" -O appimagetool
           chmod +x appimagetool
           ARCH=${{ matrix.tools }} ./appimagetool "$dir" "$base.AppImage"

@@ -595,29 +595,19 @@ Future<void> showAbout(BuildContext context, AppState app) => _sheet<void>(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Image.asset(
+          'assets/logo.png',
           width: 84,
           height: 84,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF2A2A31), Color(0xFF16161A)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: K.line),
-            boxShadow: K.glow(K.acc, blur: 24, alpha: 0.25),
-          ),
-          child: const Center(
-            child: Icon(Icons.speed_rounded, color: K.acc, size: 44),
-          ),
+          cacheWidth: 336,
+          excludeFromSemantics: true,
         ),
         const SizedBox(height: 16),
         Text('OSCQontrol', style: K.label(size: 28)),
         Text('Version $kVersion', style: K.caption(size: 13)),
         const SizedBox(height: 14),
         Text(
-          'Explore the OSCQuery devices of your network and play them on a page of touch controls. A Pixel Stereo application, the same as the desktop application, for iPhone and iPad.',
+          'Discover OSCQuery devices on your network and control them from customizable pages. An app by Pixel Stereo.',
           textAlign: TextAlign.center,
           style: K.label(size: 15, color: K.dim, weight: FontWeight.w400),
         ),
