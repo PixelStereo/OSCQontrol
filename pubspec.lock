@@ -585,8 +585,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: dart
-      ref: "5b999d52050447255f9836bbc3228def172bd8a0"
-      resolved-ref: "5b999d52050447255f9836bbc3228def172bd8a0"
+      ref: "383d7f86b4e201754083adb6a0b1e08ae5197c22"
+      resolved-ref: "383d7f86b4e201754083adb6a0b1e08ae5197c22"
       url: "https://github.com/PixelStereo/pxs-core.git"
     source: git
     version: "0.0.0"
@@ -594,8 +594,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "6b7a48ee67e6c4983e72b35b2856373214b1addb"
-      resolved-ref: "6b7a48ee67e6c4983e72b35b2856373214b1addb"
+      ref: "31a8b1b04efa6dcec108b123aabfdce9b41f1fe3"
+      resolved-ref: "31a8b1b04efa6dcec108b123aabfdce9b41f1fe3"
       url: "https://github.com/PixelStereo/pxs-flutter.git"
     source: git
     version: "0.4.0"
