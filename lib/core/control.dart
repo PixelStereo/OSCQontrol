@@ -241,6 +241,7 @@ class Control {
   // Its place on the page's grid of 12 columns (x, y, w, h in cells). gw = 0: not placed yet, the page flows it where it fits
   int gx = 0, gy = 0, gw = 0, gh = 0;
   String widget = '', accent = '';
+  bool showName = true, showHierarchy = true;
   double curve = 1;
   Physics physics = Physics();
   List<Target> targets =
@@ -287,6 +288,29 @@ class Control {
       if (b.py.isNotEmpty) b.py,
     ],
   ];
+
+  /// The OSC containers shared by the parameters of this widget.
+  String get hierarchy {
+    final bound = boundPaths;
+    final paths = bound.isEmpty ? targets.map((t) => t.path) : bound;
+    List<String>? shared;
+    for (final path in paths) {
+      final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+      if (parts.length < 2) return '';
+      parts.removeLast();
+      if (shared == null) {
+        shared = parts;
+      } else {
+        var i = 0;
+        while (i < shared.length && i < parts.length && shared[i] == parts[i]) {
+          i++;
+        }
+        if (i == 0) return '';
+        shared.length = i;
+      }
+    }
+    return shared?.join('/') ?? '';
+  }
 
   List<double> pointRange(int i) => i < balls.length
       ? [balls[i].minX, balls[i].maxX, balls[i].minY, balls[i].maxY]
@@ -520,6 +544,8 @@ class Control {
       ..gh = gh
       ..widget = widget
       ..accent = accent
+      ..showName = showName
+      ..showHierarchy = showHierarchy
       ..curve = curve
       ..physics = physics.clone()
       ..targets = [for (final t in targets) t.clone()]
@@ -581,6 +607,8 @@ class Control {
     }
     if (widget.isNotEmpty) o['widget'] = widget;
     if (accent.isNotEmpty) o['accent'] = accent;
+    if (!showName) o['showName'] = false;
+    if (!showHierarchy) o['showHierarchy'] = false;
     if (curve != 1) o['curve'] = curve;
     if (filters.isNotEmpty) o['filters'] = filters;
     if (physical) o['physics'] = physics.toJson();
@@ -650,6 +678,8 @@ class Control {
       ..key = strOf(o['key'])
       ..group = idOf(o['group'])
       ..span = clampI(intOf(o['span'], 1), 1, 4)
+      ..showName = boolOf(o['showName'], true)
+      ..showHierarchy = boolOf(o['showHierarchy'], true)
       ..signal = boolOf(o['signal'], false)
       ..readOnly = boolOf(o['readonly'], false)
       ..ownRange = boolOf(o['ownRange'], false);

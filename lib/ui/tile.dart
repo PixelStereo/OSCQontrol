@@ -186,12 +186,17 @@ class _Face extends StatelessWidget {
     final nums = app.engine.numbers(c);
     final value = headerValue(c, nums);
     final viewOnly = c.isViewWidget && c.kind == ControlKind.slider;
+    final name = c.showName ? c.name : '';
+    final hierarchy = c.showHierarchy ? c.hierarchy : '';
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 74;
-        final tiny = box.maxHeight < 46;
+        final tiny = box.maxHeight < 34;
         final narrow = box.maxWidth < 92;
-        final showName = !tiny || box.maxWidth > 70;
+        final showDetails = (value != null || c.signal) && !narrow;
+        final stacked = !compact && name.isNotEmpty && hierarchy.isNotEmpty;
+        final showHeader =
+            !tiny && (name.isNotEmpty || hierarchy.isNotEmpty || showDetails);
         final args = ControlBodyArgs(
           c,
           app.engine,
@@ -211,14 +216,32 @@ class _Face extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showName)
+              if (stacked)
+                Text(
+                  hierarchy,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: K.caption(size: 12),
+                ),
+              if (showHeader)
                 SizedBox(
                   height: compact ? 16 : 20,
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          c.name,
+                        child: Text.rich(
+                          TextSpan(
+                            text: name,
+                            children: [
+                              if (!stacked && hierarchy.isNotEmpty)
+                                TextSpan(
+                                  text: name.isEmpty
+                                      ? hierarchy
+                                      : ' · $hierarchy',
+                                  style: K.caption(size: compact ? 11 : 12),
+                                ),
+                            ],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: K.label(
@@ -227,7 +250,7 @@ class _Face extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if ((value != null || c.signal) && !narrow)
+                      if (showDetails)
                         ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: box.maxWidth * 0.58,
@@ -278,7 +301,7 @@ class _Face extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (showName) SizedBox(height: compact ? 3 : 6),
+              if (showHeader) SizedBox(height: compact ? 3 : 6),
               Expanded(
                 child: IgnorePointer(
                   ignoring: editing || viewOnly,

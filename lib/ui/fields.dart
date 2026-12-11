@@ -43,7 +43,7 @@ class SectionCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
+          Ink(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: K.bg2,

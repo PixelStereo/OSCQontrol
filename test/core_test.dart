@@ -11,6 +11,34 @@ import 'package:oscqontrol/core/physics.dart';
 import 'package:oscqontrol/core/tree.dart';
 
 void main() {
+  test(
+    'widget headers use the common OSC parent and preserve display settings',
+    () {
+      final control = Control.fromJson({
+        'name': 'Position',
+        'bind': {'scope': '1', 'param': '/ankle/left/x'},
+      });
+      expect(control.hierarchy, 'ankle/left');
+      expect(control.showName, isTrue);
+      expect(control.showHierarchy, isTrue);
+
+      control
+        ..boundParam2 = '/ankle/right/y'
+        ..showName = false
+        ..showHierarchy = false;
+      expect(control.hierarchy, 'ankle');
+      for (final copy in [
+        control.clone(),
+        Control.fromJson(control.toJson()),
+      ]) {
+        expect(copy.showName, isFalse);
+        expect(copy.showHierarchy, isFalse);
+      }
+      control.boundParam2 = '/head/y';
+      expect(control.hierarchy, isEmpty);
+    },
+  );
+
   group('OSCQuery tree', () {
     final doc = {
       'FULL_PATH': '/',

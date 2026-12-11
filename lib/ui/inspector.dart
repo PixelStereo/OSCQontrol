@@ -252,6 +252,19 @@ class _One extends StatelessWidget {
               onChanged: (s) =>
                   _set((x) => x.name = s.isEmpty ? 'Control' : s, key: 'name'),
             ),
+            if (!c.isGroup) ...[
+              SwitchRow(
+                label: 'Show name',
+                value: c.showName,
+                onChanged: (v) => _set((x) => x.showName = v),
+              ),
+              SwitchRow(
+                label: 'Show OSC hierarchy',
+                subtitle: c.hierarchy.isEmpty ? null : c.hierarchy,
+                value: c.showHierarchy,
+                onChanged: (v) => _set((x) => x.showHierarchy = v),
+              ),
+            ],
             if (widgets.length > 1) ...[
               const SizedBox(height: 6),
               ChipRow<String>(

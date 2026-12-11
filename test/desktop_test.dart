@@ -9,6 +9,7 @@ import 'package:oscqontrol/core/control.dart';
 import 'package:oscqontrol/ui/canvas.dart';
 import 'package:oscqontrol/ui/desktop.dart';
 import 'package:oscqontrol/ui/explorer.dart';
+import 'package:oscqontrol/ui/inspector.dart';
 import 'package:oscqontrol/ui/scope.dart';
 import 'package:oscqontrol/ui/tile.dart';
 
@@ -62,6 +63,61 @@ void main() {
     expect(app.editing, isTrue);
     app.dispose(); // its timers end with it
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the inspector controls the name and OSC hierarchy separately', (
+    tester,
+  ) async {
+    final app = AppState();
+    final device = app.devices.addOscDevice('Plain', '127.0.0.1', 9000);
+    const path = '/ankle/left/x';
+    app.devices.addPoint(device, OscPoint(path: path));
+    final id = app.addParam(device, path);
+    app.update(id, (c) => c.name = 'Position');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppScope(
+          app: app,
+          child: Scaffold(
+            body: Row(
+              children: [
+                SizedBox(
+                  width: 250,
+                  height: 100,
+                  child: ListenableBuilder(
+                    listenable: app,
+                    builder: (_, _) => ControlTile(
+                      control: app.store.byId(id)!,
+                      editing: true,
+                      selected: true,
+                    ),
+                  ),
+                ),
+                Expanded(child: InspectorPanel(id: id)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    Finder title(String text) => find.descendant(
+      of: find.byType(ControlTile),
+      matching: find.text(text),
+    );
+
+    expect(title('Position'), findsOneWidget);
+    expect(title('ankle/left'), findsOneWidget);
+    await tester.tap(find.text('Show name'));
+    await tester.pump();
+    expect(title('Position'), findsNothing);
+    expect(title('ankle/left'), findsOneWidget);
+    await tester.tap(find.text('Show OSC hierarchy'));
+    await tester.pump();
+    expect(title('ankle/left'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
   });
 
   final mouse = TargetPlatformVariant.only(TargetPlatform.macOS);
