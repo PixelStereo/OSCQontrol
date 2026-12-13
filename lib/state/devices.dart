@@ -612,6 +612,22 @@ class DeviceManager extends ChangeNotifier {
       return one is String ? RemoteNode.valuesOfWords(tags, one) : values;
     }
     if (arg < 1 || arg > tags.length || values.length != 1) return null;
+    return _mergeParts(d, n, {arg: values.first});
+  }
+
+  /// Send all changed components of one OSC message in a single write.
+  bool writeParts(int scope, String base, Map<int, dynamic> changes) {
+    final d = device(scope);
+    if (d == null || d.kind != DeviceKind.query) return false;
+    final n = d.tree.find(base);
+    if (n == null || !n.isMulti || changes.isEmpty) return false;
+    final count = n.tags.length;
+    if (changes.keys.any((i) => i < 1 || i > count)) return false;
+    return write(scope, base, _mergeParts(d, n, changes));
+  }
+
+  List<dynamic> _mergeParts(Device d, RemoteNode n, Map<int, dynamic> changes) {
+    final tags = n.tags;
     final sent = d.written[n.path], def = n.defaultValue;
     // a message that cannot be read never changes in the tree: what was last sent is the truth
     final now = n.access & 1 == 0 ? sent ?? n.value : n.value;
@@ -619,8 +635,8 @@ class DeviceManager extends ChangeNotifier {
         list != null && i < list.length ? list[i] : null;
     return [
       for (var i = 0; i < tags.length; i++)
-        if (i == arg - 1)
-          values.first
+        if (changes.containsKey(i + 1))
+          changes[i + 1]
         else
           at(now, i) ??
               at(sent, i) ??

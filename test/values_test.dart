@@ -85,6 +85,23 @@ void main() {
     await until(() => app.engine.numbers(second).first == 1);
   });
 
+  test('two axes in one frame produce one complete ff message', () async {
+    await until(() => app.devices.info(dev, '/clock/range#2')?.max == 200);
+    final x = add('/clock/range#1');
+    final y = add('/clock/range#2');
+    final writes = <List<Object?>>[];
+    server.onRemoteSet = (p, v) {
+      if (p == '/clock/range') writes.add(v);
+    };
+    app.engine.set(x, 35.5);
+    app.engine.set(y, 155.25);
+    await until(() => writes.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(writes, [
+      [35.5, 155.25],
+    ]);
+  });
+
   test('a value of several has the range the device gives it', () async {
     await until(() => app.devices.info(dev, '/clock/range#2')?.max == 200);
     final c = add('/clock/range#2');

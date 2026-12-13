@@ -232,6 +232,18 @@ void main() {
       expect(r.input(2, [clamp.toJson()], 0.9), 0.6);
     });
 
+    test('editing a cached curve or bypass changes the next input', () {
+      final runner = FilterRunner();
+      addTearDown(runner.clear);
+      final curve = FilterStage(FilterKind.curve).toJson();
+      final filters = [curve];
+      expect(runner.input(1, filters, 0.5), closeTo(0.5, 1e-6));
+      curve['curve'][1]['v'] = 0.5;
+      expect(runner.input(1, filters, 0.5), closeTo(0.25, 1e-6));
+      curve['enabled'] = false;
+      expect(runner.input(1, filters, 0.5), closeTo(0.5, 1e-6));
+    });
+
     test('smoothing follows after the hand let go', () {
       final r = FilterRunner();
       final w = FilterStage(FilterKind.weightedAverage)..a = 0.3;
