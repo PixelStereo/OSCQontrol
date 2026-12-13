@@ -643,7 +643,19 @@ class Engine {
     if (_pending.isEmpty) return;
     final batch = Map<Address, List<dynamic>>.of(_pending);
     _pending.clear();
-    batch.forEach((a, v) => devices.write(a.$1, a.$2, v));
+    // A pad can update both components before feedback for either one arrives.
+    // Send the pair together, keeping devices and unrelated addresses separate.
+    final parts = <Address, Map<int, dynamic>>{};
+    batch.forEach((a, v) {
+      final arg = RemoteNode.argOf(a.$2);
+      if (arg > 0 && v.length == 1) {
+        final key = (a.$1, RemoteNode.basePath(a.$2));
+        (parts[key] ??= {})[arg] = v.first;
+      } else {
+        devices.write(a.$1, a.$2, v);
+      }
+    });
+    parts.forEach((a, changes) => devices.writeParts(a.$1, a.$2, changes));
   }
 
   // ---- time: physics and filters

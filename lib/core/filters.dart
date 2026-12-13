@@ -301,8 +301,10 @@ class FilterProcessor {
 
   void input(double raw) => _chain.input(raw);
 
-  double? step(List<FilterStage> filters, double dt) {
-    final y = _chain.step([
+  List<PxsFilterStage> _stages = const [];
+
+  void configure(List<FilterStage> filters) {
+    _stages = [
       for (final f in filters)
         PxsFilterStage(
           f.kind.core,
@@ -314,7 +316,11 @@ class FilterProcessor {
           op: f.op.core,
           curve: [for (final k in f.curve) _coreKey(k)],
         ),
-    ], dt);
+    ];
+  }
+
+  double? step(double dt) {
+    final y = _chain.step(_stages, dt);
     stageOut = _chain.stageOutputs;
     return y;
   }
@@ -323,10 +329,30 @@ class FilterProcessor {
   void dispose() => _chain.dispose();
 }
 
+// Editors can mutate a stage or a curve key in place. Compare against a
+// detached snapshot so only edits need JSON conversion and stage preparation.
+bool _sameSettings(Object? a, Object? b) {
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameSettings(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_sameSettings(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
 class _Run {
   final processor = FilterProcessor();
-  String signature = '';
-  List<FilterStage> stages = [];
+  Object? settings;
+  bool timed = false;
   double last = 0, quiet = 0, patience = 2;
   bool live = false;
 }
@@ -340,19 +366,20 @@ class FilterRunner {
   double? input(int id, List<Json> filters, double x) {
     if (!x.isFinite) return null;
     final r = _runs.putIfAbsent(id, _Run.new);
-    final sig = jsonEncode(filters);
-    if (sig != r.signature) {
-      r.signature = sig;
-      r.stages = [for (final f in filters) ?FilterStage.fromJson(f)];
+    if (!_sameSettings(filters, r.settings)) {
+      final stages = [for (final f in filters) ?FilterStage.fromJson(f)];
+      r.processor.configure(stages);
+      r.settings = jsonDecode(jsonEncode(filters));
+      r.timed = movesOverTime(stages);
       var patience = 2.0;
-      for (final s in r.stages) {
+      for (final s in stages) {
         if (s.enabled) patience = math.max(patience, 2 + s.a + s.b);
       }
       r.patience = math.min(patience, 70);
     }
     r.processor.input(clampD(x, 0, 1));
-    final out = r.processor.step(r.stages, 0);
-    r.live = movesOverTime(r.stages);
+    final out = r.processor.step(0);
+    r.live = r.timed;
     r.quiet = 0;
     if (out == null) return null;
     r.last = clampD(out, 0, 1);
@@ -365,7 +392,7 @@ class FilterRunner {
     for (final e in _runs.entries) {
       final r = e.value;
       if (!r.live) continue;
-      final out = r.processor.step(r.stages, dt);
+      final out = r.processor.step(dt);
       final v = out != null ? clampD(out, 0, 1) : r.last;
       if (out != null && (v - r.last).abs() > 1e-6) {
         r.last = v;
