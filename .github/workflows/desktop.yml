@@ -55,6 +55,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # The Windows runner image no longer ships unzip, which flutter-action's setup script needs
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         if: runner.arch != 'ARM64' || runner.os != 'Linux'
         with:
