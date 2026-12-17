@@ -342,14 +342,15 @@ class _PageCanvasState extends State<PageCanvas> {
             _cell = w / Control.gridColumns;
             _rowH = _cell < 40 ? 64 : clampD(_cell, 46, 84);
             final rows = rowsOf(shown);
-            final fit = app.prefs.fitPage && !editing && base.isNotEmpty;
-            // fit only squeezes a page that is too tall: it never makes the tiles bigger than they are when editing
-            if (fit) {
+            // fit only squeezes a page that is too tall. It is worked out from the stored page, not the one being
+            // edited, so the tiles keep their size when edit mode starts or a tile grows
+            if (app.prefs.fitPage && base.isNotEmpty) {
               _rowH = math.min(
                 _rowH,
-                clampD((box.maxHeight - 16) / rows, 28, 200),
+                clampD((box.maxHeight - 16) / rowsOf(base), 28, 200),
               );
             }
+            final fit = app.prefs.fitPage && !editing && base.isNotEmpty;
             final contentH = fit
                 ? box.maxHeight
                 : math.max(

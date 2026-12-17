@@ -185,7 +185,20 @@ class RemoteNode {
       );
     }
     final p = _data?.param;
-    if (p == null) return null;
+    if (p == null) {
+      // an address with no value is an action: a button, from its address alone (a plain OSC N, or an OSCQuery action)
+      // (an OSCQuery action has no TYPE, only ACCESS 2: write-only)
+      if (kind == 'action' || type == 'N' || (type.isEmpty && access == 2)) {
+        return ParamInfo(
+          path: path,
+          label: _capitalised(name),
+          type: ParamType.trigger,
+          canRead: false,
+          canWrite: access & 2 != 0 || access == 0,
+        );
+      }
+      return null;
+    }
     return _info(p, access);
   }
 

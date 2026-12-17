@@ -89,6 +89,15 @@ class _ExplorerState extends State<Explorer> {
     return n.toParamInfo() != null;
   }
 
+  /// A row a parameter or an action is: it is put on the page, and a folder unfolds.
+  bool _isLeaf(RemoteNode n) => n.type.isNotEmpty || n.kind == 'action';
+
+  /// Two numbers sent in one message (position: ff): one XY pad, not two controls.
+  bool _isPad(RemoteNode n) =>
+      n.isMulti &&
+      n.tags.length == 2 &&
+      n.tags.every((t) => t == 'f' || t == 'i');
+
   // ---- what is shown
 
   List<_Entry> _entries(Device d, String filter) {
@@ -100,6 +109,8 @@ class _ExplorerState extends State<Explorer> {
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
+        // the two values of a pad are its own row: their #1 and #2 are not shown again
+        if (_isPad(n) && c.arg > 0) continue;
         if (f.isNotEmpty && !any(c)) continue;
         out.add(_Entry(d.id, c, depth));
         final open =
@@ -117,6 +128,10 @@ class _ExplorerState extends State<Explorer> {
   Future<void> _tapLeaf(Device d, RemoteNode n) async {
     if (widget.onPick != null) {
       widget.onPick!(d.id, n.path);
+      return;
+    }
+    if (_isPad(n) && !_selecting) {
+      _quickAdd(d, n);
       return;
     }
     if (_selecting) {
@@ -189,7 +204,7 @@ class _ExplorerState extends State<Explorer> {
 
   /// The right button on a parameter or a node: all that can be made of it, or of the selection it is part of.
   Future<void> _menu(Device d, RemoteNode n, Offset at) async {
-    final param = n.type.isNotEmpty && _controllable(n);
+    final param = _isLeaf(n) && _controllable(n);
     if (param && !_picked.containsKey(_key(d.id, n.path))) {
       setState(() {
         _picked
@@ -220,6 +235,8 @@ class _ExplorerState extends State<Explorer> {
     if (!param) {
       head('ADD ALL ITS PARAMETERS');
       node();
+    } else if (_picked.length == 1 && _isPad(n)) {
+      item('Add as an XY pad', () => _quickAdd(d, n));
     } else if (_picked.length == 1) {
       item('Add to the page', () => _quickAdd(d, n));
       head('ADD AS');
@@ -275,6 +292,16 @@ class _ExplorerState extends State<Explorer> {
   void _quickAdd(Device d, RemoteNode n) {
     if (n.isContainer && !_controllable(n)) {
       _addNode(d, n);
+      return;
+    }
+    if (_isPad(n)) {
+      final id = app.addPad(d.id, '${n.path}#1', '${n.path}#2');
+      if (id != 0) {
+        K.bump();
+        _noted(n.name);
+      } else {
+        app.say('Nothing on the page can show this one');
+      }
       return;
     }
     final id = app.addParam(d.id, n.path);
@@ -409,7 +436,7 @@ class _ExplorerState extends State<Explorer> {
               rows.add(_note('Nothing in its namespace.'));
             }
             for (final e in entries) {
-              if (e.node.type.isNotEmpty && _controllable(e.node)) {
+              if (_isLeaf(e.node) && _controllable(e.node)) {
                 _visible.add((d.id, e.node.path));
               }
               rows.add(_nodeRow(d, e));
@@ -744,13 +771,13 @@ class _ExplorerState extends State<Explorer> {
     final n = e.node;
     // A node with a type is a parameter, even when it has children too (a value and its enable switch, a color and
     // its r, g, b): it is tapped to be put on the page, and unfolded by its arrow.
-    final leaf = n.type.isNotEmpty;
+    final leaf = _isLeaf(n);
     final folder = n.isContainer;
     final ok = leaf ? _controllable(n) : true;
     final key = _key(d.id, n.path);
     final open = _find.text.isNotEmpty || app.explorerOpen.contains(key);
     final picked = _picked.containsKey(key);
-    final tag = leaf ? n.type : '';
+    final tag = leaf ? _tagName(n) : '';
     void toggle() => setState(
       () => open ? app.explorerOpen.remove(key) : app.explorerOpen.add(key),
     );
