@@ -33,6 +33,8 @@ class Prefs {
     this.fitPage = false,
     this.inspectorAlways = true,
     this.physicsWidget = 'knob',
+    this.explorerWidgets = false,
+    this.sidebarWidth = 340,
   }) : widgets =
            widgets ??
            {
@@ -48,6 +50,12 @@ class Prefs {
   Map<String, String> widgets;
   Map<String, List<int>> sizes;
   bool keepAwake, haptics, sharedPages, deviceOn, webOn, fitPage;
+
+  /// The explorer shows a working widget on each parameter's row, as the OSCQuery view of pxs-qt does.
+  bool explorerWidgets;
+
+  /// The width of the device explorer on a computer, dragged by its edge.
+  double sidebarWidth;
 
   /// The web page: its inspector is there in edit mode (else it opens from a tile), and what a physics setting becomes.
   bool inspectorAlways;
@@ -107,6 +115,8 @@ class Prefs {
     'fitPage': fitPage,
     'inspectorAlways': inspectorAlways,
     'physicsWidget': physicsWidget,
+    'explorerWidgets': explorerWidgets,
+    'sidebarWidth': sidebarWidth,
   };
 
   static Prefs fromJson(Json o) {
@@ -128,6 +138,8 @@ class Prefs {
     p.webOn = boolOf(o['webOn'], false);
     p.webPin = strOf(o['webPin']);
     p.fitPage = boolOf(o['fitPage'], false);
+    p.explorerWidgets = boolOf(o['explorerWidgets'], false);
+    p.sidebarWidth = clampD(numOf(o['sidebarWidth'], 340), 260, 560);
     p.inspectorAlways = boolOf(o['inspectorAlways'], true);
     final pw = strOf(o['physicsWidget']);
     if (typeWidgets['float']!.contains(pw)) p.physicsWidget = pw;
@@ -328,6 +340,18 @@ class AppState extends ChangeNotifier {
   String _deviceName(int scope) => devices.device(scope)?.name ?? '';
 
   String _label(int scope, String path) => '${_deviceName(scope)}:$path';
+
+  // The widgets shown on the explorer's rows are not on the page: their ids are negative, so the engine keeps their
+  // state apart from the page's controls, one for each parameter.
+  final Map<String, int> _inlineIds = {};
+
+  /// A control to show a parameter by in the explorer's row, with the widget the page would give it.
+  Control? inlineControl(int scope, String path) {
+    final c = controlFor(scope, path);
+    if (c == null) return null;
+    c.id = -_inlineIds.putIfAbsent('$scope:$path', () => _inlineIds.length + 1);
+    return c;
+  }
 
   /// A control that is a view of this parameter. null: it has no such parameter, or not one a control can show.
   Control? controlFor(int scope, String path, {String widget = ''}) {

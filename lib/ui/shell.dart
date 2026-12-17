@@ -171,127 +171,159 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   SafeArea(
                     top: false,
                     bottom: false,
-                    child: Row(
+                    child: Stack(
                       children: [
-                        if (wide && _sidebar)
-                          Container(
-                            width: 340,
-                            decoration: const BoxDecoration(
-                              color: K.panel,
-                              border: Border(
-                                right: BorderSide(color: K.line, width: 0.7),
-                              ),
-                            ),
-                            child: SafeArea(
-                              right: false,
-                              child: Explorer(draggable: true, dense: true),
-                            ),
-                          ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _TopBar(
-                                app: app,
-                                wide: wide,
-                                phone: phone,
-                                short: short,
-                                sidebarOpen: _sidebar,
-                                onExplorer: () =>
-                                    _openExplorer(context, app, wide: wide),
-                              ),
-                              if (!short) _PageTabs(app: app),
-                              Expanded(
-                                child: Stack(
-                                  children: [
-                                    AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 180,
-                                      ),
-                                      child: KeyedSubtree(
-                                        key: ValueKey(app.pageId),
-                                        child: PageCanvas(
-                                          onInspect: (id) => _inspect(
-                                            context,
-                                            app,
-                                            id,
-                                            wide: wide,
-                                          ),
-                                          onAdd: () => _openExplorer(
-                                            context,
-                                            app,
-                                            wide: wide,
-                                          ),
-                                        ),
-                                      ),
+                        Row(
+                          children: [
+                            if (wide && _sidebar)
+                              Container(
+                                width: app.prefs.sidebarWidth,
+                                decoration: const BoxDecoration(
+                                  color: K.panel,
+                                  border: Border(
+                                    right: BorderSide(
+                                      color: K.line,
+                                      width: 0.7,
                                     ),
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      child: SafeArea(
-                                        top: false,
-                                        child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            10,
-                                            0,
-                                            10,
-                                            10,
-                                          ),
-                                          child: app.editing
-                                              ? _EditBar(
-                                                  app: app,
-                                                  wide: wide,
-                                                  onExplorer: () =>
-                                                      _openExplorer(
-                                                        context,
-                                                        app,
-                                                        wide: wide,
-                                                      ),
-                                                  onInspect: () {
-                                                    if (app
-                                                        .selected
-                                                        .isNotEmpty) {
-                                                      _inspect(
-                                                        context,
-                                                        app,
-                                                        app.selected.first,
-                                                        wide: wide,
-                                                      );
-                                                    }
-                                                  },
-                                                )
-                                              : (phone
-                                                    ? _PhoneBar(
-                                                        app: app,
-                                                        onExplorer: () =>
-                                                            _openExplorer(
-                                                              context,
-                                                              app,
-                                                              wide: wide,
-                                                            ),
-                                                      )
-                                                    : const SizedBox.shrink()),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                ),
+                                child: SafeArea(
+                                  right: false,
+                                  child: Explorer(draggable: true, dense: true),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                        if (showInspector)
-                          Container(
-                            width: 360,
-                            decoration: const BoxDecoration(
-                              color: K.panel,
-                              border: Border(
-                                left: BorderSide(color: K.line, width: 0.7),
+                            // dragged to change the explorer's width (kept between launches)
+                            if (wide && _sidebar)
+                              MouseRegion(
+                                cursor: SystemMouseCursors.resizeColumn,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragUpdate: (d) {
+                                    app.prefs.sidebarWidth =
+                                        (app.prefs.sidebarWidth + d.delta.dx)
+                                            .clamp(260.0, 560.0);
+                                    app.setPrefs(app.prefs);
+                                  },
+                                  child: const SizedBox(width: 6),
+                                ),
+                              ),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  _TopBar(
+                                    app: app,
+                                    wide: wide,
+                                    phone: phone,
+                                    short: short,
+                                    sidebarOpen: _sidebar,
+                                    onExplorer: () =>
+                                        _openExplorer(context, app, wide: wide),
+                                  ),
+                                  if (!short) _PageTabs(app: app),
+                                  Expanded(
+                                    child: Stack(
+                                      children: [
+                                        AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          child: KeyedSubtree(
+                                            key: ValueKey(app.pageId),
+                                            child: PageCanvas(
+                                              onInspect: (id) => _inspect(
+                                                context,
+                                                app,
+                                                id,
+                                                wide: wide,
+                                              ),
+                                              onAdd: () => _openExplorer(
+                                                context,
+                                                app,
+                                                wide: wide,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom: 0,
+                                          child: SafeArea(
+                                            top: false,
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    10,
+                                                    0,
+                                                    10,
+                                                    10,
+                                                  ),
+                                              child: app.editing
+                                                  ? _EditBar(
+                                                      app: app,
+                                                      wide: wide,
+                                                      onExplorer: () =>
+                                                          _openExplorer(
+                                                            context,
+                                                            app,
+                                                            wide: wide,
+                                                          ),
+                                                      onInspect: () {
+                                                        if (app
+                                                            .selected
+                                                            .isNotEmpty) {
+                                                          _inspect(
+                                                            context,
+                                                            app,
+                                                            app.selected.first,
+                                                            wide: wide,
+                                                          );
+                                                        }
+                                                      },
+                                                    )
+                                                  : (phone
+                                                        ? _PhoneBar(
+                                                            app: app,
+                                                            onExplorer: () =>
+                                                                _openExplorer(
+                                                                  context,
+                                                                  app,
+                                                                  wide: wide,
+                                                                ),
+                                                          )
+                                                        : const SizedBox.shrink()),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: SafeArea(
-                              left: false,
-                              child: InspectorPanel(id: 0),
+                          ],
+                        ),
+                        // laid over the page, not beside it: the page keeps its width, so its tiles do not move
+                        if (showInspector)
+                          Positioned(
+                            top: 0,
+                            bottom: 0,
+                            right: 0,
+                            width: 360,
+                            // a Material, so that the ink of the lists of the inspector shows on the panel
+                            child: Material(
+                              color: K.panel,
+                              child: DecoratedBox(
+                                decoration: const BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(color: K.line, width: 0.7),
+                                  ),
+                                ),
+                                child: SafeArea(
+                                  left: false,
+                                  child: InspectorPanel(id: 0),
+                                ),
+                              ),
                             ),
                           ),
                       ],

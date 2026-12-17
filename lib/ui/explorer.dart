@@ -12,7 +12,9 @@ import '../state/devices.dart';
 import 'desktop.dart';
 import 'dialogs.dart';
 import 'scope.dart';
+import 'controls/sliders.dart';
 import 'theme.dart';
+import 'tile.dart';
 
 /// What is dragged from the explorer to the page.
 class DropPayload {
@@ -89,6 +91,16 @@ class _ExplorerState extends State<Explorer> {
     return n.toParamInfo() != null;
   }
 
+  /// A row a parameter or an action is: it is put on the page, and a folder unfolds.
+  bool _isLeaf(RemoteNode n) =>
+      n.type.isNotEmpty || (!n.isContainer && n.toParamInfo() != null);
+
+  /// Two numbers sent in one message (position: ff): one XY pad, not two controls.
+  bool _isPad(RemoteNode n) =>
+      n.isMulti &&
+      n.tags.length == 2 &&
+      n.tags.every((t) => t == 'f' || t == 'i');
+
   // ---- what is shown
 
   List<_Entry> _entries(Device d, String filter) {
@@ -100,6 +112,8 @@ class _ExplorerState extends State<Explorer> {
     bool any(RemoteNode n) => matches(n) || n.children.values.any(any);
     void walk(RemoteNode n, int depth) {
       for (final c in n.children.values) {
+        // the two values of a pad are its own row: their #1 and #2 are not shown again
+        if (_isPad(n) && c.arg > 0) continue;
         if (f.isNotEmpty && !any(c)) continue;
         out.add(_Entry(d.id, c, depth));
         final open =
@@ -117,6 +131,10 @@ class _ExplorerState extends State<Explorer> {
   Future<void> _tapLeaf(Device d, RemoteNode n) async {
     if (widget.onPick != null) {
       widget.onPick!(d.id, n.path);
+      return;
+    }
+    if (_isPad(n) && !_selecting) {
+      _quickAdd(d, n);
       return;
     }
     if (_selecting) {
@@ -189,7 +207,7 @@ class _ExplorerState extends State<Explorer> {
 
   /// The right button on a parameter or a node: all that can be made of it, or of the selection it is part of.
   Future<void> _menu(Device d, RemoteNode n, Offset at) async {
-    final param = n.type.isNotEmpty && _controllable(n);
+    final param = _isLeaf(n) && _controllable(n);
     if (param && !_picked.containsKey(_key(d.id, n.path))) {
       setState(() {
         _picked
@@ -220,6 +238,8 @@ class _ExplorerState extends State<Explorer> {
     if (!param) {
       head('ADD ALL ITS PARAMETERS');
       node();
+    } else if (_picked.length == 1 && _isPad(n)) {
+      item('Add as an XY pad', () => _quickAdd(d, n));
     } else if (_picked.length == 1) {
       item('Add to the page', () => _quickAdd(d, n));
       head('ADD AS');
@@ -275,6 +295,16 @@ class _ExplorerState extends State<Explorer> {
   void _quickAdd(Device d, RemoteNode n) {
     if (n.isContainer && !_controllable(n)) {
       _addNode(d, n);
+      return;
+    }
+    if (_isPad(n)) {
+      final id = app.addPad(d.id, '${n.path}#1', '${n.path}#2');
+      if (id != 0) {
+        K.bump();
+        _noted(n.name);
+      } else {
+        app.say('Nothing on the page can show this one');
+      }
       return;
     }
     final id = app.addParam(d.id, n.path);
@@ -409,7 +439,7 @@ class _ExplorerState extends State<Explorer> {
               rows.add(_note('Nothing in its namespace.'));
             }
             for (final e in entries) {
-              if (e.node.type.isNotEmpty && _controllable(e.node)) {
+              if (_isLeaf(e.node) && _controllable(e.node)) {
                 _visible.add((d.id, e.node.path));
               }
               rows.add(_nodeRow(d, e));
@@ -504,9 +534,11 @@ class _ExplorerState extends State<Explorer> {
                     size: 20,
                     color: K.dim,
                   ),
-                  suffixIcon: f.isEmpty
-                      ? null
-                      : IconButton(
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (f.isNotEmpty)
+                        IconButton(
                           icon: const Icon(
                             Icons.close_rounded,
                             size: 18,
@@ -514,6 +546,23 @@ class _ExplorerState extends State<Explorer> {
                           ),
                           onPressed: () => setState(_find.clear),
                         ),
+                      // a working widget on each row, as the OSCQuery view of pxs-qt has it
+                      if (widget.onPick == null)
+                        IconButton(
+                          tooltip: 'Show a widget on each parameter',
+                          icon: Icon(
+                            Icons.widgets_outlined,
+                            size: 20,
+                            color: app.prefs.explorerWidgets ? K.acc : K.dim,
+                          ),
+                          onPressed: () => setState(() {
+                            app.prefs.explorerWidgets =
+                                !app.prefs.explorerWidgets;
+                            app.setPrefs(app.prefs);
+                          }),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -744,85 +793,105 @@ class _ExplorerState extends State<Explorer> {
     final n = e.node;
     // A node with a type is a parameter, even when it has children too (a value and its enable switch, a color and
     // its r, g, b): it is tapped to be put on the page, and unfolded by its arrow.
-    final leaf = n.type.isNotEmpty;
+    final leaf = _isLeaf(n);
     final folder = n.isContainer;
     final ok = leaf ? _controllable(n) : true;
     final key = _key(d.id, n.path);
     final open = _find.text.isNotEmpty || app.explorerOpen.contains(key);
     final picked = _picked.containsKey(key);
-    final tag = leaf ? n.type : '';
+    final tag = leaf ? _tagName(n) : '';
     void toggle() => setState(
       () => open ? app.explorerOpen.remove(key) : app.explorerOpen.add(key),
     );
+    final inline =
+        leaf && ok && app.prefs.explorerWidgets && widget.onPick == null;
     Widget row = InkWell(
       onTap: leaf && ok ? () => _tapLeaf(d, n) : (folder ? toggle : null),
-      child: Container(
-        height: widget.dense ? 40 : 46,
-        padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
-        color: picked ? K.acc.withValues(alpha: 0.14) : null,
-        child: Row(
-          children: [
-            if (_selecting && leaf)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Icon(
-                  picked ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: 22,
-                  color: picked ? K.acc : (ok ? K.dim : K.dim2),
-                ),
-              )
-            else
-              SizedBox(
-                width: 22,
-                child: folder
-                    ? InkResponse(
-                        onTap: toggle,
-                        child: Icon(
-                          open
-                              ? Icons.keyboard_arrow_down_rounded
-                              : Icons.keyboard_arrow_right_rounded,
-                          size: 20,
-                          color: K.dim,
-                        ),
-                      )
-                    : null,
-              ),
-            Expanded(
-              child: Text(
-                n.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: K.label(
-                  size: 15,
-                  color: ok ? (leaf ? K.text : K.text) : K.dim2,
-                  weight: leaf ? FontWeight.w400 : FontWeight.w600,
-                ),
-              ),
-            ),
-            if (tag.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(_tagName(n), style: K.mono),
-              ),
-            if (!_selecting && (ok || folder) && widget.onPick == null)
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    leaf && ok
-                        ? Icons.add_circle_outline_rounded
-                        : Icons.library_add_outlined,
-                    size: 22,
-                    color: K.acc,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: widget.dense ? 40 : 46,
+            padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
+            color: picked ? K.acc.withValues(alpha: 0.14) : null,
+            child: Row(
+              children: [
+                if (_selecting && leaf)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      picked
+                          ? Icons.check_circle_rounded
+                          : Icons.circle_outlined,
+                      size: 22,
+                      color: picked ? K.acc : (ok ? K.dim : K.dim2),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: 22,
+                    child: folder
+                        ? InkResponse(
+                            onTap: toggle,
+                            child: Icon(
+                              open
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_right_rounded,
+                              size: 20,
+                              color: K.dim,
+                            ),
+                          )
+                        : null,
                   ),
-                  tooltip: leaf && ok ? 'Add to the page' : 'Add all of it',
-                  onPressed: () => _quickAdd(d, n),
+                Expanded(
+                  child: Text(
+                    n.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.label(
+                      size: 15,
+                      color: ok ? (leaf ? K.text : K.text) : K.dim2,
+                      weight: leaf ? FontWeight.w400 : FontWeight.w600,
+                    ),
+                  ),
                 ),
+                if (tag.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(_tagName(n), style: K.mono),
+                  ),
+                if (!_selecting && (ok || folder) && widget.onPick == null)
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        leaf && ok
+                            ? Icons.add_circle_outline_rounded
+                            : Icons.library_add_outlined,
+                        size: 22,
+                        color: K.acc,
+                      ),
+                      tooltip: leaf && ok ? 'Add to the page' : 'Add all of it',
+                      onPressed: () => _quickAdd(d, n),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (inline)
+            Padding(
+              // under the name, indented like it
+              padding: EdgeInsets.only(
+                left: 14.0 + e.depth * 16 + 22,
+                right: 12,
+                bottom: 6,
               ),
-          ],
-        ),
+              child: SizedBox(height: 34, child: _inline(d, n, wide: true)),
+            ),
+        ],
       ),
     );
     if (isComputer && widget.onPick == null && !_selecting && ok) {
@@ -881,6 +950,29 @@ class _ExplorerState extends State<Explorer> {
             );
     }
     return row;
+  }
+
+  /// The widget a parameter has on the page, working in its row: it sets and shows the value like the page does.
+  Widget _inline(Device d, RemoteNode n, {bool wide = false}) {
+    final c = app.inlineControl(d.id, n.path);
+    if (c == null) return const SizedBox.shrink();
+    return SizedBox(
+      width: wide ? double.infinity : 170,
+      height: 34,
+      child: ListenableBuilder(
+        listenable: app.engine.notifierOf(c.id),
+        builder: (context, _) => controlBody(
+          ControlBodyArgs(
+            c,
+            app.engine,
+            accentOf(c),
+            app.engine.numbers(c),
+            haptics: app.prefs.haptics,
+            narrow: true,
+          ),
+        ),
+      ),
+    );
   }
 
   String _tagName(RemoteNode n) {
