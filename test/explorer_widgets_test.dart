@@ -32,7 +32,7 @@ void main() {
     await tester.pump();
 
     Finder inline() => find.byWidgetPredicate(
-      (w) => w is SizedBox && w.width == 170 && w.height == 34,
+      (w) => w is SizedBox && w.height == 34 && w.width == double.infinity,
     );
     expect(inline(), findsNothing); // off by default
 

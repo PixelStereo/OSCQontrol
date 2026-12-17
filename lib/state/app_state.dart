@@ -34,6 +34,7 @@ class Prefs {
     this.inspectorAlways = true,
     this.physicsWidget = 'knob',
     this.explorerWidgets = false,
+    this.sidebarWidth = 340,
   }) : widgets =
            widgets ??
            {
@@ -52,6 +53,9 @@ class Prefs {
 
   /// The explorer shows a working widget on each parameter's row, as the OSCQuery view of pxs-qt does.
   bool explorerWidgets;
+
+  /// The width of the device explorer on a computer, dragged by its edge.
+  double sidebarWidth;
 
   /// The web page: its inspector is there in edit mode (else it opens from a tile), and what a physics setting becomes.
   bool inspectorAlways;
@@ -112,6 +116,7 @@ class Prefs {
     'inspectorAlways': inspectorAlways,
     'physicsWidget': physicsWidget,
     'explorerWidgets': explorerWidgets,
+    'sidebarWidth': sidebarWidth,
   };
 
   static Prefs fromJson(Json o) {
@@ -134,6 +139,7 @@ class Prefs {
     p.webPin = strOf(o['webPin']);
     p.fitPage = boolOf(o['fitPage'], false);
     p.explorerWidgets = boolOf(o['explorerWidgets'], false);
+    p.sidebarWidth = clampD(numOf(o['sidebarWidth'], 340), 260, 560);
     p.inspectorAlways = boolOf(o['inspectorAlways'], true);
     final pw = strOf(o['physicsWidget']);
     if (typeWidgets['float']!.contains(pw)) p.physicsWidget = pw;

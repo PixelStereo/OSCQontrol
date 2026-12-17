@@ -803,83 +803,95 @@ class _ExplorerState extends State<Explorer> {
     void toggle() => setState(
       () => open ? app.explorerOpen.remove(key) : app.explorerOpen.add(key),
     );
+    final inline =
+        leaf && ok && app.prefs.explorerWidgets && widget.onPick == null;
     Widget row = InkWell(
       onTap: leaf && ok ? () => _tapLeaf(d, n) : (folder ? toggle : null),
-      child: Container(
-        height: widget.dense ? 40 : 46,
-        padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
-        color: picked ? K.acc.withValues(alpha: 0.14) : null,
-        child: Row(
-          children: [
-            if (_selecting && leaf)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Icon(
-                  picked ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: 22,
-                  color: picked ? K.acc : (ok ? K.dim : K.dim2),
-                ),
-              )
-            else
-              SizedBox(
-                width: 22,
-                child: folder
-                    ? InkResponse(
-                        onTap: toggle,
-                        child: Icon(
-                          open
-                              ? Icons.keyboard_arrow_down_rounded
-                              : Icons.keyboard_arrow_right_rounded,
-                          size: 20,
-                          color: K.dim,
-                        ),
-                      )
-                    : null,
-              ),
-            Expanded(
-              child: Text(
-                n.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: K.label(
-                  size: 15,
-                  color: ok ? (leaf ? K.text : K.text) : K.dim2,
-                  weight: leaf ? FontWeight.w400 : FontWeight.w600,
-                ),
-              ),
-            ),
-            if (leaf &&
-                ok &&
-                app.prefs.explorerWidgets &&
-                widget.onPick == null)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: _inline(d, n),
-              ),
-            if (tag.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(_tagName(n), style: K.mono),
-              ),
-            if (!_selecting && (ok || folder) && widget.onPick == null)
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    leaf && ok
-                        ? Icons.add_circle_outline_rounded
-                        : Icons.library_add_outlined,
-                    size: 22,
-                    color: K.acc,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: widget.dense ? 40 : 46,
+            padding: EdgeInsets.only(left: 14.0 + e.depth * 16, right: 6),
+            color: picked ? K.acc.withValues(alpha: 0.14) : null,
+            child: Row(
+              children: [
+                if (_selecting && leaf)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(
+                      picked
+                          ? Icons.check_circle_rounded
+                          : Icons.circle_outlined,
+                      size: 22,
+                      color: picked ? K.acc : (ok ? K.dim : K.dim2),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: 22,
+                    child: folder
+                        ? InkResponse(
+                            onTap: toggle,
+                            child: Icon(
+                              open
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_right_rounded,
+                              size: 20,
+                              color: K.dim,
+                            ),
+                          )
+                        : null,
                   ),
-                  tooltip: leaf && ok ? 'Add to the page' : 'Add all of it',
-                  onPressed: () => _quickAdd(d, n),
+                Expanded(
+                  child: Text(
+                    n.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.label(
+                      size: 15,
+                      color: ok ? (leaf ? K.text : K.text) : K.dim2,
+                      weight: leaf ? FontWeight.w400 : FontWeight.w600,
+                    ),
+                  ),
                 ),
+                if (tag.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(_tagName(n), style: K.mono),
+                  ),
+                if (!_selecting && (ok || folder) && widget.onPick == null)
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        leaf && ok
+                            ? Icons.add_circle_outline_rounded
+                            : Icons.library_add_outlined,
+                        size: 22,
+                        color: K.acc,
+                      ),
+                      tooltip: leaf && ok ? 'Add to the page' : 'Add all of it',
+                      onPressed: () => _quickAdd(d, n),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (inline)
+            Padding(
+              // under the name, indented like it
+              padding: EdgeInsets.only(
+                left: 14.0 + e.depth * 16 + 22,
+                right: 12,
+                bottom: 6,
               ),
-          ],
-        ),
+              child: SizedBox(height: 34, child: _inline(d, n, wide: true)),
+            ),
+        ],
       ),
     );
     if (isComputer && widget.onPick == null && !_selecting && ok) {
@@ -941,11 +953,11 @@ class _ExplorerState extends State<Explorer> {
   }
 
   /// The widget a parameter has on the page, working in its row: it sets and shows the value like the page does.
-  Widget _inline(Device d, RemoteNode n) {
+  Widget _inline(Device d, RemoteNode n, {bool wide = false}) {
     final c = app.inlineControl(d.id, n.path);
     if (c == null) return const SizedBox.shrink();
     return SizedBox(
-      width: 170,
+      width: wide ? double.infinity : 170,
       height: 34,
       child: ListenableBuilder(
         listenable: app.engine.notifierOf(c.id),

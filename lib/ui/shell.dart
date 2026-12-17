@@ -177,7 +177,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           children: [
                             if (wide && _sidebar)
                               Container(
-                                width: 340,
+                                width: app.prefs.sidebarWidth,
                                 decoration: const BoxDecoration(
                                   color: K.panel,
                                   border: Border(
@@ -190,6 +190,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 child: SafeArea(
                                   right: false,
                                   child: Explorer(draggable: true, dense: true),
+                                ),
+                              ),
+                            // dragged to change the explorer's width (kept between launches)
+                            if (wide && _sidebar)
+                              MouseRegion(
+                                cursor: SystemMouseCursors.resizeColumn,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragUpdate: (d) {
+                                    app.prefs.sidebarWidth =
+                                        (app.prefs.sidebarWidth + d.delta.dx)
+                                            .clamp(260.0, 560.0);
+                                    app.setPrefs(app.prefs);
+                                  },
+                                  child: const SizedBox(width: 6),
                                 ),
                               ),
                             Expanded(
