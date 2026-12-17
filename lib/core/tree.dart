@@ -188,7 +188,9 @@ class RemoteNode {
     if (p == null) {
       // an address with no value is an action: a button, from its address alone (a plain OSC N, or an OSCQuery action)
       // (an OSCQuery action has no TYPE, only ACCESS 2: write-only)
-      if (kind == 'action' || type == 'N' || (type.isEmpty && access == 2)) {
+      if (kind == 'action' ||
+          type == 'N' ||
+          (type.isEmpty && access == 2 && children.isEmpty)) {
         return ParamInfo(
           path: path,
           label: _capitalised(name),

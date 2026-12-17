@@ -90,7 +90,8 @@ class _ExplorerState extends State<Explorer> {
   }
 
   /// A row a parameter or an action is: it is put on the page, and a folder unfolds.
-  bool _isLeaf(RemoteNode n) => n.type.isNotEmpty || n.kind == 'action';
+  bool _isLeaf(RemoteNode n) =>
+      n.type.isNotEmpty || (!n.isContainer && n.toParamInfo() != null);
 
   /// Two numbers sent in one message (position: ff): one XY pad, not two controls.
   bool _isPad(RemoteNode n) =>
