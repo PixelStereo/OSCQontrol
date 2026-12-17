@@ -571,24 +571,6 @@ class DeviceManager extends ChangeNotifier {
       if (c == null) return false;
       final base = RemoteNode.basePath(path);
       final n = d.tree.find(base);
-      // An action with no TYPE (Millumin's launchNextColumn): pxs-flutter's client does not send a node with no TYPE, so
-      // the message is sent here, as OSC with no argument
-      if (n != null &&
-          n.type.isEmpty &&
-          n.access & 2 != 0 &&
-          n.children.isEmpty) {
-        final addr = c.address;
-        if (c.state != PxsClientState.ready || addr == null || c.oscPort == 0) {
-          return false;
-        }
-        return PxsUdpSender.shared.sendMessage(
-          n.path,
-          '',
-          const [],
-          addr,
-          c.oscPort,
-        );
-      }
       var out = values;
       if (n != null && n.isMulti) {
         final whole = _whole(d, n, RemoteNode.argOf(path), values);
