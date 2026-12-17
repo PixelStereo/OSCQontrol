@@ -12,7 +12,9 @@ import '../state/devices.dart';
 import 'desktop.dart';
 import 'dialogs.dart';
 import 'scope.dart';
+import 'controls/sliders.dart';
 import 'theme.dart';
+import 'tile.dart';
 
 /// What is dragged from the explorer to the page.
 class DropPayload {
@@ -532,9 +534,11 @@ class _ExplorerState extends State<Explorer> {
                     size: 20,
                     color: K.dim,
                   ),
-                  suffixIcon: f.isEmpty
-                      ? null
-                      : IconButton(
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (f.isNotEmpty)
+                        IconButton(
                           icon: const Icon(
                             Icons.close_rounded,
                             size: 18,
@@ -542,6 +546,23 @@ class _ExplorerState extends State<Explorer> {
                           ),
                           onPressed: () => setState(_find.clear),
                         ),
+                      // a working widget on each row, as the OSCQuery view of pxs-qt has it
+                      if (widget.onPick == null)
+                        IconButton(
+                          tooltip: 'Show a widget on each parameter',
+                          icon: Icon(
+                            Icons.widgets_outlined,
+                            size: 20,
+                            color: app.prefs.explorerWidgets ? K.acc : K.dim,
+                          ),
+                          onPressed: () => setState(() {
+                            app.prefs.explorerWidgets =
+                                !app.prefs.explorerWidgets;
+                            app.setPrefs(app.prefs);
+                          }),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -827,6 +848,14 @@ class _ExplorerState extends State<Explorer> {
                 ),
               ),
             ),
+            if (leaf &&
+                ok &&
+                app.prefs.explorerWidgets &&
+                widget.onPick == null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _inline(d, n),
+              ),
             if (tag.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
@@ -909,6 +938,29 @@ class _ExplorerState extends State<Explorer> {
             );
     }
     return row;
+  }
+
+  /// The widget a parameter has on the page, working in its row: it sets and shows the value like the page does.
+  Widget _inline(Device d, RemoteNode n) {
+    final c = app.inlineControl(d.id, n.path);
+    if (c == null) return const SizedBox.shrink();
+    return SizedBox(
+      width: 170,
+      height: 34,
+      child: ListenableBuilder(
+        listenable: app.engine.notifierOf(c.id),
+        builder: (context, _) => controlBody(
+          ControlBodyArgs(
+            c,
+            app.engine,
+            accentOf(c),
+            app.engine.numbers(c),
+            haptics: app.prefs.haptics,
+            narrow: true,
+          ),
+        ),
+      ),
+    );
   }
 
   String _tagName(RemoteNode n) {
