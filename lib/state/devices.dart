@@ -579,6 +579,10 @@ class DeviceManager extends ChangeNotifier {
       } else if (base != path) {
         return false;
       }
+      // OSCQuery actions take no arguments. A typed OSC Nil still needs its value.
+      if (n?.kind == 'action' && out.length == 1 && out.first == null) {
+        out = const [];
+      }
       final ok = c.write(base, out);
       if (ok) {
         if (n != null && n.isMulti) d.written[base] = out;
