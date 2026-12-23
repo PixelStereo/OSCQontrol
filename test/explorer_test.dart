@@ -7,10 +7,15 @@ import 'package:oscqontrol/state/devices.dart';
 import 'package:oscqontrol/ui/explorer.dart';
 import 'package:oscqontrol/ui/scope.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsUdpSender;
 
 import '../tool/fake_device.dart';
 
 void main() {
+  // The shared socket is asked for under the simulated clock of a test: that
+  // wait never ends in the next one, so each test asks for its own.
+  tearDown(PxsUdpSender.shared.close);
+
   testWidgets('the explorer shows a device and puts a parameter on the page', (
     tester,
   ) async {
