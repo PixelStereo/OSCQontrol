@@ -88,6 +88,37 @@ void main() {
     await until(() => (app.engine.numbers(c).first - 0.1).abs() < 1e-6);
   });
 
+  test('a device that comes back is heard again', () async {
+    final c = app.store.byId(app.addParam(dev, '/master/level'))!;
+    final port = server.httpPort;
+    await server.stop();
+    server = buildFakeDevice();
+    await server.start(httpPort: port);
+    app.devices.open(dev);
+    await until(() => app.devices.device(dev)!.ready);
+    server.set('/master/level', [0.1]);
+    await until(() => (app.engine.numbers(c).first - 0.1).abs() < 1e-6);
+  });
+
+  test('a device absent at first is heard once it is there', () async {
+    app.addParam(dev, '/master/level');
+    final doc = app.toDocument();
+    final port = server.httpPort;
+    await server.stop();
+    final app2 = AppState();
+    addTearDown(app2.devices.shutdown);
+    expect(app2.loadDocument(doc), isNull);
+    final d = app2.devices.devices.single;
+    await until(() => d.state == DeviceState.failed);
+    server = buildFakeDevice();
+    await server.start(httpPort: port);
+    app2.devices.open(d.id);
+    await until(() => d.ready);
+    server.set('/master/level', [0.1]);
+    final c = app2.store.controls.single;
+    await until(() => (app2.engine.numbers(c).first - 0.1).abs() < 1e-6);
+  });
+
   test('a macro sends to all its targets', () async {
     final id = app.addMacro([
       (dev, '/layer/1/opacity'),

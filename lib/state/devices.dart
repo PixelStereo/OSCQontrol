@@ -383,6 +383,8 @@ class DeviceManager extends ChangeNotifier {
     d.client = c;
     notifyListeners();
     unawaited(c.open(d.host, d.port));
+    // a new client hears nothing, and opening it forgets what it was asked before: asked after
+    d.heard.keys.forEach(c.listen);
   }
 
   void _pushed(Device d, String path) {
