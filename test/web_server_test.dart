@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oscqontrol/core/control.dart';
 import 'package:oscqontrol/net/web_server.dart';
 import 'package:oscqontrol/state/app_state.dart';
 import 'package:oscqontrol/state/devices.dart';
@@ -104,6 +105,62 @@ void main() {
     expect(v, closeTo(0.75, 0.01));
 
     ws.add(jsonEncode({'t': 'rel', 'id': slider['id']}));
+  });
+
+  Future<void> until(bool Function() ok) async {
+    final end = DateTime.now().add(const Duration(seconds: 3));
+    while (!ok()) {
+      if (DateTime.now().isAfter(end)) fail('timed out');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  test('a button held by a page that goes is let go', () async {
+    final button = Control(kind: ControlKind.button, name: 'Flash');
+    app.store.add(button, page: app.pageId);
+    app.store.changed();
+    expect(await web.start(port: 0), isTrue);
+    final (one, m1) = await connect('');
+    final (two, m2) = await connect('');
+    await Future.wait([m1.first, m2.first]);
+    final down = jsonEncode({'t': 'set', 'id': '${button.id}', 'v': 1});
+    one.add(down);
+    two.add(down);
+    await until(() => app.engine.isPressed(button.id));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await one.close();
+    await until(() => web.clientCount == 1);
+    expect(app.engine.isPressed(button.id), isTrue, reason: 'the other holds');
+    await two.close();
+    await until(() => !app.engine.isPressed(button.id));
+  });
+
+  test('past the budget, the last word on a control is still taken', () async {
+    final fader = Control(name: 'Level')..widget = 'fader';
+    final button = Control(kind: ControlKind.button, name: 'Flash');
+    app.store.add(fader, page: app.pageId);
+    app.store.add(button, page: app.pageId);
+    app.store.changed();
+    expect(await web.start(port: 0), isTrue);
+    final (ws, messages) = await connect('');
+    addTearDown(ws.close);
+    await messages.first;
+    void say(Object o) => ws.add(jsonEncode(o));
+    say({'t': 'set', 'id': '${button.id}', 'v': 1});
+    // what a phone kept while the network was away, all at once
+    for (var i = 0; i < 600; i++) {
+      say({'t': 'set', 'id': '${fader.id}', 'v': i / 1000});
+    }
+    say({'t': 'set', 'id': '${fader.id}', 'v': 0.9});
+    say({'t': 'rel', 'id': '${fader.id}'});
+    say({'t': 'set', 'id': '${button.id}', 'v': 0});
+    say({'t': 'rel', 'id': '${button.id}'});
+    await until(
+      () =>
+          (app.engine.raw(fader).first - 0.9).abs() < 1e-6 &&
+          !app.engine.isPressed(button.id) &&
+          !app.engine.isPressed(fader.id),
+    );
   });
 
   test(

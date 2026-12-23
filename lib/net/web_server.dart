@@ -18,6 +18,7 @@
 //   client -> {"t":"set","id":..,"v":n} {"t":"point","id":..,"xy":[x,y]} {"t":"points"|"multi"|"adsr","id":..,"v":[..]} {"t":"color","id":..,"rgb":[..]} {"t":"text","id":..,"v":".."}
 //             {"t":"rel","id":..,"i":ball}   {"t":"reset","id":..}   {"t":"showPage","id":..}   {"t":"undo"} {"t":"redo"}
 //             {"t":"layout","items":{"<id>":{"x","y","w","h"}}}   {"t":"remove","id":..|"ids":[..]}   {"t":"copy"|"cut","ids":[..]} {"t":"paste","page":..}
+//             {"t":"hb","ids":["..",".."]}   every second, the controls a hand holds
 //             {"t":"edit","id":..,"props":{…}}   {"t":"physicsWidget","id":..,"key":..}   {"t":"watch","id":..}   {"t":"drop","data":..}
 //   front page -> {"t":"hello"} then what web_shell.dart takes
 import 'dart:async';
@@ -150,6 +151,9 @@ class _Client {
   double budget = 300; // messages it may still send: 300 a second
   final Map<int, int> held =
       {}; // control id -> when it was last moved by this hand (ms)
+  final Set<int> pressed = {}; // the buttons it holds down
+  final Map<String, Map<Object?, Object?>> late =
+      {}; // past the budget: the last word on each control, taken as soon as it allows
   bool local = false; // it is on this computer
   bool shell = false; // a front page: told of the devices, not of the controls
   bool locked = false; // a front page that may not manage: told nothing
@@ -433,6 +437,7 @@ class WebServer extends ChangeNotifier {
       }
     }
     final socket = await WebSocketTransformer.upgrade(r);
+    socket.pingInterval = const Duration(seconds: 5); // a phone that is gone does not say so
     final client = _Client(socket, null)..local = local;
     _clients.add(client);
     notifyListeners();
@@ -542,6 +547,10 @@ class WebServer extends ChangeNotifier {
     final trees = <int, String?>{}; // written once, for every front page
     for (final c in _clients.toList()) {
       c.budget = (c.budget + 15).clamp(0, 300).toDouble();
+      while (c.late.isNotEmpty && c.budget >= 1) {
+        c.budget--;
+        _take(c, c.late.remove(c.late.keys.first)!);
+      }
       // the hand is gone without a word (a lost connection): the control is let go
       for (final id in c.held.keys.toList()) {
         if (now - c.held[id]! > 4000) {
@@ -582,7 +591,19 @@ class WebServer extends ChangeNotifier {
       if (k != null) app.engine.end(k);
     }
     c.held.clear();
+    for (final id in c.pressed) {
+      // unless another page holds it too
+      final k = app.store.byId(id);
+      if (k != null && !_clients.any((x) => x.pressed.contains(id))) {
+        app.engine.press(k, false);
+      }
+    }
+    c.pressed.clear();
   }
+
+  static const _values = {
+    'set', 'point', 'points', 'multi', 'adsr', 'color', 'text', //
+  };
 
   List<double> _numbers(Object? v, int max) => [
     if (v is List)
@@ -591,7 +612,6 @@ class WebServer extends ChangeNotifier {
   ];
 
   void _onMessage(_Client c, String data) {
-    if (--c.budget < 0) return; // faster than any hand: dropped
     final Object? decoded;
     try {
       decoded = jsonDecode(data);
@@ -599,7 +619,21 @@ class WebServer extends ChangeNotifier {
       return;
     }
     if (decoded is! Map) return;
-    final o = decoded;
+    if (c.budget < 1) {
+      // faster than any hand, or a network that gives at once what it had kept: a control ends where the hand left it and is
+      // let go, what is in between is dropped
+      final t = decoded['t'];
+      if (t != 'rel' && !_values.contains(t)) return;
+      final key = '${decoded['id']}/$t/${decoded['i'] ?? decoded['h']}';
+      c.late.remove(key); // the order is that of the last ones
+      if (c.late.length < 256) c.late[key] = decoded;
+      return;
+    }
+    c.budget--;
+    _take(c, decoded);
+  }
+
+  void _take(_Client c, Map<Object?, Object?> o) {
     final type = o['t'];
     int idOf(Object? v) => v is String ? int.tryParse(v) ?? 0 : 0;
     final id = idOf(o['id']);
@@ -665,8 +699,12 @@ class WebServer extends ChangeNotifier {
       case 'hb':
         // the page still holds what it holds: a hand that rests on a control sends nothing else
         final now = DateTime.now().millisecondsSinceEpoch;
-        for (final held in c.held.keys.toList()) {
-          c.held[held] = now;
+        final ids = o['ids'];
+        if (ids is List) {
+          for (final x in ids.take(64)) {
+            final i = idOf(x);
+            if (c.held.containsKey(i)) c.held[i] = now;
+          }
         }
       case 'undo':
         app.undo();
@@ -751,7 +789,9 @@ class WebServer extends ChangeNotifier {
   void _set(_Client c, Control k, List<double> nums) {
     switch (k.kind) {
       case ControlKind.button:
-        app.engine.press(k, nums.first > 0.5);
+        final down = nums.first > 0.5;
+        down ? c.pressed.add(k.id) : c.pressed.remove(k.id);
+        app.engine.press(k, down);
       case ControlKind.toggle || ControlKind.choice:
         app.engine.set(k, nums.first);
       default:
