@@ -86,7 +86,7 @@ body.locked #float #sbtoggle { display:none; }
   const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const say = t => { $('#status').textContent = t || ''; clearTimeout(statusTimer); if (t) statusTimer = setTimeout(() => { $('#status').textContent = ''; }, 6000); };
 
-  const pinKey = 'nyxmap-pin'; // the controls page's own key
+  const pinKey = 'pxs-pin'; // the controls page's own key
   let needPin = false, failures = 0, framed = false;
   const stored = () => { try { return sessionStorage.getItem(pinKey) || ''; } catch (_) { return ''; } };
   const showControls = () => { if (!framed) { framed = true; $('#frame').src = '/control'; } };
