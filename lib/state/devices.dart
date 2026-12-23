@@ -85,6 +85,15 @@ class Device {
     return _view!;
   }
 
+  /// Closes its client and frees the native tree, which can no longer be read: [tree] is [local] until a new client comes.
+  void dropClient() {
+    final c = client;
+    client = null;
+    _view = null;
+    _viewOf = null;
+    c?.dispose();
+  }
+
   DeviceState get state {
     if (kind == DeviceKind.osc) {
       return address != null ? DeviceState.ready : DeviceState.connecting;
@@ -287,7 +296,7 @@ class DeviceManager extends ChangeNotifier {
           d,
     ];
     for (final d in gone) {
-      d.client?.close();
+      d.dropClient();
       devices.remove(d);
     }
     if (gone.isNotEmpty) notifyListeners();
@@ -361,7 +370,7 @@ class DeviceManager extends ChangeNotifier {
   void open(int id) {
     final d = device(id);
     if (d == null || d.kind != DeviceKind.query) return;
-    d.client?.close();
+    d.dropClient();
     final c = PxsOscQueryClient(
       onReady: () {
         d.treeRevision++;
@@ -474,7 +483,7 @@ class DeviceManager extends ChangeNotifier {
   bool remove(int id) {
     final d = device(id);
     if (d == null || (referenced?.call(id) ?? false)) return false;
-    d.client?.close();
+    d.dropClient();
     devices.remove(d);
     notifyListeners();
     return true;
@@ -704,7 +713,7 @@ class DeviceManager extends ChangeNotifier {
     _retry.cancel();
     await _discovery.stop();
     for (final d in devices) {
-      d.client?.close();
+      d.dropClient();
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:oscqontrol/core/control.dart';
 import 'package:oscqontrol/core/filters.dart';
 import 'package:oscqontrol/state/app_state.dart';
 import 'package:oscqontrol/state/devices.dart';
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsOscQueryClient;
 
 import '../tool/fake_device.dart';
 
@@ -117,6 +119,68 @@ void main() {
     server.set('/master/level', [0.1]);
     final c = app2.store.controls.single;
     await until(() => (app2.engine.numbers(c).first - 0.1).abs() < 1e-6);
+  });
+
+  // a freed tree refuses to be read: that is how it is known to be
+  void expectFreed(PxsOscQueryClient c) =>
+      expect(() => c.tree.signature(), throwsStateError);
+
+  // what still holds the device reads that there is nothing any more
+  void expectEmpty(Device d) {
+    expect(d.state, DeviceState.idle);
+    expect(d.tree.root.children, isEmpty);
+    expect(d.tree.leaves(), isEmpty);
+  }
+
+  test('opening again frees the client it replaces', () async {
+    final d = app.devices.device(dev)!;
+    // the first is ready, the second is stopped while it connects
+    final first = d.client!;
+    app.devices.open(dev);
+    final second = d.client!;
+    app.devices.open(dev);
+    expectFreed(first);
+    expectFreed(second);
+    await until(() => d.ready);
+    expect(d.tree.find('/clock/range'), isNotNull);
+  });
+
+  test('a device removed frees its client', () async {
+    final d = app.devices.device(dev)!;
+    var told = 0;
+    // removed as soon as it is read, while it is asked for its ranges: they come too late to be told
+    app.devices.onTree = (_) {
+      told++;
+      scheduleMicrotask(() => app.devices.remove(dev));
+    };
+    app.devices.open(dev);
+    final old = d.client!;
+    await until(() => told > 0);
+    expect(app.devices.devices, isEmpty);
+    expectFreed(old);
+    expectEmpty(d);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(told, 1);
+  });
+
+  test('a device that went away frees its client', () async {
+    final d = app.devices.device(dev)!;
+    await server.stop();
+    app.devices.open(dev);
+    final old = d.client!;
+    await until(() => d.state == DeviceState.failed);
+    app.devices.pruneDevices();
+    expect(app.devices.devices, isEmpty);
+    expectFreed(old);
+    expectEmpty(d);
+  });
+
+  test('shutting down frees every client, once', () async {
+    final d = app.devices.device(dev)!, old = d.client!;
+    await app.devices.shutdown();
+    expectFreed(old);
+    expectEmpty(d);
+    await app.devices.shutdown();
   });
 
   test('a macro sends to all its targets', () async {
