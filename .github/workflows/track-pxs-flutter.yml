@@ -18,16 +18,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
           persist-credentials: false
-      - name: Verify the changed pin against upstream main and CI
+      # Not that pxs-flutter's own CI has passed: it waits for a macOS machine, and this repository's CI tests the pinned version.
+      - name: The pin is on pxs-flutter's main, with the pxs-core it holds
         env:
           # pxs-flutter is public: reading it needs no app token
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
-          previous=$(git show "$BASE_SHA:pubspec.lock" | awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }')
           pin=$(awk '/^  pxs_flutter:$/ { found=1; next } found && /^  [^ ]/ { exit } found && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
           [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
           upstream=repos/PixelStereo/pxs-flutter
@@ -38,13 +36,11 @@ jobs:
             echo "::error::pxs-core is pinned at $core, but pxs-flutter $pin holds $submodule"
             exit 1
           fi
-          if [[ "$pin" == "$previous" ]]; then exit 0; fi
           status=$(gh api "$upstream/compare/$pin...main" --jq .status)
-          [[ "$status" == ahead || "$status" == identical ]]
-          verified=$(gh api "$upstream/actions/workflows/ci.yml/runs" -X GET \
-            -f branch=main -f event=push -f status=success -f head_sha="$pin" -F per_page=1 \
-            --jq '.workflow_runs[0].head_sha // empty')
-          [[ "$verified" == "$pin" ]]
+          if [[ "$status" != ahead && "$status" != identical ]]; then
+            echo "::error::pxs-flutter $pin is not on its main ($status)"
+            exit 1
+          fi
 
   propose-update:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

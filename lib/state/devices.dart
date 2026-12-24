@@ -7,11 +7,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:pxs_flutter/pxs_flutter.dart'
     show
-        OscMessage,
         PxsClientState,
         PxsDiscovery,
         PxsFoundService,
         PxsOscQueryClient,
+        PxsRemoteTree,
         PxsUdpSender,
         pxsResolveHost;
 
@@ -604,15 +604,9 @@ class DeviceManager extends ChangeNotifier {
     final n = d.local.find(path);
     final addr = d.address;
     if (n == null || addr == null) return false;
-    final m = PxsOscQueryClient.message(n.type, values);
-    if (m == null) return false;
-    final ok = PxsUdpSender.shared.sendMessage(
-      n.path,
-      m.types,
-      m.args,
-      addr,
-      d.port,
-    );
+    final packet = PxsRemoteTree.packetOf(n.path, n.type, values);
+    if (packet == null) return false;
+    final ok = PxsUdpSender.shared.send(packet, addr, d.port);
     if (n.type != 'N') d.local.setValue(path, values);
     onValue?.call(scope, path);
     return ok;
@@ -715,11 +709,5 @@ class DeviceManager extends ChangeNotifier {
     for (final d in devices) {
       d.dropClient();
     }
-  }
-
-  OscMessage? debugMessage(int scope, String path, List<dynamic> values) {
-    final n = node(scope, path);
-    final m = n == null ? null : PxsOscQueryClient.message(n.type, values);
-    return n == null || m == null ? null : OscMessage(n.path, m.types, m.args);
   }
 }
