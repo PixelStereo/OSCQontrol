@@ -5,7 +5,7 @@ import '../core/control.dart';
 import '../core/mapping.dart';
 import '../state/app_state.dart';
 import 'controls/discrete.dart';
-import 'controls/multi.dart';
+import 'controls/played.dart';
 import 'controls/sliders.dart';
 import 'scope.dart';
 import 'theme.dart';
@@ -26,15 +26,8 @@ Widget controlBody(ControlBodyArgs a) {
           return Readout(args: a);
         case 'graph':
           return GraphView(args: a);
-        case 'knob':
-          return Knob(args: a);
-        case 'number':
-          return NumberStepper(args: a);
-        case 'slim':
-        case 'vslim':
-          return SlimFader(args: a, vertical: w == 'vslim');
         default:
-          return SlabFader(args: a, vertical: w == 'vfader');
+          return PlayedControl(args: a);
       }
     case ControlKind.toggle:
       return w == 'led' ? LedLamp(args: a) : SwitchTile(args: a);
@@ -53,13 +46,10 @@ Widget controlBody(ControlBodyArgs a) {
     case ControlKind.color:
       return ColorTile(args: a);
     case ControlKind.pad:
-      return XyPad(args: a);
     case ControlKind.points:
-      return PointsPad(args: a);
     case ControlKind.multi:
-      return MultiSlider(args: a, horizontal: w == 'hmulti');
     case ControlKind.adsr:
-      return AdsrEditor(args: a);
+      return PlayedControl(args: a);
     case ControlKind.group:
       return const SizedBox.shrink();
   }
@@ -305,7 +295,7 @@ class _Face extends StatelessWidget {
               Expanded(
                 child: IgnorePointer(
                   ignoring: editing || viewOnly,
-                  child: body,
+                  child: ExcludeFocus(excluding: editing, child: body),
                 ),
               ),
             ],
