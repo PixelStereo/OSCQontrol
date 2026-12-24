@@ -28,9 +28,13 @@ double fromPos(Control c, double p) {
 String fmtValue(Control c, double v) => fmtNumber(v, c.step, c.unit);
 
 String fmtNumber(double v, double step, [String unit = '']) {
+  return v.toStringAsFixed(stepDecimals(step)) + unit;
+}
+
+/// The decimals a value needs to be written on its step.
+int stepDecimals(double step) {
   final st = step <= 0 ? 0.01 : step;
-  final d = st >= 1 ? 0 : math.min(4, (-math.log(st) / math.ln10).ceil());
-  return v.toStringAsFixed(d) + unit;
+  return st >= 1 ? 0 : math.min(4, (-math.log(st) / math.ln10).ceil());
 }
 
 /// A number with a few decimals at most, for the inspector.

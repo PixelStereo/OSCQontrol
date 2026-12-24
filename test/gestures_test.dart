@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oscqontrol/core/control.dart';
 import 'package:oscqontrol/state/app_state.dart';
 import 'package:oscqontrol/ui/scope.dart';
 import 'package:oscqontrol/ui/tile.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsUiView;
 
 Future<(AppState, Control)> show(
   WidgetTester tester,
@@ -183,6 +185,149 @@ void main() {
     await tester.pump();
     await g.up();
     expect(tester.takeException(), isNull);
+  });
+
+  Future<void> doubleTap(WidgetTester tester, Offset at) async {
+    for (var i = 0; i < 2; i++) {
+      final g = await tester.startGesture(at);
+      await tester.pump(const Duration(milliseconds: 40));
+      await g.up(timeStamp: Duration(milliseconds: 40 + 100 * i));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  testWidgets('a double tap puts a control back to its default', (
+    tester,
+  ) async {
+    for (final w in ['fader', 'vfader', 'slim', 'vslim', 'knob']) {
+      final (app, c) = await show(
+        tester,
+        Control(name: w)
+          ..widget = w
+          ..def = 0.25
+          ..value = 0.8,
+      );
+      final box = tester.getRect(find.byType(PxsUiView));
+      await doubleTap(
+        tester,
+        box.center + const Offset(0, 24),
+      ); // beside a knob's number
+      expect(app.engine.raw(c).first, 0.25, reason: w);
+      expect(app.engine.isPressed(c.id), isFalse, reason: w);
+    }
+    final (app, knob) = await show(
+      tester,
+      Control(name: 'On its number')
+        ..widget = 'knob'
+        ..def = 0.25
+        ..value = 0.8,
+    );
+    await doubleTap(tester, tester.getCenter(find.byType(PxsUiView)));
+    expect(app.engine.raw(knob).first, 0.25);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('a value that comes in does not pull a fader from the hand', (
+    tester,
+  ) async {
+    final (app, c) = await show(tester, Control(name: 'L')..widget = 'fader');
+    final box = tester.getRect(find.byType(PxsUiView));
+    final g = await tester.startGesture(box.center);
+    await tester.pump();
+    final ui = tester.widget<PxsUiView>(find.byType(PxsUiView)).controller;
+    final hand = ui.values(1).first;
+    c.value = 0.1;
+    app.engine.bump(c.id);
+    await tester.pump();
+    expect(ui.values(1).first, hand);
+    await g.up();
+    c.value = 0.1;
+    app.engine.bump(c.id);
+    await tester.pump();
+    expect(ui.values(1).first, 0.1);
+  });
+
+  testWidgets(
+    'a control with a physics is drawn where it is, not under the hand',
+    (tester) async {
+      for (final (kind, w) in [
+        (ControlKind.slider, 'fader'),
+        (ControlKind.pad, ''),
+        (ControlKind.points, ''),
+        (ControlKind.multi, ''),
+      ]) {
+        final c = Control(kind: kind, name: 'Slow')
+          ..widget = w
+          ..count = 2
+          ..points = [
+            [0.1, 0.1],
+            [0.2, 0.2],
+          ]
+          ..multi = [0, 0];
+        c.physics.mode = 2;
+        final (app, _) = await show(tester, c, w: 300, h: 300);
+        final box = tester.getRect(find.byType(PxsUiView));
+        final g = await tester.startGesture(
+          box.topRight + const Offset(-14, 14),
+        );
+        await tester.pump();
+        final ui = tester.widget<PxsUiView>(find.byType(PxsUiView)).controller;
+        expect(ui.values(1), app.engine.numbers(c), reason: '$kind');
+        expect(
+          ui.values(1).reduce((a, b) => a > b ? a : b),
+          lessThan(0.6),
+          reason: '$kind',
+        );
+        await g.up();
+        await tester.pumpWidget(const SizedBox());
+        expect(tester.takeException(), isNull, reason: '$kind');
+      }
+    },
+  );
+
+  testWidgets('the wheel over a fader scrolls the page, and leaves it alone', (
+    tester,
+  ) async {
+    final app = AppState();
+    addTearDown(app.dispose);
+    final c = Control(name: 'L')
+      ..widget = 'fader'
+      ..value = 0.5;
+    app.store.add(c);
+    await tester.pumpWidget(
+      AppScope(
+        app: app,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                SizedBox(
+                  height: 200,
+                  child: ControlTile(
+                    control: c,
+                    editing: false,
+                    selected: false,
+                  ),
+                ),
+                const SizedBox(height: 2000),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.byType(PxsUiView)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+    await tester.pump();
+    expect(app.engine.raw(c).first, 0.5);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      50,
+    );
   });
 
   testWidgets('every widget of every kind draws without an error', (
