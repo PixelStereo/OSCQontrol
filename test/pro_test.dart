@@ -186,6 +186,7 @@ void main() {
       await pro.load();
       await pro.buy();
       await Future<void>.delayed(Duration.zero);
+      await pro.kept;
       final app = AppState(pro: pro);
       app.store.addPage('Page');
       app.pageId = app.pages.first.id;
@@ -204,4 +205,23 @@ void main() {
       expect(AppState(pro: again).store.widgetLimit, isNull);
     },
   );
+
+  test('a purchase is never half written', () async {
+    final file = File('${dir.path}/pro.json');
+    await file.writeAsString('{"pro":true}');
+    final seen = <String>{};
+    final pro = ProState(FakeStore(), file: file);
+    await pro.buy();
+    await Future<void>.delayed(Duration.zero);
+    var writing = true;
+    final written = pro.kept.whenComplete(() => writing = false);
+    while (writing) {
+      seen.add(file.readAsStringSync());
+      await Future<void>.delayed(Duration.zero);
+    }
+    await written;
+    seen.add(file.readAsStringSync());
+    expect(seen, {'{"pro":true}'});
+    expect(File('${file.path}.tmp').existsSync(), isFalse);
+  });
 }
