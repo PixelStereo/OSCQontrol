@@ -184,9 +184,23 @@ class ProState extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _keep(Map<String, Object> o) async {
+  Future<void> _kept = Future.value();
+
+  /// Done once what was bought is on the disk.
+  @visibleForTesting
+  Future<void> get kept => _kept;
+
+  /// One after the other: each writes the same file.
+  Future<void> _keep(Map<String, Object> o) =>
+      _kept = _kept.then((_) => _write(o));
+
+  /// Written beside, then renamed: an app stopped halfway does not lose the purchase.
+  Future<void> _write(Map<String, Object> o) async {
     try {
-      await (await _cache()).writeAsString(jsonEncode(o), flush: true);
+      final f = await _cache();
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode(o), flush: true);
+      await tmp.rename(f.path);
     } on Object catch (e) {
       debugPrint('OSCQontrol: could not keep the purchase: $e');
     }
