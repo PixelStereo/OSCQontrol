@@ -81,13 +81,7 @@ jobs:
       - name: Install Flutter packages
         run: flutter pub get
 
-      # un test qui échoue est signalé mais ne bloque pas l'envoi : « Flutter builds » est le garde-fou
-      - name: Analyze and test
-        continue-on-error: true
-        run: |
-          flutter analyze --no-fatal-infos
-          flutter test
-
+      # Analyse et tests : « Flutter builds » les fait sur le même commit, avec la bibliothèque de pxs-core
       - name: Set up code signing
         run: |
           keychain initialize
