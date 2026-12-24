@@ -694,8 +694,8 @@ class AppState extends ChangeNotifier {
     store.checkpoint();
     if (c.kind == ControlKind.slider && c.ownRange) {
       t
-        ..outMin = t.outMin
-        ..outMax = t.outMax;
+        ..outMin = c.min
+        ..outMax = c.max;
     }
     c
       ..targets = [t]
