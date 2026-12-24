@@ -594,8 +594,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: fde8cbb9db59b62186f320530d44567f5510ad1e
-      resolved-ref: fde8cbb9db59b62186f320530d44567f5510ad1e
+      ref: fe65f0775ea128fa26f38f68e7ef6a723993b60d
+      resolved-ref: fe65f0775ea128fa26f38f68e7ef6a723993b60d
       url: "https://github.com/PixelStereo/pxs-flutter.git"
     source: git
     version: "0.4.0"
