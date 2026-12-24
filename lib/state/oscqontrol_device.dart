@@ -124,7 +124,7 @@ class OSCQontrolDevice {
     for (final c in app.store.controls) {
       if (_exposed(c)) {
         b.write(
-          '${c.id}:${c.group}:${c.key}:${c.kind.name}:${c.choices.join(',')}:${c.min}:${c.max};',
+          '${c.id}:${c.group}:${c.key}:${c.kind.name}:${c.choices.join(',')}:${c.min}:${c.max}:${c.def}:${c.readOnly || c.signal}:${c.name};',
         );
       }
     }
@@ -317,6 +317,7 @@ class OSCQontrolDevice {
           path,
           's',
           description: c.name,
+          access: access,
           vals: List.of(c.choices),
           get: () {
             final x = now();
@@ -366,6 +367,7 @@ class OSCQontrolDevice {
           path,
           'ff',
           description: c.name,
+          access: access,
           min: [c.min, c.min],
           max: [c.max, c.max],
           defaults: [c.def, c.def],

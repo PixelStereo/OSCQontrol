@@ -694,8 +694,8 @@ class AppState extends ChangeNotifier {
     store.checkpoint();
     if (c.kind == ControlKind.slider && c.ownRange) {
       t
-        ..outMin = t.outMin
-        ..outMax = t.outMax;
+        ..outMin = c.min
+        ..outMax = c.max;
     }
     c
       ..targets = [t]
@@ -1107,7 +1107,8 @@ class AppState extends ChangeNotifier {
       if (await f.exists()) {
         final o = mapOf(jsonDecode(await f.readAsString()));
         prefs = Prefs.fromJson(mapOf(o['prefs']));
-        loadDocument(o);
+        final error = loadDocument(o);
+        if (error != null) throw FormatException(error);
         for (final v in listOf(o['knownDevices'])) {
           final d = mapOf(v);
           final id = devices.adopt(d);
@@ -1125,6 +1126,7 @@ class AppState extends ChangeNotifier {
       }
     } on Object catch (e) {
       debugPrint('OSCQontrol: could not read the last interface: $e');
+      await _putAside();
     }
     if (store.controls.isEmpty && store.views.isEmpty) {
       final p = store.addPage('Page 1');
@@ -1135,6 +1137,19 @@ class AppState extends ChangeNotifier {
     _keepPageValid();
     engine.reindex();
     notifyListeners();
+  }
+
+  /// The interface that could not be read is kept under another name: the next save would write over it.
+  Future<void> _putAside() async {
+    try {
+      final f = await _store();
+      if (!await f.exists()) return;
+      final kept = '${f.parent.path}/unreadable.oscqontrol';
+      await f.copy(kept);
+      say('The last interface could not be read. It is kept in $kept');
+    } on Object catch (e) {
+      debugPrint('OSCQontrol: could not keep the unreadable interface: $e');
+    }
   }
 
   /// A device was renamed, or its addresses changed: kept for the next launch.

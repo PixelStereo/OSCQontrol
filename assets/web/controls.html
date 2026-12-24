@@ -31,7 +31,7 @@ header h1 { flex:1; margin:0 10px 0 0; font-size:16px; font-weight:600; white-sp
 .sigtag { font-size:8px; letter-spacing:.08em; color:var(--acc); border:1px solid var(--acc); border-radius:4px; padding:0 4px; margin-left:6px; opacity:.85; font-weight:600; }
 .dest { font-size:9px; line-height:1.25; color:var(--dim); opacity:.8; overflow:hidden; word-break:break-all; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; font-family:ui-monospace,Menlo,monospace; }
 .hd span { overflow:hidden; text-overflow:ellipsis; }
-.hd b { color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; margin-left:8px; }
+.hd b { text-transform:none; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; margin-left:8px; }
 .bd { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; }
 .slab { position:relative; width:100%; height:100%; align-self:stretch; min-height:56px; border-radius:12px; background:var(--panel2); overflow:hidden; touch-action:none; cursor:pointer; }
 .slab .sfill { position:absolute; left:0; bottom:0; top:0; background:var(--a); opacity:.3; }
@@ -141,7 +141,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
 </style></head><body>
 <header><h1 id="title">Controls</h1><span id="state">…</span><button class="hb" id="edit" hidden>Edit</button><a class="hb" id="toShow" href="/show" hidden>Show control →</a></header>
 <nav id="tabs" hidden></nav>
-<div id="login" hidden><h2>OSCQontrol remote</h2><p id="loginText">Enter the code shown in OSCQontrol (Preferences › Web page).</p><input id="pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="PIN"><button id="go">Connect</button></div>
+<div id="login" hidden><h2>Remote control</h2><p id="loginText">Enter the code shown in OSCQontrol (Preferences › Web page).</p><input id="pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="PIN"><button id="go">Connect</button></div>
 <main id="grid" hidden></main>
 <aside id="sheet"></aside>
 <script>
@@ -152,57 +152,76 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const sv = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  let pin = new URLSearchParams(location.search).get('pin') || sessionStorage.getItem('nyxmap-pin') || '', needPin = true;
+  let pin = new URLSearchParams(location.search).get('pin') || sessionStorage.getItem('pxs-pin') || '', needPin = true;
   let graphHist = {}, filterCat = null, busyAt = 0, ws = null, opened = false, failures = 0, controls = [], sizes = {}, inspectorMode = 'always', nameParts = 2, sharedPage = false, sel = new Set(), values = {}, byId = {}, pageId = -1, editing = false, busy = 0, again = false, sheetId = 0;
-  const active = new Set(), sendAt = {}, tiles = {};
+  const active = new Set(), sendAt = {}, late = {}, tiles = {};
+  setInterval(() => { if (active.size) send({ t: 'hb', ids: [...active].map(String) }); }, 1000); // a hand that rests on a control: it is not let go
   const state = (text, cls) => { const s = $('#state'); s.textContent = text; s.className = cls || ''; };
   const send = obj => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
-  setInterval(() => { if (active.size) send({ t: 'hb' }); }, 1000); // a hand that rests on a control: the server does not let it go
-  const throttled = (key, fn) => { const now = performance.now(); if (now - (sendAt[key] || 0) > 33) { sendAt[key] = now; fn(); return true; } return false; };
-  const fmt = (c, v) => { const st = c.step || 0.01, d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st))); return Number(v).toFixed(d) + (c.unit || ''); };
+  // At most 30 a second for each thing a hand moves. The last one goes too, 33 ms after the one before: a hand may stop there without letting
+  // go. settle() drops the one that waits: the end of the gesture says where it ended
+  const settle = key => { clearTimeout(late[key]); delete late[key]; };
+  const throttled = (key, fn) => {
+    const go = () => { settle(key); sendAt[key] = performance.now(); fn(); }, wait = 33 - performance.now() + (sendAt[key] || -33);
+    settle(key); if (wait > 0) late[key] = setTimeout(go, wait); else go();
+  };
+  // The decimals that write a number exactly, as pxs::ui::Number has them; 4 for what no short decimal writes (a third)
+  const decimals = x => { for (let d = 0, k = 1; d <= 9; d++, k *= 10) if (Math.abs(x * k - Math.round(x * k)) <= 1e-12 * Math.max(1, Math.abs(x * k))) return d; return 4; };
+  const fmt = (c, v) => Number(v).toFixed(Math.max(decimals(c.step || 0.01), decimals(c.min || 0))) + (c.unit || ''); // the grid starts at min
   const hex = rgb => '#' + rgb.map(x => ('0' + Math.round(clamp(x, 0, 1) * 255).toString(16)).slice(-2)).join('');
   const unhex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
   // The position of a value on a slider (0..1) and back, through the curve of its gesture
   const toPos = (c, v) => { const span = c.max - c.min; return span ? Math.pow(clamp((v - c.min) / span, 0, 1), 1 / (c.curve || 1)) : 0; };
   const fromPos = (c, p) => { let v = c.min + (c.max - c.min) * Math.pow(clamp(p, 0, 1), c.curve || 1); const st = c.step || 0.01; v = Math.round((v - c.min) / st) * st + c.min; return clamp(Number(v.toFixed(6)), Math.min(c.min, c.max), Math.max(c.min, c.max)); };
+  // What the hands hold now: how to end each gesture. A page built again under a hand would never hear it let go, and a Hold button would
+  // stay on: a list that comes waits for the hands, and what builds the page all the same (another one is shown) ends the gestures first
+  const hands = new Set();
+  const held = (h, at) => { // a gesture that began at `at`: { move(p), end(p) }; ended once, by the hand or by the page
+    let last = at;
+    const g = { move: p => { last = p; h.move(p); }, end: p => { if (!hands.delete(g)) return; h.up(p || last); if (again && !hands.size) { again = false; render(); } } };
+    hands.add(g); return g;
+  };
   // A gesture on an element, whatever the browser has: pointer events, else touch and mouse. h.down(p) may refuse (false)
   function press(elm, h) {
-    let on = false, id = null;
+    let g = null, id = null;
+    const on = () => g && hands.has(g), down = p => { if (on() || h.down(p) === false) return false; g = held(h, p); return true; };
     if (window.PointerEvent) {
-      elm.addEventListener('pointerdown', e => { if (e.button > 0 || on) return; if (h.down({ x: e.clientX, y: e.clientY, e }) === false) return; on = true; id = e.pointerId; try { elm.setPointerCapture(id); } catch (_) {} e.preventDefault(); });
-      elm.addEventListener('pointermove', e => { if (on && e.pointerId === id) h.move({ x: e.clientX, y: e.clientY, e }); });
-      const end = e => { if (on && e.pointerId === id) { on = false; h.up({ x: e.clientX, y: e.clientY, e }); } };
+      const pt = e => ({ x: e.clientX, y: e.clientY, e });
+      elm.addEventListener('pointerdown', e => { if (e.button > 0 || !down(pt(e))) return; id = e.pointerId; try { elm.setPointerCapture(id); } catch (_) {} e.preventDefault(); });
+      elm.addEventListener('pointermove', e => { if (on() && e.pointerId === id) g.move(pt(e)); });
+      const end = e => { if (on() && e.pointerId === id) g.end(pt(e)); };
       elm.addEventListener('pointerup', end); elm.addEventListener('pointercancel', end);
     } else {
       const pt = e => { const t = e.changedTouches ? e.changedTouches[0] : e; return { x: t.clientX, y: t.clientY, e }; };
-      elm.addEventListener('touchstart', e => { if (on) return; if (h.down(pt(e)) === false) return; on = true; e.preventDefault(); }, { passive: false });
-      elm.addEventListener('touchmove', e => { if (on) { h.move(pt(e)); e.preventDefault(); } }, { passive: false });
-      const tend = e => { if (on) { on = false; h.up(pt(e)); } };
+      elm.addEventListener('touchstart', e => { if (down(pt(e))) e.preventDefault(); }, { passive: false });
+      elm.addEventListener('touchmove', e => { if (on()) { g.move(pt(e)); e.preventDefault(); } }, { passive: false });
+      const tend = e => { if (on()) g.end(pt(e)); };
       elm.addEventListener('touchend', tend); elm.addEventListener('touchcancel', tend);
       elm.addEventListener('mousedown', e => {
-        if (on || h.down(pt(e)) === false) return; on = true; e.preventDefault();
-        const mv = ev => h.move(pt(ev)), up = ev => { on = false; window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); h.up(pt(ev)); };
+        if (!down(pt(e))) return; e.preventDefault();
+        const mv = ev => { if (on()) g.move(pt(ev)); }, up = ev => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); g.end(pt(ev)); };
         window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
       });
     }
   }
   // Several fingers at once on an element: down, move and up each get the finger's own id
   function presses(elm, h) {
-    const on = {};
+    const on = {}, down = p => { if (h.down(p) === false) return false; on[p.id] = held(h, p); return true; }, move = p => { if (on[p.id] && hands.has(on[p.id])) on[p.id].move(p); }, up = p => { const g = on[p.id]; delete on[p.id]; if (g) g.end(p); };
     if (window.PointerEvent) {
-      elm.addEventListener('pointerdown', e => { if (e.button > 0) return; if (h.down({ id: e.pointerId, x: e.clientX, y: e.clientY }) === false) return; on[e.pointerId] = 1; try { elm.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
-      elm.addEventListener('pointermove', e => { if (on[e.pointerId]) h.move({ id: e.pointerId, x: e.clientX, y: e.clientY }); });
-      const end = e => { if (on[e.pointerId]) { delete on[e.pointerId]; h.up({ id: e.pointerId, x: e.clientX, y: e.clientY }); } };
+      const pt = e => ({ id: e.pointerId, x: e.clientX, y: e.clientY });
+      elm.addEventListener('pointerdown', e => { if (e.button > 0 || !down(pt(e))) return; try { elm.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+      elm.addEventListener('pointermove', e => move(pt(e)));
+      const end = e => up(pt(e));
       elm.addEventListener('pointerup', end); elm.addEventListener('pointercancel', end);
     } else {
       const each = (e, fn) => { for (let i = 0; i < e.changedTouches.length; i++) { const t = e.changedTouches[i]; fn({ id: 't' + t.identifier, x: t.clientX, y: t.clientY }); } e.preventDefault(); };
-      elm.addEventListener('touchstart', e => each(e, p => { if (h.down(p) !== false) on[p.id] = 1; }), { passive: false });
-      elm.addEventListener('touchmove', e => each(e, p => { if (on[p.id]) h.move(p); }), { passive: false });
-      const tend = e => each(e, p => { if (on[p.id]) { delete on[p.id]; h.up(p); } });
+      elm.addEventListener('touchstart', e => each(e, down), { passive: false });
+      elm.addEventListener('touchmove', e => each(e, move), { passive: false });
+      const tend = e => each(e, up);
       elm.addEventListener('touchend', tend, { passive: false }); elm.addEventListener('touchcancel', tend, { passive: false });
-      elm.addEventListener('mousedown', e => { const p = { id: 'm', x: e.clientX, y: e.clientY }; if (on.m || h.down(p) === false) return; on.m = 1; e.preventDefault();
-        const mv = ev => h.move({ id: 'm', x: ev.clientX, y: ev.clientY }), up = ev => { delete on.m; window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); h.up({ id: 'm', x: ev.clientX, y: ev.clientY }); };
-        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); });
+      elm.addEventListener('mousedown', e => { const pt = ev => ({ id: 'm', x: ev.clientX, y: ev.clientY }); if (on.m || !down(pt(e))) return; e.preventDefault();
+        const mv = ev => move(pt(ev)), end = ev => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', end); up(pt(ev)); };
+        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', end); });
     }
   }
   function login(message) {
@@ -217,21 +236,21 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
     if (needPin && !pin) return login();
     state('connecting…'); opened = false;
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws' + (needPin ? '?pin=' + encodeURIComponent(pin) : ''));
-    ws.onopen = () => { opened = true; failures = 0; sessionStorage.setItem('nyxmap-pin', pin); state('connected', 'ok'); };
+    ws.onopen = () => { opened = true; failures = 0; sessionStorage.setItem('pxs-pin', pin); state('connected', 'ok'); };
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (_) { return; }
       if (m.t === 'controls') {
         controls = m.list || []; if (m.filters) filterCat = m.filters; sizes = m.sizes || {}; inspectorMode = m.inspector === 'onDemand' ? 'onDemand' : 'always'; nameParts = Math.max(1, Math.min(4, m.nameParts | 0 || 2)); if (!editing) document.body.classList.remove('insp'); byId = {}; $('#title').textContent = m.title || 'Controls'; $('#toShow').hidden = !m.show;
         controls.forEach(c => { byId[c.id] = c; values[c.id] = c.kind === 'color' ? c.rgb : c.kind === 'pad' ? [c.x, c.y] : c.kind === 'adsr' ? c.adsr : c.kind === 'multi' ? c.values : c.kind === 'points' ? [].concat.apply([], c.points) : c.value; });
         sharedPage = !!m.sharedPage; if (sharedPage && m.page) showPageId(m.page, false);
-        if (busy && Date.now() - busyAt < 4000) again = true; else { busy = 0; render(); } // a gesture that never ended must not freeze the page
+        if (hands.size && (!busy || Date.now() - busyAt < 4000)) again = true; else render(); // a tile whose move never ended must not freeze the page
       } else if (m.t === 'values') { Object.assign(values, m.v || {}); update();
       } else if (m.t === 'stages') { if (stageHook) stageHook(m);
       } else if (m.t === 'page') { showPageId(m.id, true); }
     };
     ws.onclose = () => {
       state('offline', 'bad');
-      if (needPin && !opened && ++failures >= 2) { sessionStorage.removeItem('nyxmap-pin'); pin = ''; login('Wrong PIN, or OSCQontrol cannot be reached. Enter the PIN again.'); return; }
+      if (needPin && !opened && ++failures >= 2) { sessionStorage.removeItem('pxs-pin'); pin = ''; login('Wrong PIN, or the application cannot be reached. Enter the PIN again.'); return; }
       setTimeout(connect, Math.min(4000, 400 + failures * 500));
     };
   }
@@ -316,7 +335,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
     if (c.kind === 'color') {
       const p = el('input'); p.type = 'color';
       p.addEventListener('input', () => { io.begin(); throttled(c.id, () => send({ t: 'color', id: c.id, rgb: unhex(p.value) })); });
-      p.addEventListener('change', () => { send({ t: 'color', id: c.id, rgb: unhex(p.value) }); io.end(); });
+      p.addEventListener('change', () => { settle(c.id); send({ t: 'color', id: c.id, rgb: unhex(p.value) }); io.end(); });
       return { el: p, set: v => { if (!active.has(c.id)) p.value = hex(v); } };
     }
     if (c.kind === 'pad') {
@@ -325,7 +344,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
       const at = p => { const r = pad.getBoundingClientRect(); return [c.min + clamp((p.x - r.left) / r.width, 0, 1) * span, c.min + clamp(1 - (p.y - r.top) / r.height, 0, 1) * span]; };
       const ph = physOf(c), move = p => { const v = at(p); values[c.id] = v; if (!ph) draw(v); throttled(c.id, () => send({ t: 'point', id: c.id, xy: v })); };
       let down = false;
-      press(pad, { down: p => { down = true; active.add(c.id); move(p); }, move, up: p => { down = false; active.delete(c.id); send({ t: 'point', id: c.id, xy: at(p) }); send({ t: 'rel', id: c.id }); } });
+      press(pad, { down: p => { down = true; active.add(c.id); move(p); }, move, up: p => { down = false; active.delete(c.id); settle(c.id); send({ t: 'point', id: c.id, xy: at(p) }); send({ t: 'rel', id: c.id }); } });
       return { el: pad, set: v => { if (!down || ph) draw(v); } };
     }
     if (c.kind === 'adsr') return adsr(c, io);
@@ -358,11 +377,15 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   }
   // Words: sent on Enter or when the field is left; what the device says shows unless the field is being typed in
   function field(c) {
-    const f = el('input', 'field'); f.type = 'text'; f.maxLength = 4096; f.spellcheck = false; f.readOnly = !!c.ro; let sent = null;
-    const commit = () => { if (f.value === sent) return; sent = f.value; values[c.id] = f.value; send({ t: 'text', id: c.id, v: f.value }); };
+    const f = el('input', 'field'); f.type = 'text'; f.maxLength = 4096; f.spellcheck = false; f.readOnly = !!c.ro; let sent = null, kept = false, gone = false;
+    const commit = () => { if (gone || f.value === sent) return; sent = f.value; values[c.id] = f.value; send({ t: 'text', id: c.id, v: f.value }); };
     f.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); f.blur(); } else if (e.key === 'Escape') { f.value = sent == null ? '' : sent; f.blur(); } });
     f.addEventListener('change', commit);
-    return { el: f, set: x => { const v = x == null ? '' : String(x); if (document.activeElement !== f) f.value = v; sent = v; } };
+    f.addEventListener('blur', () => { if (kept) commit(); }); // what was put back by the page is no change for the browser
+    // The page is built again under the keyboard: what is typed goes on in the new field, and the old one sends nothing of it
+    const typing = () => { if (document.activeElement !== f) return null; gone = true; return [f.value, f.selectionStart, f.selectionEnd]; };
+    const type = s => { f.value = s[0]; f.focus({ preventScroll: true }); f.setSelectionRange(s[1], s[2]); kept = true; };
+    return { el: f, typing, type, set: x => { const v = x == null ? '' : String(x); if (document.activeElement !== f) f.value = v; sent = v; } };
   }
   function graph(c) {
     const root = el('div', 'graph'), s = sv('svg', { viewBox: '0 0 100 40', preserveAspectRatio: 'none' }, root), line = sv('polyline', { fill: 'none', 'stroke-width': '1.5', 'vector-effect': 'non-scaling-stroke' }, s);
@@ -517,9 +540,9 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
     if (c.kind !== 'group' && c.kind !== 'toggle') {
       const bd = el('div', 'bd');
       const kindMsg = (v, h) => c.kind === 'adsr' ? { t: 'adsr', id: c.id, v } : c.kind === 'multi' ? { t: 'multi', id: c.id, v } : c.kind === 'points' ? { t: 'points', id: c.id, v, h } : { t: 'set', id: c.id, v };
-      const io = { begin: () => active.add(c.id), input: (v, h) => { values[c.id] = v; if (val) val.textContent = fmt(c, v); throttled(c.id, () => send(kindMsg(v, h))); },
-        letGo: (v, i) => { send(kindMsg(v, [i])); send({ t: 'rel', id: c.id, i }); }, // one ball let go: the others go on
-        end: () => { active.delete(c.id); if (c.kind !== 'points') { send(kindMsg(values[c.id])); send({ t: 'rel', id: c.id }); } } };
+      const io = { begin: () => active.add(c.id), input: (v, h) => { values[c.id] = v; if (val) val.textContent = fmt(c, v); if (c.kind === 'button') send(kindMsg(v, h)); else throttled(c.id + (h ? '/' + h : ''), () => send(kindMsg(v, h))); }, // a press is an event: each one goes, however close
+        letGo: (v, i) => { settle(c.id + '/' + i); send(kindMsg(v, [i])); send({ t: 'rel', id: c.id, i }); }, // one ball let go: the others go on
+        end: () => { active.delete(c.id); settle(c.id); if (c.kind !== 'points') { if (c.kind !== 'button') send(kindMsg(values[c.id])); send({ t: 'rel', id: c.id }); } } };
       t.api = widget(c, io); t.val = val; bd.appendChild(t.api.el); face.appendChild(bd);
     } else if (c.kind === 'toggle') {
       const bd = el('div', 'bd'), io = { begin() {}, input: v => send({ t: 'set', id: c.id, v }), end() {} };
@@ -567,9 +590,9 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   function saveLayout() {
     const o = {}; items.forEach(i => { o[i.c.id] = { x: i.x, y: i.y, w: i.w, h: i.h }; i.c.layout = { x: i.x, y: i.y, w: i.w, h: i.h }; });
     send({ t: 'layout', items: o });
-    if (again) { again = false; render(); }
   }
   function render() {
+    again = false; Array.from(hands).forEach(g => g.end());
     const list = pages(), grid = $('#grid');
     $('#login').hidden = true; grid.hidden = false;
     if (!list.some(p => p.id === pageId)) pageId = list.length ? list[0].id : -1;
@@ -584,13 +607,16 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
         b.appendChild(cl); b.appendChild(x);
       }
     });
-    grid.textContent = ''; Object.keys(tiles).forEach(k => delete tiles[k]);
+    let typed = null, typedIn = 0;
+    Object.keys(tiles).forEach(k => { const a = tiles[k].api, w = a && a.typing && a.typing(); if (w) { typed = w; typedIn = k; } delete tiles[k]; });
+    grid.textContent = '';
     grid.classList.toggle('edit', editing);
     document.body.classList.toggle('insp', editing && inspectorMode === 'always');
     if (pageId < 0) { grid.appendChild(el('div', '', 'No control yet. Add a parameter from the application: right-click it › Add to Controls Page, or drag its address here.')).id = 'empty'; $('#edit').hidden = true; return; }
     items = layoutOf(pageItems(pageId));
     items.forEach(it => grid.appendChild(tile(it).el));
-    placeAll(); update(); if (editing) { sel.forEach(k => { if (!byId[k]) sel.delete(k); }); if (sheetId && !byId[sheetId]) sheetId = 0; markSel(); if (sel.size > 1) multiInspector(); else if (sheetId) { if (shapeOf(byId[sheetId]) !== sheetShape) openSheet(sheetId); else selectTile(sheetId); } else inspector(); }
+    placeAll(); update(); if (typed && tiles[typedIn] && tiles[typedIn].api && tiles[typedIn].api.type) tiles[typedIn].api.type(typed);
+    if (editing) { sel.forEach(k => { if (!byId[k]) sel.delete(k); }); if (sheetId && !byId[sheetId]) sheetId = 0; markSel(); if (sel.size > 1) multiInspector(); else if (sheetId) { if (shapeOf(byId[sheetId]) !== sheetShape) openSheet(sheetId); else selectTile(sheetId); } else inspector(); }
   }
   function update() {
     for (const id in tiles) {
@@ -646,7 +672,9 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   let sheetTimer = 0, sheetProps = {}, sheetFor = 0;
   const flush = () => { clearTimeout(sheetTimer); if (sheetFor && Object.keys(sheetProps).length) send({ t: 'edit', id: sheetFor, props: sheetProps }); sheetProps = {}; };
   const push = props => { sheetFor = sheetId; sheetProps = Object.assign(sheetProps, props); clearTimeout(sheetTimer); sheetTimer = setTimeout(flush, 220); };
-  function closeSheet() { unwatch(); flush(); sheetId = 0; $('#sheet').classList.remove('open', 'pinned'); selectTile(0); }
+  // Before the sheet is another tile's: what is typed in a field and not said yet (a tap on a tile does not take the focus from it) is this one's
+  const leave = () => { const a = document.activeElement; if (a && $('#sheet').contains(a)) a.blur(); flush(); };
+  function closeSheet() { unwatch(); leave(); sheetId = 0; $('#sheet').classList.remove('open', 'pinned'); selectTile(0); }
   // In edit mode the inspector is always there (when the preferences say so): it shows the tile that is selected, or asks for one
   function inspector() {
     if (inspectorMode !== 'always') return;
@@ -702,7 +730,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   }
   function openSheet(id) {
     const c = byId[id]; if (!c) return;
-    unwatch();
+    unwatch(); leave();
     sheetId = id; sheetShape = shapeOf(c); selectTile(id);
     const sh = $('#sheet'); sh.textContent = '';
     const h2 = el('h2', '', c.kind === 'group' ? 'Section' : 'Tile'), x = el('button', 'hb', 'Done'); x.onclick = closeSheet; if (inspectorMode !== 'always') h2.appendChild(x); sh.appendChild(h2);
@@ -766,23 +794,27 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
       sv('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: 'var(--line)', 'stroke-dasharray': '3 3' }, svg);
       const pts = []; for (let i = 0; i <= 60; i++) { const x = i / 60; pts.push(X(x).toFixed(1) + ',' + Y(at(x)).toFixed(1)); }
       sv('polyline', { points: pts.join(' '), fill: 'none', stroke: 'var(--acc)', 'stroke-width': 2 }, svg);
-      keys().forEach((k, i) => {
-        const d = sv('circle', { cx: X(k.t), cy: Y(k.v), r: 6, fill: 'var(--bg)', stroke: 'var(--acc)', 'stroke-width': 2, cursor: 'grab' }, svg);
-        d.addEventListener('pointerdown', e => {
-          e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId);
-          const mv = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height; k.v = V(y); if (i > 0 && i < keys().length - 1) k.t = clamp(T(x), keys()[i - 1].t + .01, keys()[i + 1].t - .01); draw(); };
-          const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); onChange(); };
-          d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up);
-        });
-        d.addEventListener('dblclick', e => { e.stopPropagation(); if (i > 0 && i < keys().length - 1) { keys().splice(i, 1); draw(); onChange(); } });
-      });
+      keys().forEach(k => sv('circle', { cx: X(k.t), cy: Y(k.v), r: 6, fill: 'var(--bg)', stroke: 'var(--acc)', 'stroke-width': 2, cursor: 'grab' }, svg));
       const live = hooks.live(); if (live) sv('circle', { cx: X(live[0]), cy: Y(live[1]), r: 3.5, fill: 'var(--acc)' }, svg);
     };
-    svg.addEventListener('pointerdown', e => { // on the empty plane: a point is added
-      const r = svg.getBoundingClientRect(), t = T((e.clientX - r.left) * W / r.width), v = V((e.clientY - r.top) * H / r.height);
-      if (t <= .02 || t >= .98 || keys().length >= 12) return;
-      keys().push({ t, v, curve: 0 }); keys().sort((a, b) => a.t - b.t); draw(); onChange();
+    // The plane hears the hand, not the points: they are drawn again at each move, and one taken off the page would hear no more of it
+    let grab = null; // the point held: { k, id, moved }
+    const where = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    const under = ([x, y]) => { let best = -1, bd = 8; keys().forEach((k, i) => { const d = Math.hypot(X(k.t) - x, Y(k.v) - y); if (d <= bd) { bd = d; best = i; } }); return best; };
+    svg.addEventListener('pointerdown', e => { // on a point: it is held; on the empty plane: one is added, and held
+      if (e.button > 0 || grab) return;
+      const p = where(e), i = under(p); let k = keys()[i];
+      if (!k) { const t = T(p[0]); if (t <= .02 || t >= .98 || keys().length >= 12) return; k = { t, v: V(p[1]), curve: 0 }; keys().push(k); keys().sort((a, b) => a.t - b.t); draw(); }
+      grab = { k, id: e.pointerId, moved: i < 0 }; try { svg.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault();
     });
+    svg.addEventListener('pointermove', e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      const [x, y] = where(e), k = grab.k, i = keys().indexOf(k);
+      k.v = V(y); if (i > 0 && i < keys().length - 1) k.t = clamp(T(x), keys()[i - 1].t + .01, keys()[i + 1].t - .01); grab.moved = true; draw();
+    });
+    const drop = e => { if (!grab || e.pointerId !== grab.id) return; const moved = grab.moved; grab = null; if (moved) onChange(); };
+    svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
+    svg.addEventListener('dblclick', e => { const i = under(where(e)); if (i > 0 && i < keys().length - 1) { keys().splice(i, 1); draw(); onChange(); } });
     box.redraw = draw; draw(); return box;
   }
   function envelopeView(s) {
@@ -884,7 +916,7 @@ body.play .shield, body.play .rz { pointer-events:none; } /* Alt held in edit mo
   function selectionChanged() {
     if (sel.size !== 1) unwatch();
     if (sel.size === 1) { const id = Array.from(sel)[0]; if (sheetId === id && byId[id]) markSel(); else openSheet(id); return; }
-    flush(); sheetId = 0; markSel(); if (sel.size > 1) multiInspector(); else inspector();
+    leave(); sheetId = 0; markSel(); if (sel.size > 1) multiInspector(); else inspector();
   }
   function multiInspector() {
     const sh = $('#sheet'); sh.textContent = ''; sh.appendChild(el('h2', '', sel.size + ' tiles'));

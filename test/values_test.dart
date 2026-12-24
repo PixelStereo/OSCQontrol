@@ -55,6 +55,18 @@ void main() {
     await until(() => app.engine.textOf(c) == 'Last night');
   });
 
+  test('a tile with a range of its own keeps it for several parameters', () {
+    final c = add('/layer/1/speed')
+      ..ownRange = true
+      ..min = 0.5
+      ..max = 1.5;
+    expect(app.toMulti(c.id), isTrue);
+    expect((c.targets.single.outMin, c.targets.single.outMax), (0.5, 1.5));
+    final whole = add('/layer/2/speed');
+    expect(app.toMulti(whole.id), isTrue);
+    expect((whole.targets.single.outMin, whole.targets.single.outMax), (0, 4));
+  });
+
   test('a message of several values is words as a whole', () async {
     final c = add('/clock/sync');
     expect(c.kind, ControlKind.text);

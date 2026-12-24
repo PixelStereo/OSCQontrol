@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -68,5 +69,49 @@ void main() {
     // the next page
     other.devices.write(id, '/oscqontrol/pages/next', const [null]);
     await until(() => app.pageId == p1);
+  });
+
+  test('what may not be written is announced read only, as soon as it is so', () async {
+    final app = AppState();
+    final page = app.store.addPage('One');
+    final choice = Control(kind: ControlKind.choice, name: 'Look')
+      ..choices = ['a', 'b'];
+    app.store.add(choice, page: page);
+    final pad = Control(kind: ControlKind.pad, name: 'Move');
+    app.store.add(pad, page: page);
+    final fader = Control(name: 'Level')..widget = 'fader';
+    app.store.add(fader, page: page);
+    app.store.changed();
+    final self = OSCQontrolDevice(app);
+    await self.start();
+    addTearDown(() async {
+      await self.stop();
+      await app.devices.shutdown();
+    });
+    Future<Map<String, dynamic>> node(String name) async {
+      final http = HttpClient();
+      final r = await (await http.getUrl(
+        Uri.parse(
+          'http://127.0.0.1:${self.httpPort}/oscqontrol/controls/one/$name',
+        ),
+      )).close();
+      final text = await utf8.decoder.bind(r).join();
+      http.close();
+      return jsonDecode(text) as Map<String, dynamic>;
+    }
+
+    for (final name in ['look', 'move', 'level']) {
+      expect((await node(name))['ACCESS'], 3, reason: name);
+    }
+    for (final c in [choice, pad, fader]) {
+      c.readOnly = true;
+    }
+    fader.def = 0.75;
+    app.store.changed();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    for (final name in ['look', 'move', 'level']) {
+      expect((await node(name))['ACCESS'], 1, reason: name);
+    }
+    expect((await node('level'))['DEFAULT_VALUE'], [0.75]);
   });
 }
