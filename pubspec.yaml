@@ -19,7 +19,7 @@ dependencies:
   pxs_flutter:
     git:
       url: https://github.com/PixelStereo/pxs-flutter.git
-      ref: 63ffc31b9e09e828905af4e755b1713e19629d35
+      ref: 8418ba3a8d5577d82e96f88b5531b111f4bded7a
   share_plus: ^13.3.1
   wakelock_plus: ^1.8.2
 
@@ -30,7 +30,7 @@ dependency_overrides:
     git:
       url: https://github.com/PixelStereo/pxs-core.git
       path: dart
-      ref: 837732a0df524d1c16ac0f2982d480099fbfdff6
+      ref: cfde4e7b634b5e07cdd41ef60197617e39953a93
 
 dev_dependencies:
   flutter_test:
