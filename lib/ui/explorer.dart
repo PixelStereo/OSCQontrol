@@ -959,19 +959,7 @@ class _ExplorerState extends State<Explorer> {
     return SizedBox(
       width: wide ? double.infinity : 170,
       height: 34,
-      child: ListenableBuilder(
-        listenable: app.engine.notifierOf(c.id),
-        builder: (context, _) => controlBody(
-          ControlBodyArgs(
-            c,
-            app.engine,
-            accentOf(c),
-            app.engine.numbers(c),
-            haptics: app.prefs.haptics,
-            narrow: true,
-          ),
-        ),
-      ),
+      child: _Inline(app: app, control: c),
     );
   }
 
@@ -1049,6 +1037,62 @@ class _ExplorerState extends State<Explorer> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The widget of a row, heard by the engine while the row is there.
+class _Inline extends StatefulWidget {
+  const _Inline({required this.app, required this.control});
+
+  final AppState app;
+  final Control control;
+
+  @override
+  State<_Inline> createState() => _InlineState();
+}
+
+class _InlineState extends State<_Inline> {
+  /// The control the engine was told of: a rebuild makes a new one of the same parameter.
+  late Control _heard = widget.control;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.app.engine.show(_heard);
+  }
+
+  @override
+  void didUpdateWidget(_Inline old) {
+    super.didUpdateWidget(old);
+    final c = widget.control;
+    if (c.id == _heard.id && c.boundParam == _heard.boundParam) return;
+    widget.app.engine.hide(_heard);
+    widget.app.engine.show(_heard = c);
+  }
+
+  @override
+  void dispose() {
+    widget.app.engine.hide(_heard);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final c = widget.control;
+    return ListenableBuilder(
+      listenable: app.engine.notifierOf(c.id),
+      builder: (context, _) => controlBody(
+        ControlBodyArgs(
+          c,
+          app.engine,
+          accentOf(c),
+          app.engine.numbers(c),
+          haptics: app.prefs.haptics,
+          narrow: true,
         ),
       ),
     );
