@@ -28,6 +28,7 @@ class Engine {
   final Map<int, ValueNotifier<int>> _notifiers = {};
   final Map<Address, Set<int>> _index = {};
   Set<Address> _listened = {};
+  final Set<Control> _shown = Set.identity();
   final Map<int, Body> _bodies = {};
   final Map<int, List<double>> _lastSent = {};
   final Set<int> _pressed = {};
@@ -72,10 +73,20 @@ class Engine {
     }
   }
 
+  /// A control shown outside the pages (on a row of the explorer): heard and redrawn like a tile, until [hide].
+  void show(Control c) {
+    _shown.add(c);
+    reindex();
+  }
+
+  void hide(Control c) {
+    if (_shown.remove(c)) reindex();
+  }
+
   /// Listens to every address the controls show; remembers which control shows which.
   void reindex() {
     _index.clear();
-    for (final c in store.controls) {
+    for (final c in store.controls.followedBy(_shown)) {
       for (final p in c.boundPaths) {
         (_index[(c.boundScope, p)] ??= {}).add(c.id);
       }
