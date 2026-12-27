@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" alt="OSCQontrol" width="128"></p>
+<p align="center"><img src="assets/icon_1024.png" alt="OSCQontrol" width="128"></p>
 
 <h1 align="center">OSCQontrol</h1>
 
