@@ -17,7 +17,7 @@ import 'dialogs.dart';
 import 'paywall.dart';
 import 'theme.dart';
 
-const kVersion = '1.0.0';
+const kVersion = '1.0.2';
 
 Future<T?> _sheet<T>(
   BuildContext context,
