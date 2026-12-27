@@ -64,7 +64,7 @@ dart run tool/fake_device.dart    # then add 127.0.0.1:5678 in OSCQontrol
 flutter run
 ```
 
-The web interface: `lib/net/web_server.dart` is the server and its protocol, `assets/web/shell.html` the full interface (edited by hand), `assets/web/controls.html` the controls page, generated from pxs-qt by `python3 tool/extract_web_page.py` (do not edit it). The filter catalogue of the inspector, tile settings (`edit`) and `physicsWidget` are not ported to the web page yet.
+The web interface: `lib/net/web_server.dart` puts pxs-core's server of a controls page (`PxsControlHub`) on a port and does what the pages ask, `assets/web/shell.html` is the full interface (edited by hand, but for the style it shares with pxs-qt), `assets/web/controls.html` the controls page. `python3 tool/extract_web_page.py` generates the page and the shared style from pxs-qt (do not edit them).
 
 ### Builds and releases
 

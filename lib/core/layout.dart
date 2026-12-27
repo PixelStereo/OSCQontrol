@@ -1,5 +1,7 @@
 // The grid of a page: 12 columns, tiles placed by (x, y, w, h) in cells. What is not placed yet flows into the
 // first free place; a tile that lands on others pushes them down.
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsControls;
+
 import 'control.dart';
 import 'json.dart';
 
@@ -95,23 +97,12 @@ void keyAll(List<Control> controls) {
 
 /// Groups that hold themselves or are missing are put back on the page.
 void tidyGroups(List<Control> controls) {
-  final byId = {for (final c in controls) c.id: c};
-  for (final c in controls) {
-    if (c.group == 0) continue;
-    final g = byId[c.group];
-    if (g == null || !g.isGroup || g.id == c.id) {
-      c.group = 0;
-      continue;
-    }
-    var p = g, hops = 0;
-    while (p.group != 0 && hops++ < 32) {
-      if (p.group == c.id) {
-        c.group = 0;
-        break;
-      }
-      p = byId[p.group] ?? p;
-      if (p.group == 0) break;
-    }
+  final tidied = PxsControls.tidy([
+    for (final c in controls)
+      {'id': '${c.id}', 'kind': c.kind.key, 'group': '${c.group}'},
+  ]);
+  for (final (i, c) in controls.indexed) {
+    c.group = idOf(tidied[i]['group']);
   }
 }
 

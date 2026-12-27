@@ -3,6 +3,7 @@
      the controls page. Its script and style are the only code its Content-Security-Policy lets run (a hash of each). -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@title</title>
 <style>
+/* pxs-qt's (tool/extract_web_page.py) */
 :root { color-scheme: dark; --bg:#121215; --panel:#1c1c21; --panel2:#25252b; --line:#31313a; --text:#ececf0; --dim:#8a8a94; --acc:#29c7e0; --ok:#46c46a; --bad:#e5564a; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -18,7 +19,7 @@ body.nosb #side, body.nosb #grip { display:none; }
 #float { position:absolute; left:8px; top:8px; z-index:5; display:flex; gap:6px; opacity:.35; transition:opacity .15s; }
 #float:hover { opacity:1; }
 #float button { width:30px; height:30px; padding:0; border-radius:8px; background:var(--panel2); border:1px solid var(--line); color:var(--text); font-size:15px; cursor:pointer; }
-body:not(.nosb) #float { top:auto; bottom:8px; }
+body:not(.nosb) #float { left:auto; right:8px; top:auto; bottom:8px; }
 .bar { display:flex; flex-wrap:wrap; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); gap:6px; }
 .bar h1 { flex:1; margin:0; font-size:15px; font-weight:600; letter-spacing:.02em; }
 .bar .dot { width:8px; height:8px; border-radius:50%; background:var(--bad); }
@@ -37,7 +38,7 @@ button.on { background:var(--acc); border-color:var(--acc); color:#06222a; font-
 .row .ty { color:var(--dim); font-size:11px; margin-left:8px; font-family:ui-monospace, Menlo, monospace; }
 .row.dev { height:28px; font-weight:600; }
 .row.dev .st { width:7px; height:7px; border-radius:50%; margin-right:7px; background:var(--dim); flex:none; }
-.row.dev .st.ready { background:var(--ok); } .row.dev .st.failed { background:var(--bad); } .row.dev .st.connecting { background:#e5c14a; }
+.row.dev .st.ready { background:var(--ok); } .row.dev .st.failed { background:var(--bad); } .row.dev .st.connecting { background:#f6c15b; }
 .row.dead .name { color:var(--dim); }
 .row .act { margin-left:6px; padding:0 4px; color:var(--dim); cursor:pointer; flex:none; visibility:hidden; }
 .row:hover .act { visibility:visible; } .row .act:hover { color:var(--text); }
@@ -58,6 +59,8 @@ button.on { background:var(--acc); border-color:var(--acc); color:#06222a; font-
 #dlg form { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; width:320px; }
 #dlg input { width:100%; margin:8px 0 12px; padding:8px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:7px; }
 #dlg .acts { text-align:right; }
+/* its own */
+body:not(.nosb) #float { right:auto; left:8px; }
 body.locked #float #sbtoggle { display:none; }
 .bar .gap { flex:1; }
 #dlg p { color:var(--dim); line-height:1.5; }

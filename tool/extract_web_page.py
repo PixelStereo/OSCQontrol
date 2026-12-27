@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds assets/web/controls.html from the page the desktop applications serve (pxs-qt: src/controls/pxs/ControlsPage.h).
+"""Builds what assets/web has from pxs-qt: controls.html whole, from the page the desktop applications serve
+(src/controls/pxs/ControlsPage.h), and the shared style of shell.html, between its two marks (ControlShellStyle.h, beside it).
 
     python3 tool/extract_web_page.py [path/to/ControlsPage.h]
 
@@ -18,9 +19,14 @@ parts = {}
 for m in re.finditer(r'inline constexpr char (\w+)\[\] = R"(\w+)\((.*?)\)\2";', text, re.S):
     parts[m.group(1)] = m.group(3)
 
-style = (parts["kStyleA"] + parts["kStyleB"])
-for name, color in {"@accent": "#29c7e0", "@ok": "#46c46a", "@warn": "#f6c15b", "@bad": "#e5564a"}.items():  # lib/ui/theme.dart
-    style = style.replace(name, color)
+
+def colored(css):
+    for name, color in {"@accent": "#29c7e0", "@ok": "#46c46a", "@warn": "#f6c15b", "@bad": "#e5564a"}.items():  # lib/ui/theme.dart
+        css = css.replace(name, color)
+    return css
+
+
+style = colored(parts["kStyleA"] + parts["kStyleB"])
 script = "".join(parts[k] for k in ["kScriptA", "kScriptB", "kScriptB2", "kScriptC", "kScriptC2", "kScriptD", "kScriptF", "kScriptE"])
 body = parts["kBody"]
 
@@ -38,3 +44,13 @@ html = (
 out = root / "assets/web/controls.html"
 out.write_text(html, encoding="utf-8")
 print(f"{out.relative_to(root)}: {len(html)} bytes")
+
+# The front page: written by hand, but for the style it shares
+shell = root / "assets/web/shell.html"
+shared = re.search(r'kStyle\[\] = R"(\w+)\((.*?)\)\1";', src.with_name("ControlShellStyle.h").read_text(encoding="utf-8"), re.S)
+marks = re.compile(r"(/\* pxs-qt's \(tool/extract_web_page\.py\) \*/\n).*?(/\* its own \*/\n)", re.S)
+if not shared or len(marks.findall(shell.read_text(encoding="utf-8"))) != 1:
+    sys.exit("The front page's shared style is not where it was: see tool/extract_web_page.py")
+page = marks.sub(lambda m: m[1] + colored(shared[2].strip("\n")) + "\n" + m[2], shell.read_text(encoding="utf-8"))
+shell.write_text(page, encoding="utf-8")
+print(f"{shell.relative_to(root)}: {len(page)} bytes")
