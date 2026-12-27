@@ -109,6 +109,20 @@ void main() {
     expect(shell.got('prefs'), isTrue);
   });
 
+  test('a long file is opened with one message', () async {
+    final shell = await open(shell: true);
+    final doc = app.toDocument();
+    app.store.addPage('Another');
+    app.store.changed();
+    doc['note'] = 'é' * 200000;
+    await shell.send({'t': 'load', 'doc': doc});
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(shell.last('say')['text'], 'Interface opened');
+    expect(app.pages.map((p) => p.name), isNot(contains('Another')));
+    expect(shell.got('controls'), isTrue); // before it said what it is
+    expect(shell.seen.where((m) => m['t'] == 'controls'), hasLength(1));
+  });
+
   test('another computer manages nothing without a code', () async {
     await web.stop();
     web = WebServer(app, isLocal: (_) async => false);

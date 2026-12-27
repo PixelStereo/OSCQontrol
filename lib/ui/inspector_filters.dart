@@ -79,6 +79,12 @@ Widget physicsFields(
           onChanged: (v) => edit((x) => x.wall = tidy(v, 2)),
         ),
       ],
+      if (p.on)
+        SwitchRow(
+          label: 'Goes back to its default when let go',
+          value: p.home,
+          onChanged: (v) => edit((x) => x.home = v),
+        ),
     ],
   );
 }

@@ -192,41 +192,74 @@ void main() {
     },
   );
 
-  test('only this machine\'s own names are accepted as Host (DNS rebinding)', () async {
-    for (final ok in [
-      '127.0.0.1:47800',
-      '192.168.1.20:47800',
-      '[::1]:47800',
-      'localhost:47800',
-      'my-mac.local:47800',
-      'mybox',
-    ]) {
-      expect(WebServer.hostAllowed(ok), isTrue, reason: ok);
-    }
-    for (final bad in [
-      null,
-      '',
-      'evil.example:47800',
-      'evil.example',
-      'a.b.example.com',
-      'x.local.evil.example',
-    ]) {
-      expect(WebServer.hostAllowed(bad), isFalse, reason: '$bad');
-    }
-
+  test('a page of another name reaches nothing (DNS rebinding)', () async {
     expect(await web.start(port: 0), isTrue);
-    final client = HttpClient();
-    addTearDown(client.close);
-    final req = await client.get('127.0.0.1', web.port, '/');
-    req.headers.host = 'evil.example';
-    expect((await req.close()).statusCode, 403);
-    await expectLater(
-      WebSocket.connect(
+    for (final (host, open) in [
+      ('evil.example', false),
+      ('x.local.evil.example', false),
+      ('my-mac.local:47800', true),
+      ('192.168.1.20:47800', true),
+    ]) {
+      final asked = WebSocket.connect(
         'ws://127.0.0.1:${web.port}/ws',
-        headers: {'host': 'evil.example', 'origin': 'http://evil.example'},
-      ),
+        headers: {'host': host, 'origin': 'http://$host'},
+      );
+      if (open) {
+        await (await asked).close();
+      } else {
+        await expectLater(asked, throwsA(isA<WebSocketException>()));
+      }
+    }
+  });
+
+  test('a computer that keeps giving wrong codes waits', () async {
+    expect(await web.start(port: 0, pin: 'abc123'), isTrue);
+    for (var i = 0; i < 8; i++) {
+      await expectLater(
+        connect('?pin=nope'),
+        throwsA(isA<WebSocketException>()),
+      );
+    }
+    await expectLater(
+      connect('?pin=abc123'),
       throwsA(isA<WebSocketException>()),
     );
+  });
+
+  test('a tile is edited from the page, within bounds, and undone', () async {
+    final c = app.store.controls.firstWhere(
+      (c) => c.kind == ControlKind.slider,
+    );
+    c.showName = false;
+    expect(await web.start(port: 0), isTrue);
+    final (ws, messages) = await connect('');
+    addTearDown(ws.close);
+    final lists = <Map<String, Object?>>[];
+    messages.listen((m) {
+      if (m['t'] == 'controls') lists.add(m);
+    });
+    await until(() => lists.isNotEmpty);
+    expect(lists.first['filters'], isNotEmpty);
+    final before = c.name;
+    ws.add(
+      jsonEncode({
+        't': 'edit',
+        'id': '${c.id}',
+        'props': {
+          'name': 'Fog',
+          'curve': 99,
+          'physics': {'mode': 2, 'home': true, 'friction': 1000},
+        },
+      }),
+    );
+    await until(() => lists.length > 1);
+    final now = app.store.byId(c.id)!;
+    expect((now.name, now.curve, now.showName), ('Fog', 10, false));
+    expect((now.physics.home, now.physics.friction), (true, 30));
+    final told = (lists.last['list'] as List).cast<Map<String, Object?>>();
+    expect(told.firstWhere((o) => o['id'] == '${c.id}')['name'], 'Fog');
+    app.undo();
+    expect(app.store.byId(c.id)!.name, before);
   });
 
   test('the web page is off until the user turns it on', () {

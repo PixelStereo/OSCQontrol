@@ -1,9 +1,9 @@
 // A control: a value the operator makes (a slider, a switch, a selector, a button, a color, an envelope, a row of
-// sliders, a pad with several points) or a view of a parameter of a device, shown on a page. The model and its JSON
-// are the same as the desktop application's (pxs::controls::Control).
+// sliders, a pad with several points) or a view of a parameter of a device, shown on a page. The model and its JSON are
+// pxs-core's (pxs/core/controls/control.h), which reads, bounds and edits it (PxsControls); this class holds it for the screen.
 import 'dart:math' as math;
 
-import 'package:pxs_flutter/pxs_flutter.dart' show PxsPhysics;
+import 'package:pxs_flutter/pxs_flutter.dart' show PxsControls;
 
 import 'json.dart';
 
@@ -56,11 +56,24 @@ class Physics {
     this.tension = 0,
     this.wall = 0.6,
     this.rate = 12,
+    this.home = false,
   });
+
+  Physics.of(Json p)
+    : this(
+        mode: intOf(p['mode'], 0),
+        friction: numOf(p['friction'], 5),
+        attraction: numOf(p['attraction'], 120),
+        tension: numOf(p['tension'], 0),
+        wall: numOf(p['wall'], 0.6),
+        rate: numOf(p['rate'], 12),
+        home: boolOf(p['home'], false),
+      );
 
   static const none = 0, interpolate = 1, massSpring = 2;
   int mode;
   double friction, attraction, tension, wall, rate;
+  bool home; // let go of, the number goes back to the control's default
 
   bool get on => mode != none;
 
@@ -71,6 +84,7 @@ class Physics {
     tension: tension,
     wall: wall,
     rate: rate,
+    home: home,
   );
 
   Json toJson() => {
@@ -80,21 +94,8 @@ class Physics {
     'tension': tension,
     'wall': wall,
     'rate': rate,
+    'home': home,
   };
-
-  void apply(Json p) {
-    double n(String k, double lo, double hi, double into) =>
-        p[k] is num && (p[k] as num).isFinite
-        ? clampD((p[k] as num).toDouble(), lo, hi)
-        : into;
-    if (p['mode'] is num) mode = clampI(intOf(p['mode'], mode), 0, 2);
-    // pxs-core's ranges
-    friction = n('friction', 0, PxsPhysics.frictionMax, friction);
-    attraction = n('attraction', 0, PxsPhysics.attractionMax, attraction);
-    tension = n('tension', 0, PxsPhysics.tensionMax, tension);
-    wall = n('wall', 0, PxsPhysics.wallMax, wall);
-    rate = n('rate', PxsPhysics.rateMin, PxsPhysics.rateMax, rate);
-  }
 
   @override
   bool operator ==(Object other) =>
@@ -104,11 +105,12 @@ class Physics {
       attraction == other.attraction &&
       tension == other.tension &&
       wall == other.wall &&
-      rate == other.rate;
+      rate == other.rate &&
+      home == other.home;
 
   @override
   int get hashCode =>
-      Object.hash(mode, friction, attraction, tension, wall, rate);
+      Object.hash(mode, friction, attraction, tension, wall, rate, home);
 }
 
 /// One parameter a macro sends to: the control's value (0..1 of its own range) goes through a curve to this
@@ -165,10 +167,28 @@ class Ball {
     this.own = false,
   }) : physics = physics ?? Physics();
 
+  Ball.of(Json o)
+    : this(
+        name: strOf(o['name']),
+        px: strOf(o['x']),
+        py: strOf(o['y']),
+        accent: strOf(o['accent']),
+        minX: numOf(o['minX'], 0),
+        maxX: numOf(o['maxX'], 1),
+        minY: numOf(o['minY'], 0),
+        maxY: numOf(o['maxY'], 1),
+        own: boolOf(o['own'], false),
+        physics: Physics.of(mapOf(o['physics'])),
+      );
+
   String name, px, py, accent;
   double minX, maxX, minY, maxY;
   Physics physics;
   bool own; // a physics of its own, over the control's
+
+  /// An address typed for it: an OSC path, or none.
+  static String cleanAddress(String a) =>
+      a.isEmpty || (a.startsWith('/') && a.length < 200) ? a : '';
 
   Ball clone() => Ball(
     name: name,
@@ -183,9 +203,6 @@ class Ball {
     own: own,
   );
 
-  static String cleanAddress(String a) =>
-      a.isEmpty || (a.startsWith('/') && a.length < 200) ? a : '';
-
   Json toJson() => {
     'name': name,
     'x': px,
@@ -198,27 +215,6 @@ class Ball {
     'own': own,
     'physics': physics.toJson(),
   };
-
-  void apply(Json o) {
-    if (o['name'] is String) {
-      final s = o['name'] as String;
-      name = s.length > 30 ? s.substring(0, 30) : s;
-    }
-    if (o['x'] is String) px = cleanAddress(o['x'] as String);
-    if (o['y'] is String) py = cleanAddress(o['y'] as String);
-    if (o.containsKey('accent')) {
-      final a = strOf(o['accent']);
-      accent = a.length == 7 && a.startsWith('#') ? a.toLowerCase() : '';
-    }
-    minX = numOf(o['minX'], minX);
-    maxX = numOf(o['maxX'], maxX);
-    minY = numOf(o['minY'], minY);
-    maxY = numOf(o['maxY'], maxY);
-    if (!(maxX > minX)) maxX = minX + 1;
-    if (!(maxY > minY)) maxY = minY + 1;
-    if (o['own'] is bool) own = o['own'] as bool;
-    if (o['physics'] is Map) physics.apply(mapOf(o['physics']));
-  }
 }
 
 class Control {
@@ -229,7 +225,7 @@ class Control {
       targetsMax = 32,
       multiMax = 32,
       pointsMax = 16,
-      textMax = 1024;
+      textMax = 4096;
   static const adsrKeys = ['attack', 'decay', 'sustain', 'release'];
 
   int id = 0;
@@ -669,166 +665,92 @@ class Control {
     return o;
   }
 
-  static double _finite(Object? v, double fallback) => numOf(v, fallback);
+  /// A control of a document, whatever it holds: pxs-core reads it and keeps each member within its bounds.
+  static Control fromJson(Json o) =>
+      Control(kind: ControlKindInfo.fromKey(strOf(o['kind'])))
+        .._take(PxsControls.read(o))
+        ..showName = boolOf(o['showName'], true)
+        ..showHierarchy = boolOf(o['showHierarchy'], true);
 
-  static Control fromJson(Json o) {
-    final kind = ControlKindInfo.fromKey(strOf(o['kind']));
-    final c = Control(kind: kind, name: strOf(o['name'], 'Control'))
-      ..id = idOf(o['id'])
-      ..key = strOf(o['key'])
-      ..group = idOf(o['group'])
-      ..span = clampI(intOf(o['span'], 1), 1, 4)
-      ..showName = boolOf(o['showName'], true)
-      ..showHierarchy = boolOf(o['showHierarchy'], true)
-      ..signal = boolOf(o['signal'], false)
-      ..readOnly = boolOf(o['readonly'], false)
-      ..ownRange = boolOf(o['ownRange'], false);
-    final b = mapOf(o['bind']);
-    if (strOf(b['param']).isNotEmpty ||
-        (kind == ControlKind.points && b.containsKey('scope'))) {
-      c
-        ..boundScope = idOf(b['scope'])
-        ..boundParam = strOf(b['param'])
-        ..boundParam2 = strOf(b['param2'])
-        ..boundLabel = _cut(strOf(b['label']), 160);
+  /// What a page changed of its settings.
+  void edit(Json props) {
+    final pressed = value;
+    final labels = {
+      for (final t in targets) (t.scope, t.path, t.axis): t.label,
+    };
+    _take(PxsControls.edit(toJson(), props));
+    // what is not kept in a document
+    if (kind == ControlKind.button) value = pressed;
+    for (final t in targets) {
+      t.label = labels[(t.scope, t.path, t.axis)] ?? t.label;
     }
-    for (final v in listOf(o['targets'])) {
-      final t = mapOf(v);
-      if (c.targets.length >= targetsMax || strOf(t['path']).isEmpty) continue;
-      c.targets.add(
+  }
+
+  /// Every member of [o], a control as pxs-core writes it (what it leaves out is the default).
+  void _take(Json o) {
+    final bind = mapOf(o['bind']),
+        physicsOf = mapOf(o['physicsOf']),
+        layout = mapOf(o['layout']);
+    List<double> numbers(String key) => [
+      for (final v in listOf(o[key])) numOf(v, 0),
+    ];
+    id = idOf(o['id']);
+    name = strOf(o['name'], 'Control');
+    key = strOf(o['key']);
+    group = idOf(o['group']);
+    span = intOf(o['span'], 1);
+    signal = boolOf(o['signal'], false);
+    readOnly = boolOf(o['readonly'], false);
+    ownRange = boolOf(o['ownRange'], false);
+    boundScope = idOf(bind['scope']);
+    boundParam = strOf(bind['param']);
+    boundParam2 = strOf(bind['param2']);
+    physTarget = idOf(physicsOf['id']);
+    physKey = strOf(physicsOf['key']);
+    boundLabel = strOf(physTarget != 0 ? o['boundLabel'] : bind['label']);
+    targets = [
+      for (final t in listOf(o['targets']).map(mapOf))
         Target(
           scope: idOf(t['scope']),
           path: strOf(t['path']),
           outMin: numOf(t['min'], 0),
           outMax: numOf(t['max'], 1),
-          curve: clampD(numOf(t['curve'], 1), 0.1, 10),
-          axis: intOf(t['axis'], 0) == 1 ? 1 : 0,
+          curve: numOf(t['curve'], 1),
+          axis: intOf(t['axis'], 0),
         ),
-      );
-    }
-    final fb = intOf(o['feedback'], -1);
-    if (fb >= 0 && fb < c.targets.length) c.feedback = fb;
-    final po = mapOf(o['physicsOf']);
-    if (po.isNotEmpty) {
-      c
-        ..physTarget = idOf(po['id'])
-        ..physKey = _cut(strOf(po['key']), 24)
-        ..boundLabel = strOf(o['boundLabel']);
-    }
-    c
-      ..widget = cleanWidget(strOf(o['widget']))
-      ..accent = cleanAccent(strOf(o['accent']))
-      ..curve = clampD(numOf(o['curve'], 1), 0.1, 10);
-    if (kind == ControlKind.slider || kind == ControlKind.toggle) {
-      c.filters = [
-        for (final f in listOf(o['filters']))
-          if (f is Map) mapOf(f),
-      ];
-    }
-    final ph = mapOf(o['physics']);
-    if (ph.isNotEmpty) c.physics.apply(ph);
-    final l = mapOf(o['layout']);
-    if (intOf(l['w'], 0) > 0 && intOf(l['h'], 0) > 0) {
-      c.gw = clampI(intOf(l['w'], 1), 1, gridColumns);
-      c.gh = clampI(intOf(l['h'], 1), 1, gridRowsMax);
-      c.gx = clampI(intOf(l['x'], 0), 0, gridColumns - c.gw);
-      c.gy = clampI(intOf(l['y'], 0), 0, gridRowsMax);
-    }
-    switch (kind) {
-      case ControlKind.group:
-        c.columns = clampI(intOf(o['columns'], 2), 1, 4);
-      case ControlKind.pad:
-        c._range(o);
-        c.value = clampD(_finite(o['x'], c.def), c.min, c.max);
-        c.value2 = clampD(_finite(o['y'], c.def), c.min, c.max);
-      case ControlKind.slider:
-        c._range(o);
-        c.unit = strOf(o['unit']);
-        c.value = clampD(_finite(o['value'], c.def), c.min, c.max);
-      case ControlKind.toggle:
-        c.value = o['value'] == true ? 1 : 0;
-      case ControlKind.button:
-        break;
-      case ControlKind.points:
-        c.count = clampI(intOf(o['count'], 3), 1, pointsMax);
-        c._range(o, defaultCentered: true);
-        final a = listOf(o['points']);
-        c.points = List.generate(c.count, (_) => [c.def, c.def]);
-        final bl = listOf(o['balls']);
-        for (var i = 0; i < c.count && i < bl.length; i++) {
-          final ball = Ball(minX: c.min, maxX: c.max, minY: c.min, maxY: c.max)
-            ..apply(mapOf(bl[i]));
-          c.balls.add(ball);
-        }
-        if (c.balls.isNotEmpty) {
-          while (c.balls.length < c.count) {
-            c.balls.add(c.balls.last.clone());
-          }
-        }
-        for (var i = 0; i < c.count; i++) {
-          final q = i < a.length ? listOf(a[i]) : const [];
-          final r = c.pointRange(i);
-          c.points[i] = [
-            clampD(
-              _finite(q.isNotEmpty ? q[0] : null, (r[0] + r[1]) / 2),
-              r[0],
-              r[1],
-            ),
-            clampD(
-              _finite(q.length > 1 ? q[1] : null, (r[2] + r[3]) / 2),
-              r[2],
-              r[3],
-            ),
-          ];
-        }
-      case ControlKind.multi:
-        c.count = clampI(intOf(o['count'], 8), 2, multiMax);
-        c._range(o);
-        final a = listOf(o['values']);
-        c.multi = List.generate(
-          c.count,
-          (i) =>
-              i < a.length ? clampD(_finite(a[i], c.def), c.min, c.max) : c.def,
-        );
-      case ControlKind.adsr:
-        c.min = 0;
-        c.max = clampD(_finite(o['max'], 2), 0.1, 60);
-        final a = listOf(o['adsr']);
-        const fallback = [0.05, 0.2, 0.7, 0.4];
-        for (var i = 0; i < 4; i++) {
-          c.adsr[i] = clampD(
-            _finite(i < a.length ? a[i] : null, fallback[i]),
-            0,
-            i == 2 ? 1 : c.max,
-          );
-        }
-      case ControlKind.choice:
-        c.choices = [for (final v in listOf(o['choices'])) strOf(v)];
-        if (c.choices.isEmpty) c.choices = ['A', 'B'];
-        c.value = clampD(
-          intOf(o['value'], 0).toDouble(),
-          0,
-          (c.choices.length - 1).toDouble(),
-        );
-      case ControlKind.text:
-        c.text = _cut(strOf(o['text']), textMax);
-      case ControlKind.color:
-        final a = listOf(o['rgb']);
-        for (var i = 0; i < 3; i++) {
-          c.rgb[i] = clampD(_finite(i < a.length ? a[i] : null, 1), 0, 1);
-        }
-    }
-    return c;
+    ];
+    feedback = intOf(o['feedback'], -1);
+    widget = strOf(o['widget']);
+    accent = strOf(o['accent']);
+    curve = numOf(o['curve'], 1);
+    filters = [for (final f in listOf(o['filters'])) mapOf(f)];
+    physics = Physics.of(mapOf(o['physics']));
+    gx = intOf(layout['x'], 0);
+    gy = intOf(layout['y'], 0);
+    gw = intOf(layout['w'], 0);
+    gh = intOf(layout['h'], 0);
+    columns = intOf(o['columns'], 2);
+    count = intOf(o['count'], 8);
+    min = numOf(o['min'], 0);
+    max = numOf(o['max'], 1);
+    step = numOf(o['step'], 0.01);
+    def = numOf(o['default'], 0);
+    unit = strOf(o['unit']);
+    choices = [for (final v in listOf(o['choices'])) strOf(v)];
+    value = switch (kind) {
+      ControlKind.toggle => o['value'] == true ? 1 : 0,
+      ControlKind.pad => numOf(o['x'], 0),
+      _ => numOf(o['value'], 0),
+    };
+    value2 = numOf(o['y'], 0);
+    if (kind == ControlKind.color) rgb = numbers('rgb');
+    if (kind == ControlKind.adsr) adsr = numbers('adsr');
+    multi = numbers('values');
+    points = [
+      for (final q in listOf(o['points']))
+        [for (final v in listOf(q)) numOf(v, 0)],
+    ];
+    balls = [for (final b in listOf(o['balls'])) Ball.of(mapOf(b))];
+    text = strOf(o['text']);
   }
-
-  void _range(Json o, {bool defaultCentered = false}) {
-    min = _finite(o['min'], 0);
-    max = _finite(o['max'], 1);
-    if (max <= min) max = min + 1;
-    step = clampD(_finite(o['step'], 0.01), 1e-6, math.max(1e-6, max - min));
-    final d = defaultCentered ? (min + max) / 2 : min;
-    def = clampD(_finite(o['default'], d), min, max);
-  }
-
-  static String _cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
 }

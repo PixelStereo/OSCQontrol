@@ -52,28 +52,38 @@ List<double> fromUnits(Control c, List<double> units) => [
 
 /// One step of [dt] seconds, by pxs-core (each number by its own physics). True while something still moves (or is held by the hand and
 /// not there yet).
-bool stepBody(Control c, Body b, double dt) => PxsPhysics.step(
-  b.pos,
-  b.vel,
-  b.target,
-  [
-    for (var i = 0; i < b.pos.length; i++)
-      () {
-        final p = physicsFor(c, i);
-        return PxsPhysics(
-          mode: p.mode,
-          friction: p.friction,
-          attraction: p.attraction,
-          tension: p.tension,
-          wall: p.wall,
-          rate: p.rate,
-        );
-      }(),
-  ],
-  dt,
-  held: b.held,
-  hand: b.hand,
-);
+bool stepBody(Control c, Body b, double dt) {
+  // let go of, a number whose physics says so goes back to the control's default
+  bool goesHome(int i) => physicsFor(c, i).home && !b.holds(i);
+  for (var i = 0; i < b.pos.length; i++) {
+    if (!goesHome(i)) continue;
+    final (lo, hi) = rangeOf(c, i);
+    b.target[i] = hi > lo ? clampD((c.def - lo) / (hi - lo), 0, 1) : 0;
+  }
+  return PxsPhysics.step(
+    b.pos,
+    b.vel,
+    b.target,
+    [
+      for (var i = 0; i < b.pos.length; i++)
+        () {
+          final p = physicsFor(c, i);
+          final settings = PxsPhysics(
+            mode: p.mode,
+            friction: p.friction,
+            attraction: p.attraction,
+            tension: p.tension,
+            wall: p.wall,
+            rate: p.rate,
+          );
+          return goesHome(i) ? settings.homing() : settings;
+        }(),
+    ],
+    dt,
+    held: b.held,
+    hand: b.hand,
+  );
+}
 
 /// One physics setting of a control: what a physics slider shows and sets.
 class PhysicsField {

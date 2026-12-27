@@ -189,6 +189,64 @@ void main() {
       }
     });
 
+    test('an edit keeps what a document does not hold', () {
+      final pad = Control(kind: ControlKind.points)
+        ..id = 3
+        ..count = 1
+        ..points = [
+          [0.25, 0.75],
+        ]
+        ..showHierarchy = false;
+      pad.edit({'count': 2, 'accent': '#FF0000'});
+      expect(pad.points, [
+        [0.25, 0.75],
+        [0.5, 0.5],
+      ]);
+      expect((pad.accent, pad.showHierarchy), ('#ff0000', false));
+      final button = Control(kind: ControlKind.button)
+        ..value = 1
+        ..targets = [Target(scope: 1, path: '/a', label: 'Desk:/a')];
+      button.edit({'name': 'Flash'});
+      expect(
+        (button.name, button.value, button.targets.single.label),
+        ('Flash', 1, 'Desk:/a'),
+      );
+    });
+
+    test(
+      'let go of, a number whose physics says so goes back to its default',
+      () {
+        final c = Control()
+          ..max = 10
+          ..def = 2
+          ..physics = Physics(mode: Physics.interpolate, home: true);
+        final b = Body(1)
+          ..pos[0] = 0.9
+          ..target[0] = 0.9
+          ..hand[0] = true
+          ..held = true;
+        stepBody(c, b, 0.016);
+        expect(b.pos[0], closeTo(0.9, 1e-9), reason: 'the hand holds it');
+        b.held = false;
+        for (var i = 0; i < 500 && stepBody(c, b, 0.016); i++) {}
+        expect(fromUnits(c, b.pos).single, closeTo(2, 0.05));
+      },
+    );
+
+    test('a group that holds itself is put back on the page', () {
+      final a = Control(kind: ControlKind.group)
+        ..id = 1
+        ..group = 2;
+      final b = Control(kind: ControlKind.group)
+        ..id = 2
+        ..group = 1;
+      final c = Control()
+        ..id = 3
+        ..group = 9;
+      tidyGroups([a, b, c]);
+      expect((a.group == 0 || b.group == 0, c.group), (true, 0));
+    });
+
     test('numbers out of range are kept within it', () {
       final c = Control.fromJson({
         'kind': 'slider',
