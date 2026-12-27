@@ -19,7 +19,8 @@ void main() {
   ) async {
     HttpOverrides.global = null;
     const path = '/layer/1/enable';
-    final server = buildFakeDevice();
+    // made in real time: a future made in the test's zone completes only at a pump, and stop() waits for one
+    final server = (await tester.runAsync(() async => buildFakeDevice()))!;
     final app = AppState();
     app.prefs.haptics = false;
     app.prefs.explorerWidgets = true;
@@ -97,11 +98,11 @@ void main() {
     app.engine.reindex();
     expect(heard(), isFalse);
 
-    await tester.runAsync(() async {
-      await app.devices.shutdown();
-      // stopping the service was seen to hang in this widget test: bounded
-      await server.stop().timeout(const Duration(seconds: 2), onTimeout: () {});
-    });
+    // The client first spoke from a widget, so its socket writes in the test's zone: pumped until it has hung up. A server that goes before
+    // makes it write to nobody, and Dart's report of that error comes after the socket is destroyed.
+    await tester.runAsync(app.devices.shutdown);
+    await until(() => server.service.webSockets == 0);
+    await tester.runAsync(server.stop);
     app.dispose();
   });
 }

@@ -78,7 +78,7 @@ void main() {
     tester,
   ) async {
     HttpOverrides.global = null;
-    final server = buildFakeDevice();
+    final server = (await tester.runAsync(() async => buildFakeDevice()))!;
     final app = AppState();
     app.prefs.haptics = false;
     app.pageId = app.store.addPage('Page');
@@ -137,10 +137,16 @@ void main() {
     );
 
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(() async {
-      await server.stop();
-      await app.devices.shutdown();
-    });
+    // the client hangs up before the server goes, its socket pumped (see explorer_inline_live_test.dart)
+    await tester.runAsync(app.devices.shutdown);
+    for (var i = 0; i < 200 && server.service.webSockets != 0; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(server.service.webSockets, 0);
+    await tester.runAsync(server.stop);
     app.dispose();
   });
 }
